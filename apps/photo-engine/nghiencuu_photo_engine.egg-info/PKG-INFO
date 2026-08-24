@@ -1,9 +1,0 @@
-Metadata-Version: 2.4
-Name: nghiencuu-photo-engine
-Version: 0.1.0
-Summary: Standalone CAF, frame and layout workflows migrated from Photoshop JSX
-Requires-Python: >=3.10
-Requires-Dist: Pillow>=10.0
-Requires-Dist: numpy>=1.24
-Requires-Dist: opencv-python>=4.8
-Requires-Dist: PySide6>=6.6

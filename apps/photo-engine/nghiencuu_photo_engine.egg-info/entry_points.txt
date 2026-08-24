@@ -1,2 +1,0 @@
-[console_scripts]
-nghiencuu-photo = photo_engine.cli:main
