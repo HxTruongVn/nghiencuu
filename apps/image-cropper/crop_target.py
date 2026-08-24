@@ -15,7 +15,7 @@ Cài đặt:
     pip install -r requirements.txt
 
 Chạy:
-    python Crop_target.py
+    python crop_target.py
 """
 
 from __future__ import annotations

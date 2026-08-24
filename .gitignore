@@ -1,0 +1,29 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Python–Photoshop runtime scripts
+worker.jsx
+worker_step1.jsx
+worker_step2.jsx
+batch_worker.jsx
+batch_step1.jsx
+batch_step2.jsx
+backup_save.jsx
+cap.jsx
+PS-*.jsx
+
+# Runtime backup / logs
+Goc_Backup/
+startup_error.txt
+*.log
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
