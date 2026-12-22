@@ -1,0 +1,12 @@
+0123.jpg u2netp 0.9356 REVIEW 4 cạnh · 0 góc ngoài ảnh · khớp mask 97% · cần kiểm tra biên
+0149_p-50-.jpg silueta 0.9424 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 98%
+1023-receipt.jpg u2netp 0.9649 REVIEW 2 cạnh đo được · 2 cạnh ước lượng theo mép ảnh
+25_2.jpg silueta 0.9903 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 92%
+IMG_0445 2.jpg auto - REVIEW 3/4 cạnh · thiếu dữ kiện, chưa nắn
+test-sized.png silueta 0.9708 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 99%
+test.png silueta 0.9925 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 99%
+test10.jpg silueta 0.993 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 100%
+test2-sized.png silueta 0.9844 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 98%
+test2.png silueta 0.9933 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 99%
+test3.jpg silueta 0.9808 REVIEW 4 cạnh · 0 góc ngoài ảnh · khớp mask 99%
+test9.jpg silueta 0.974 AUTO 4 cạnh · 0 góc ngoài ảnh · khớp mask 99%
