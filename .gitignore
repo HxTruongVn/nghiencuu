@@ -27,3 +27,8 @@ startup_error.txt
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local model downloads and backups for Crop_print
+/apps/Crop_print_Lite/weights/**/*.onnx
+/apps/Crop_print_Lite/weights/**/*.onnx.part
+/apps/Crop_print*/**/*.bak

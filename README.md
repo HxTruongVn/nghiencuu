@@ -6,6 +6,9 @@ Repository này lưu các công cụ xử lý ảnh và tự động hóa Adobe 
 
 | Nhu cầu | Tệp nên dùng | Công nghệ | Ghi chú |
 |---|---|---|---|
+| Cắt ảnh và xếp phôi trên Windows, tải mô hình khi cần | [Crop_print Lite](apps/Crop_print_Lite/README.md) | Python, PyQt6 | Mở `Crop_print.exe`. Lần đầu cần Internet, có thể cắt thủ công khi chưa tải mô hình |
+| Cắt tự động với ba mô hình đi kèm | [Crop_print Auto](apps/Crop_print_Auto/README.md) | Python, ONNX | Chạy `RUN_WINDOWS.bat`. Giữ thư mục `weights` cạnh chương trình |
+| Chạy các quy trình CAF bằng Python độc lập | [Photo Engine](apps/photo-engine/README.md) | Pillow, OpenCV | Xem [mức độ tương thích với JSX](apps/photo-engine/MIGRATION_STATUS.md) |
 | Tự động phát hiện viền giấy/tài liệu, crop phối cảnh và xử lý hàng loạt | [`apps/image-cropper/crop_target.py`](apps/image-cropper/crop_target.py) | Python, Tkinter, OpenCV | Chạy độc lập, không cần Photoshop |
 | Cắt/nới ảnh, cân vai và thao tác ảnh trong Photoshop | [`apps/photo-editor/pyside6/photo_editor.pyw`](apps/photo-editor/pyside6/photo_editor.pyw) | Python, PySide6, Photoshop COM/JSX | **Bản giao diện Python khuyến nghị** |
 | Dùng giao diện nhẹ hơn cho cùng nhóm thao tác Photoshop | [`apps/photo-editor/customtkinter/photo_editor.pyw`](apps/photo-editor/customtkinter/photo_editor.pyw) | Python, CustomTkinter, Photoshop COM/JSX | Bản CustomTkinter mới nhất hiện có |
@@ -20,6 +23,10 @@ Repository này lưu các công cụ xử lý ảnh và tự động hóa Adobe 
 ```text
 nghiencuu/
 ├── apps/
+│   ├── Crop_print/
+│   ├── Crop_print_Lite/
+│   ├── Crop_print_Auto/
+│   ├── photo-engine/
 │   ├── image-cropper/
 │   │   └── crop_target.py
 │   └── photo-editor/
