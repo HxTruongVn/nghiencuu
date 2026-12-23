@@ -1,0 +1,48 @@
+"""Build a Windows distribution from the committed Crop_print files."""
+import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parent
+REQUIRED = ("Crop_print.exe", "RUN_WINDOWS.bat", "HxTruong_Studio.py",
+            "requirements.txt", "requirements-windows.txt", "README.md",
+            "studio/app.py", "studio/ui/main_window.py")
+
+
+def package(version):
+    name = f"CropPrint-v{version}-win64"
+    destination = ROOT / "dist"
+    destination.mkdir(exist_ok=True)
+    archive = destination / (name + ".zip")
+    checksum = destination / (archive.name + ".sha256")
+    if archive.exists() or checksum.exists():
+        raise FileExistsError("Choose a new version or move the existing release")
+    with tempfile.TemporaryDirectory(dir=destination) as folder:
+        staged = Path(folder) / archive.name
+        subprocess.run(["git", "archive", "--format=zip", "--prefix=" + name + "/",
+                        "-o", str(staged), "HEAD:apps/crop-print",
+                        *REQUIRED[:6], "studio"], cwd=ROOT.parent.parent, check=True)
+        with zipfile.ZipFile(staged) as package_zip:
+            if package_zip.testzip():
+                raise ValueError("Corrupt ZIP")
+            for item in REQUIRED:
+                if not package_zip.getinfo(name + "/" + item).file_size:
+                    raise ValueError("Empty file: " + item)
+            if not package_zip.read(name + "/Crop_print.exe").startswith(b"MZ"):
+                raise ValueError("Invalid Windows executable or unresolved LFS pointer")
+        digest = hashlib.sha256(staged.read_bytes()).hexdigest()
+        staged.rename(archive)
+        checksum.write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+    return archive
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("version", help="e.g. 1.0.0")
+    version = parser.parse_args().version
+    if len(version.split(".")) != 3 or not all(x.isdecimal() for x in version.split(".")):
+        parser.error("Expected major.minor.patch")
+    print(package(version))
