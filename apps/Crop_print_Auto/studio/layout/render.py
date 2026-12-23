@@ -212,14 +212,22 @@ def render_sheet(paths, g: Grid, cw: int, ch: int, bg: str, fit: str, cache=None
             else:
                 sheet.paste(tile, position)
 
-    l_deg = int(layout_rot_deg) % 360
-    if l_deg == 90:
-        sheet = sheet.transpose(Image.Transpose.ROTATE_270)
-    elif l_deg == 180:
-        sheet = sheet.transpose(Image.Transpose.ROTATE_180)
-    elif l_deg == 270:
-        sheet = sheet.transpose(Image.Transpose.ROTATE_90)
-    return sheet
+    return rotate_layout(sheet, layout_rot_deg)
+
+
+def rotate_layout(image, degrees):
+    op = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,
+          270: Image.Transpose.ROTATE_90}.get(int(degrees) % 360)
+    return image.transpose(op) if op is not None else image
+
+
+def rotate_box(box, width, height, degrees):
+    """Rotate half-open rectangles in the same direction as the page."""
+    left, top, right, bottom = box
+    for _ in range((int(degrees) % 360) // 90):
+        left, top, right, bottom = height-bottom, left, height-top, right
+        width, height = height, width
+    return left, top, right, bottom
 
 
 def preview_tile(im, w: int, h: int, fit: str, rot_deg: int = 0, auto_rotate: bool = False):
@@ -271,26 +279,18 @@ def compose_preview(
             d.rectangle([x0, y0, x0 + len(label) * 6 + 3, y0 + 10], fill=(15, 23, 42))
             d.text((x0 + 2, y0 - 1), label, fill=(255, 255, 255))
 
-    l_deg = int(layout_rot_deg) % 360
-    if l_deg == 90:
-        prev = prev.transpose(Image.Transpose.ROTATE_270)
-        slot_boxes = [(pw - 1 - y1, x0, pw - 1 - y0, x1) for (x0, y0, x1, y1) in slot_boxes]
-    elif l_deg == 180:
-        prev = prev.transpose(Image.Transpose.ROTATE_180)
-        slot_boxes = [(pw - 1 - x1, ph - 1 - y1, pw - 1 - x0, ph - 1 - y0) for (x0, y0, x1, y1) in slot_boxes]
-    elif l_deg == 270:
-        prev = prev.transpose(Image.Transpose.ROTATE_90)
-        slot_boxes = [(y0, ph - 1 - x1, y1, ph - 1 - x0) for (x0, y0, x1, y1) in slot_boxes]
+    prev = rotate_layout(prev, layout_rot_deg)
+    slot_boxes = [rotate_box(box, pw, ph, layout_rot_deg) for box in slot_boxes]
     return prev, slot_boxes
 
 
-def render_template(g: Grid, cw: int, ch: int):
+def render_template(g: Grid, cw: int, ch: int, layout_rot_deg=0):
     sheet = new_sheet(cw, ch, BG_WHITE)
     d = ImageDraw.Draw(sheet)
     for i in range(g.count):
         l, t, r, b = g.rect(i)
         d.rectangle([l, t, r - 1, b - 1], fill=(220, 38, 38))
-    return sheet
+    return rotate_layout(sheet, layout_rot_deg)
 
 
 def save_sheet(sheet, path: Path, fmt: str, dpi: int, quality: int):

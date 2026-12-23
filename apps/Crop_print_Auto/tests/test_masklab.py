@@ -21,7 +21,8 @@ def photo(q):
 @pytest.mark.parametrize('key',['u2netp','silueta'])
 def test_missing(key):
     cs,notes=gather_candidates(photo(missing),'A4',key)
-    assert not cs and len(notes.graph['lines'])==3
+    assert len(notes.graph["lines"])==3 and cs and cs[0].feats["inferred"]
+    assert not can_auto_save(cs[0],0)
 
 @pytest.mark.parametrize('key',['u2netp','silueta'])
 def test_outside(key):
@@ -68,7 +69,7 @@ def test_gui_masklab(tmp_path,monkeypatch):
         assert len(win.cropped_list)==2
         assert read_image(win.cropped_list[-1])[0,0].min()>250
         tab.goto(1)
-        tab.crop_save()
+        assert tab.cur.cands and not can_auto_save(tab.cur.cands[0],0)
         assert len(win.cropped_list)==2
         tab.canvas._drag=('pt',0)
         tab.canvas._apply_drag(*tab.canvas.i2c((-300,80)))

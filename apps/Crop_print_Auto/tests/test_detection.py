@@ -46,7 +46,7 @@ def test_output_ratio_and_resize():
 
 def test_registry():
     from studio.detect import models
-    assert [m.key for m in models.REGISTRY]==['silueta','u2netp']
+    assert [m.key for m in models.REGISTRY]==['silueta','u2netp','isnet']
 
 
 def test_invalid_image():

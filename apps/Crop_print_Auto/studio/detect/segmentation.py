@@ -22,6 +22,7 @@ def detect_mask(rgb,model,template,custom=None):
     result=solve(rgb,alpha,127)
     propose(result,alpha,template,custom)
     notes=DetectionNotes(result)
+    notes[0]=model.key+' · '+notes[0]
     if not result['quad']:
         return [],notes
     q=np.float32(result['quad'])
@@ -30,9 +31,9 @@ def detect_mask(rgb,model,template,custom=None):
     overlap=float(result['visible_iou'])
     issues=[(k,t) for k,t in quad_issues(q,alpha.shape,None) if k!='outside']
     if result.get('inferred'):
-        issues.append(('inferred','Kiểm tra hai cạnh ước lượng trước khi lưu'))
+        issues.append(('inferred','Kiểm tra cạnh ước lượng trước khi lưu'))
     if model.review_only:
-        issues.append(('trial','Mô hình mới · cần xác nhận'))
+        issues.append(('trial','Mô hình thử nghiệm · cần xác nhận'))
     if np.any((q<0)|(q>[w-1,h-1])):
         issues.append(('partial','Góc ngoài ảnh · kiểm tra phần bù trắng'))
     elif result['border']:

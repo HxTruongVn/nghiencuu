@@ -332,7 +332,11 @@ class CropTabWidget(QWidget):
         g2.addWidget(self.chk_log, 10, 0, 1, 3)
         for field in (self.ed_tw, self.ed_th):
             field.editingFinished.connect(self.on_options_changed)
-        advanced_widgets = (self.chk_edges, self.chk_log, lbl_margin, self.ed_margin, lbl_custom_size, self.ed_tw, self.ed_th, lbl_threshold, self.ed_thr, self.lbl_bright, self.sl_bright, self.lbl_contrast, self.sl_contrast, self.chk_auto_adj, btn_reset_adj)
+        self.chk_isnet = QCheckBox("Chỉ thử IS-Net · cần duyệt")
+        self.chk_isnet.setToolTip("Dùng riêng IS-Net cho ảnh chưa lưu. Bỏ chọn để trở về tự động.")
+        self.chk_isnet.toggled.connect(self.on_options_changed)
+        g2.addWidget(self.chk_isnet, 11, 0, 1, 3)
+        advanced_widgets = (self.chk_isnet, self.chk_edges, self.chk_log, lbl_margin, self.ed_margin, lbl_custom_size, self.ed_tw, self.ed_th, lbl_threshold, self.ed_thr, self.lbl_bright, self.sl_bright, self.lbl_contrast, self.sl_contrast, self.chk_auto_adj, btn_reset_adj)
         grp_adv.toggled.connect(lambda on: [w.setVisible(on) for w in advanced_widgets])
         for w in advanced_widgets:
             w.setVisible(False)
@@ -612,7 +616,8 @@ class CropTabWidget(QWidget):
         self.canvas.update()
 
     def refresh_model_state(self):
-        self.btn_auto.setEnabled(self._model_key()=="auto" and not self.auto_running)
+        self.chk_isnet.setEnabled(self._model_key()=="auto" and not self.chk_full.isChecked())
+        self.btn_auto.setEnabled(self._model_key()=="auto" and not self.auto_running and not (self.chk_isnet.isChecked() and not self.chk_full.isChecked()))
 
     def change_mode(self, index):
         if self.cb_model.currentData() != "manage":
@@ -665,7 +670,8 @@ class CropTabWidget(QWidget):
         sid = self.sid
         gen = self._config_generation
 
-        fut = self.pool.submit(_detect_job, it.path, tmpl, model, it.rot, self.chk_full.isChecked(), custom)
+        detector = 'isnet' if model=='auto' and self.chk_isnet.isChecked() else model
+        fut = self.pool.submit(_detect_job, it.path, tmpl, detector, it.rot, self.chk_full.isChecked(), custom)
         fut.rot = it.rot
         fut.add_done_callback(
             lambda f, idx=i, t=tmpl, m=model, s=sid, g=gen: self._sig.detected.emit(s, g, idx, t, m, f)
@@ -1038,6 +1044,9 @@ class CropTabWidget(QWidget):
         self.advance()
 
     def start_auto(self):
+        if self.chk_isnet.isChecked() and not self.chk_full.isChecked():
+            self._emit_status("Bỏ chọn Chỉ thử IS-Net để xử lý loạt.")
+            return
         if self._model_key()!="auto":
             self._emit_status("Chọn Tự động để xử lý loạt.")
             return

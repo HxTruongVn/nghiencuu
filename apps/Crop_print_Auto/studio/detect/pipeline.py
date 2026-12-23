@@ -30,11 +30,13 @@ def gather_candidates(image,template_name,model_key='auto',custom=None):
             warnings.append(f'{m.key}: {exc}')
             continue
         c=cs[0] if cs else None
-        rank=(int(bool(c)),int(bool(c and not c.feats['inferred'])),int(bool(c and not c.issues)),
+        clean_geometry = c and all(k=="trial" for k,_ in c.issues)
+        rank=(int(bool(c)), int(bool(c and not c.feats['inferred'])), int(bool(clean_geometry)),
+              len(notes.graph['lines']),
               c.adj if c else len(notes.graph['lines']))
         if best is None or rank>best[0]:
             best=(rank,cs,notes)
-        if c and not c.issues:break
+        if can_auto_save(c):break
     if best is None:return [],warnings or ['Không có mô hình khả dụng']
     _,cs,notes=best
     if warnings:notes.append('Lỗi mô hình: '+warnings[0])

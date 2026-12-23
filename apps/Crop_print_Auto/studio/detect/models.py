@@ -17,6 +17,7 @@ class Model:
 REGISTRY=(
     Model('silueta',WEIGHTS/'silueta.onnx'),
     Model('u2netp',WEIGHTS/'u2netp.onnx'),
+    Model('isnet',WEIGHTS/'isnet-fp16.onnx','isnet1024',review_only=True),
     # Future approved model: Model('new_id', WEIGHTS/'new.onnx', 'new_adapter'),
 )
 extra=None
@@ -46,7 +47,33 @@ def u2net320(rgb,path):
     prob=(raw-raw.min())/span if span>1e-6 else np.zeros_like(raw)
     return cv2.resize(np.uint8(np.clip(prob*255,0,255)),(rgb.shape[1],rgb.shape[0]),interpolation=cv2.INTER_LANCZOS4)
 
-ADAPTERS={'u2net320':u2net320}
+from threading import Lock
+_isnet_lock = Lock()
+
+@lru_cache(maxsize=1)
+def _isnet_net(path):
+    net = cv2.dnn.readNetFromONNX(str(path))
+    if net.empty() or 'output' not in net.getUnconnectedOutLayersNames():
+        raise ValueError("OpenCV không đọc được IS-Net")
+    return net
+
+def isnet1024(rgb,path):
+    """IMG.LY 1.4.5 medium. RGB in [0,255], output after sigmoid."""
+    x = cv2.dnn.blobFromImage(rgb, 1/256., (1024,1024), (128,128,128), swapRB=False)
+    try:
+        with _isnet_lock:
+            net = _isnet_net(path)
+            net.setInput(x)
+            out = net.forward('output').copy()
+    except (cv2.error,ValueError):
+        # Some older OpenCV builds cannot import half precision weights.
+        out = session(path).run(['output'],{'input':x})[0]
+    if out.shape != (1,1,1024,1024) or not np.isfinite(out).all():
+        raise ValueError("Mặt nạ IS-Net không hợp lệ")
+    alpha = (255*np.clip(out[0,0],0,1)).astype(np.uint8)
+    return cv2.resize(alpha,(rgb.shape[1],rgb.shape[0]),interpolation=cv2.INTER_LINEAR)
+
+ADAPTERS={'u2net320':u2net320, 'isnet1024':isnet1024}
 
 def segment(rgb,model):
     alpha=ADAPTERS[model.adapter](rgb,model.path)
