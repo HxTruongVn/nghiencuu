@@ -59,3 +59,15 @@ Trong Xếp phôi, kéo một dòng trong danh sách bên trái tới vạch xan
 Mặc định xếp tất cả. Để chỉ in một số ảnh, chọn các dòng rồi bấm Chỉ xếp ảnh chọn. Bấm Tất cả để bỏ lọc. Ô nhập số trang là tùy chọn. Khi kéo với bộ lọc đang bật, chương trình giữ những ảnh đã lọc và số lần lặp, cập nhật số trang theo danh sách mới. Dòng đầu được đánh số 1. Các ô gán tay và góc xoay riêng vẫn gắn với vị trí phôi. Dùng Xóa gán tay nếu muốn mọi ô lấy ảnh tự động.
 
 Thứ tự áp dụng trong phiên cho xem trước và các lần xuất tiếp theo. Không thay đổi tệp gốc. Nạp lại thư mục sẽ đọc lại thứ tự từ thư mục. Cơ chế in giữ nguyên.
+
+## Đóng gói Windows từ Git
+
+Trong thư mục `apps/crop-print` của bản clone, chạy
+`python package_windows.py 1.0.0` với số phiên bản muốn phát hành.
+Cần Git và Python 3.10+. Gói lấy EXE và mã nguồn từ commit HEAD,
+không bao gồm thay đổi chưa commit. Hãy kiểm tra EXE tương ứng với mã bootstrap trước khi đóng gói.
+
+Thư mục `dist` chứa ZIP và tệp SHA256. So sánh mã băm bằng
+`Get-FileHash .\dist\CropPrint-v1.0.0-win64.zip` trong PowerShell.
+Giải nén vào thư mục mới, chạy thử trên Windows x64 và kiểm tra kích thước
+bản in trước khi đăng cả hai tệp lên GitHub Releases.
