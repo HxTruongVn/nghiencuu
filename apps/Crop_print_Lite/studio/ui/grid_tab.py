@@ -1,0 +1,1190 @@
+from __future__ import annotations
+
+import re
+import threading
+from dataclasses import asdict
+from pathlib import Path
+from typing import Optional
+from PIL import Image
+from PIL import ImageOps
+from PyQt6.QtCore import QObject
+from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QKeySequence
+from PyQt6.QtGui import QPainter
+from PyQt6.QtGui import QPen
+from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QShortcut
+from PyQt6.QtWidgets import QCheckBox
+from PyQt6.QtWidgets import QComboBox
+from PyQt6.QtWidgets import QFileDialog
+from PyQt6.QtWidgets import QGridLayout
+from PyQt6.QtWidgets import QGroupBox
+from PyQt6.QtWidgets import QHBoxLayout
+from PyQt6.QtWidgets import QLabel
+from PyQt6.QtWidgets import QLineEdit
+from studio.ui.source_list import SourceList
+from PyQt6.QtWidgets import QMainWindow
+from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QProgressBar
+from PyQt6.QtWidgets import QPushButton
+from PyQt6.QtWidgets import QRadioButton
+from PyQt6.QtWidgets import QScrollArea
+from PyQt6.QtWidgets import QSplitter
+from PyQt6.QtWidgets import QVBoxLayout
+from PyQt6.QtWidgets import QWidget
+from PyQt6.QtCore import QItemSelectionModel
+from studio.data.storage import load_presets, load_session, save_presets, save_session
+from studio.imaging.files import unique_output_path
+from studio.layout.printing import default_printer, list_printers, print_dialog, print_exact
+from studio.layout.render import compose_preview, num, out_name, plan_sheets, render_sheet, render_template, save_sheet
+from studio.layout.settings import BG_TRANSPARENT, BG_WHITE, CUSTOM, FIT_CONTAIN, FIT_COVER, Grid, LANDSCAPE, MODE_COL_ASSIGN, MODE_ONE_FOR_ALL, MODE_ONE_PER_SHEET, MODE_ROW_ASSIGN, MODE_SEQUENCE, OV_CYCLE, OV_LOOP_SHEETS, OV_PAGINATE, OV_SINGLE, PAPERS, PORTRAIT, PR_DIALOG, PR_EXACT, Settings, TILE_CACHE_MAX_BYTES, canvas_px, compress_pages, list_images, make_grid, max_slots, natural_key, parse_pages, validate_settings
+from studio.ui.widgets import NumberSpin, pil_to_qpixmap
+
+# ==========================================================================
+# TAB 2: XẾP PHÔI & IN (PyQt6)
+# ==========================================================================
+class _GridSignals(QObject):
+    progress = pyqtSignal(int, str)
+    finished = pyqtSignal(list, bool, str)
+
+
+class SlotPreviewWidget(QWidget):
+    """Khung xem trước tờ phôi:
+    - Click ô phôi có ảnh: xoay nội dung ô đó (+90° trái, -90° phải)
+    - Click ô phôi trống: gán ảnh
+    - Click vùng trống canvas: xoay nội dung toàn bộ phôi
+    - Ctrl+click vùng trống canvas: cả phôi và layout xoay theo
+    """
+    slotClicked = pyqtSignal(int, int)
+    emptySlotClicked = pyqtSignal(int)
+    emptyCanvasClicked = pyqtSignal(bool, int)
+    slotHovered = pyqtSignal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(220)
+        self.setMouseTracking(True)
+        self.setStyleSheet("background-color: #111622; border: 1px solid #475569;")
+        self._pixmap: Optional[QPixmap] = None
+        self._error_text: str = ""
+        self._slot_boxes: list[tuple[int, int, int, int]] = []
+        self._has_image_flags: list[bool] = []
+        self._hovered_slot = -1
+
+    def set_preview(self, pm: Optional[QPixmap], slot_boxes: list, has_image_flags: list):
+        self._pixmap = pm
+        self._error_text = ""
+        self._slot_boxes = slot_boxes or []
+        self._has_image_flags = has_image_flags or []
+        self.update()
+
+    def set_error(self, text: str):
+        self._pixmap = None
+        self._error_text = text
+        self._slot_boxes = []
+        self._has_image_flags = []
+        self.update()
+
+    def _hit_slot(self, pos) -> int:
+        if not self._pixmap or not self._slot_boxes:
+            return -1
+        ox = (self.width() - self._pixmap.width()) // 2
+        oy = (self.height() - self._pixmap.height()) // 2
+        px = pos.x() - ox
+        py = pos.y() - oy
+        for idx, (x0, y0, x1, y1) in enumerate(self._slot_boxes):
+            if x0 <= px < x1 and y0 <= py < y1:
+                return idx
+        return -1
+
+    def mouseMoveEvent(self, event):
+        hit = self._hit_slot(event.position())
+        self.setCursor(Qt.CursorShape.PointingHandCursor if hit >= 0 else Qt.CursorShape.ArrowCursor)
+        if hit != self._hovered_slot:
+            self._hovered_slot = hit
+            self.slotHovered.emit(hit)
+
+    def leaveEvent(self, event):
+        if self._hovered_slot != -1:
+            self._hovered_slot = -1
+            self.slotHovered.emit(-1)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        hit = self._hit_slot(event.position())
+        if hit >= 0 and hit < len(self._has_image_flags):
+            if self._has_image_flags[hit]:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    self.slotClicked.emit(hit, 90)
+                    return
+                if event.button() == Qt.MouseButton.RightButton:
+                    self.slotClicked.emit(hit, -90)
+                    return
+            elif event.button() == Qt.MouseButton.LeftButton:
+                self.emptySlotClicked.emit(hit)
+                return
+        else:
+            if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton) and self._pixmap is not None:
+                delta = 90 if event.button() == Qt.MouseButton.LeftButton else -90
+                ctrl_held = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+                self.emptyCanvasClicked.emit(ctrl_held, delta)
+                return
+        super().mousePressEvent(event)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor("#111622"))
+        painter.setPen(QPen(QColor("#475569"), 1))
+        painter.drawRect(0, 0, self.width() - 1, self.height() - 1)
+        if self._error_text:
+            painter.setPen(QColor("#f87171"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._error_text)
+            return
+        if self._pixmap is None:
+            return
+        ox = (self.width() - self._pixmap.width()) // 2
+        oy = (self.height() - self._pixmap.height()) // 2
+        painter.drawPixmap(ox, oy, self._pixmap)
+
+
+class SlotGridTabWidget(QWidget):
+    def __init__(self, get_cropped=None, parent=None):
+        super().__init__(parent)
+        self.get_cropped = get_cropped
+        self.images: list[Path] = []
+        self._thumbs: dict[tuple, Optional[Image.Image]] = {}
+        self.slot_rotations: dict[tuple[int, int], int] = {}
+        self.sheet_rotations: dict[int, int] = {}
+        self.custom_slots: dict[tuple[int, int], Path] = {}
+        self.extra_blank_sheets: int = 0
+        self._hovered_slot: int = -1
+        self.pv_idx = 0
+        self.last_saved: list[Path] = []
+        self._print_after = False
+        self._orders = []
+        self.working = False
+        self.cancel_event = threading.Event()
+        self.presets = load_presets()
+
+        self._redraw_timer = QTimer(self)
+        self._redraw_timer.setSingleShot(True)
+        self._redraw_timer.setInterval(120)
+        self._redraw_timer.timeout.connect(self.redraw)
+
+        self._sig = _GridSignals()
+        self._sig.progress.connect(self.on_worker_progress)
+        self._sig.finished.connect(self.on_worker_finished)
+
+        self._build_ui()
+        self._restore_grid_session()
+        self._setup_grid_shortcuts()
+        self.redraw()
+
+    def _build_ui(self):
+        root_lay = QVBoxLayout(self)
+        root_lay.setContentsMargins(8, 8, 8, 8)
+        root_lay.setSpacing(7)
+
+        # Preset bar remains common to the whole sheet workflow.
+        preset_bar = QHBoxLayout()
+        preset_bar.addWidget(QLabel("Preset:"))
+        self.cb_preset = QComboBox()
+        self.cb_preset.addItems(sorted(self.presets.keys()))
+        self.cb_preset.currentTextChanged.connect(self.apply_preset)
+        preset_bar.addWidget(self.cb_preset)
+        self.ed_preset_name = QLineEdit()
+        self.ed_preset_name.setPlaceholderText("Tên preset mới...")
+        self.ed_preset_name.setMaximumWidth(180)
+        preset_bar.addWidget(self.ed_preset_name)
+        btn_save_p = QPushButton("Lưu preset")
+        btn_save_p.clicked.connect(self.save_preset)
+        btn_del_p = QPushButton("Xóa preset")
+        btn_del_p.clicked.connect(self.delete_preset)
+        preset_bar.addWidget(btn_save_p)
+        preset_bar.addWidget(btn_del_p)
+        preset_bar.addStretch(1)
+        root_lay.addLayout(preset_bar)
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        root_lay.addWidget(splitter, 1)
+
+        # LEFT: source image list and page assignment.
+        left = QWidget()
+        left.setMinimumWidth(245)
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(5, 4, 6, 4)
+        ll.setSpacing(7)
+        lbl_sources = QLabel("NGUỒN ẢNH")
+        lbl_sources.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        ll.addWidget(lbl_sources)
+        source_buttons = QGridLayout()
+        b1 = QPushButton("Chọn thư mục")
+        b1.setToolTip("Chọn thư mục chứa ảnh (Ctrl+Shift+O)")
+        b1.clicked.connect(self.pick_folder)
+        b1_add = QPushButton("+ Nạp thư mục")
+        b1_add.setToolTip("Gộp thêm ảnh từ một thư mục khác")
+        b1_add.clicked.connect(lambda: self.pick_folder(append=True))
+        b2 = QPushButton("Chọn file ảnh")
+        b2.setToolTip("Chọn một hoặc nhiều file ảnh (Ctrl+O)")
+        b2.clicked.connect(self.pick_files)
+        b2_add = QPushButton("+ Thêm file")
+        b2_add.setToolTip("Nối thêm file vào danh sách hiện tại")
+        b2_add.clicked.connect(lambda: self.pick_files(append=True))
+        b3 = QPushButton("Lấy ảnh đã cắt")
+        b3.clicked.connect(self.pick_cropped)
+        btn_clear_list = QPushButton("Xóa danh sách")
+        btn_clear_list.clicked.connect(self.clear_images)
+        for i, button in enumerate((b1, b1_add, b2, b2_add, b3, btn_clear_list)):
+            source_buttons.addWidget(button, i // 2, i % 2)
+        ll.addLayout(source_buttons)
+        filters = QHBoxLayout()
+        for label, action in [("Chỉ xếp ảnh chọn", self.only_selected), ("Tất cả", self.all_sources)]:
+            btn = QPushButton(label)
+            btn.clicked.connect(action)
+            filters.addWidget(btn)
+        ll.addLayout(filters)
+        self.ed_pages = QLineEdit()
+        self.ed_pages.setPlaceholderText("Tất cả theo danh sách · lọc tùy chọn")
+        self.ed_pages.textEdited.connect(self.apply_filter)
+        ll.addWidget(self.ed_pages)
+        assign_row = QHBoxLayout()
+        self.cb_arrange = QComboBox()
+        self.cb_arrange.addItems([MODE_SEQUENCE, MODE_ONE_PER_SHEET, MODE_ONE_FOR_ALL, MODE_COL_ASSIGN, MODE_ROW_ASSIGN])
+        self.cb_arrange.currentTextChanged.connect(lambda _t: self._sync_rb_from_arrange() or self._redraw_timer.start())
+        self.inputs = {"arrange_mode": self.cb_arrange}
+        assign_row.addWidget(QLabel("Kiểu xếp"))
+        assign_row.addWidget(self.cb_arrange, 1)
+        ll.addLayout(assign_row)
+        self.rb_many = QRadioButton("Nhiều ảnh")
+        self.rb_one = QRadioButton("1 ảnh/tờ")
+        self.rb_many.setChecked(True)
+        self.rb_many.toggled.connect(self._on_rb_toggled)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(self.rb_many)
+        mode_row.addWidget(self.rb_one)
+        ll.addLayout(mode_row)
+        overflow_row = QHBoxLayout()
+        overflow_row.addWidget(QLabel("Ảnh thừa"))
+        self.cb_overflow = QComboBox()
+        self.cb_overflow.addItems([OV_PAGINATE, OV_SINGLE, OV_CYCLE, OV_LOOP_SHEETS])
+        self.cb_overflow.currentTextChanged.connect(lambda _t: self._redraw_timer.start())
+        self.inputs["overflow"] = self.cb_overflow
+        overflow_row.addWidget(self.cb_overflow, 1)
+        ll.addLayout(overflow_row)
+        source_actions = QHBoxLayout()
+        btn_reset_rot = QPushButton("Đặt lại xoay")
+        btn_reset_rot.setToolTip("Đưa góc xoay mọi ô về 0°")
+        btn_reset_rot.clicked.connect(self.reset_slot_rotations)
+        btn_clear_custom = QPushButton("Xóa gán tay")
+        btn_clear_custom.setToolTip("Xóa ảnh gán thủ công vào ô phôi")
+        btn_clear_custom.clicked.connect(self.clear_custom_slots)
+        source_actions.addWidget(btn_reset_rot)
+        source_actions.addWidget(btn_clear_custom)
+        ll.addLayout(source_actions)
+        ll.addWidget(QLabel("Kéo ảnh lên / xuống để đổi thứ tự xếp"))
+        self.list_widget = SourceList()
+        self.list_widget.moved.connect(self.move_rows)
+        actions = QHBoxLayout()
+        for label, action in [("↑ Lên", lambda: self.nudge(-1)), ("↓ Xuống", lambda: self.nudge(1)),
+                              ("Hoàn tác", self.undo_order)]:
+            btn = QPushButton(label)
+            btn.clicked.connect(action)
+            actions.addWidget(btn)
+        ll.addLayout(actions)
+        ll.addWidget(self.list_widget, 1)
+        splitter.addWidget(left)
+
+        # CENTER: sheet preview with page navigation.
+        center = QWidget()
+        center_lay = QVBoxLayout(center)
+        center_lay.setContentsMargins(4, 3, 4, 3)
+        center_lay.setSpacing(6)
+        preview_title = QLabel("XEM TRƯỚC PHÔI")
+        preview_title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        center_lay.addWidget(preview_title)
+        self.pv_widget = SlotPreviewWidget()
+        self.pv_widget.slotClicked.connect(self.on_slot_clicked)
+        self.pv_widget.emptySlotClicked.connect(self.on_empty_slot_clicked)
+        self.pv_widget.emptyCanvasClicked.connect(self.on_empty_canvas_clicked)
+        self.pv_widget.slotHovered.connect(self.on_slot_hovered)
+        center_lay.addWidget(self.pv_widget, 1)
+        nav_bar = QHBoxLayout()
+        btn_prev_s = QPushButton("◀ Tờ trước")
+        btn_prev_s.clicked.connect(lambda: self.nav(-1))
+        self.lbl_sheet_num = QLabel("")
+        self.lbl_sheet_num.setMinimumWidth(88)
+        self.lbl_sheet_num.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        btn_next_s = QPushButton("Tờ sau ▶")
+        btn_next_s.clicked.connect(lambda: self.nav(1))
+        nav_bar.addWidget(btn_prev_s)
+        nav_bar.addWidget(self.lbl_sheet_num)
+        nav_bar.addWidget(btn_next_s)
+        nav_bar.addStretch(1)
+        self.btn_del_sheet = QPushButton("− Bớt tờ")
+        self.btn_del_sheet.setToolTip("Xóa bớt một tờ đã thêm thủ công")
+        self.btn_del_sheet.setEnabled(False)
+        self.btn_del_sheet.clicked.connect(self.remove_blank_sheet)
+        btn_add_sheet = QPushButton("+ Thêm tờ")
+        btn_add_sheet.setToolTip("Thêm tờ mới hoặc kéo dài vòng lặp thêm một tờ")
+        btn_add_sheet.clicked.connect(self.add_blank_sheet)
+        nav_bar.addWidget(btn_add_sheet)
+        nav_bar.addWidget(self.btn_del_sheet)
+        center_lay.addLayout(nav_bar)
+        self.lbl_grid_info = QLabel("")
+        self.lbl_grid_info.setWordWrap(True)
+        self.lbl_grid_info.setStyleSheet("color: #475569;")
+        center_lay.addWidget(self.lbl_grid_info)
+        center_hint = QLabel("Nhấp ô trống để gán ảnh · Nhấp ô có ảnh để xoay ±90°")
+        center_hint.setWordWrap(True)
+        center_hint.setStyleSheet("color: #64748b; font-size: 11px;")
+        center_lay.addWidget(center_hint)
+        splitter.addWidget(center)
+
+        # RIGHT: paper/grid/output/print settings and primary actions.
+        settings_scroll = QScrollArea()
+        settings_scroll.setWidgetResizable(True)
+        settings_scroll.setMinimumWidth(300)
+        settings_scroll.setMaximumWidth(430)
+        settings_root = QWidget()
+        settings_lay = QVBoxLayout(settings_root)
+        settings_lay.setContentsMargins(5, 3, 7, 4)
+        settings_lay.setSpacing(7)
+        s_def = Settings()
+
+        def add_line(layout, r, c, label, key, default_val, w=68):
+            layout.addWidget(QLabel(label), r, c)
+            ed = QLineEdit(str(default_val))
+            ed.setMaximumWidth(w)
+            ed.textChanged.connect(lambda _t: self._redraw_timer.start())
+            layout.addWidget(ed, r, c + 1)
+            self.inputs[key] = ed
+            return ed
+
+        def add_combo(layout, r, c, label, key, items, default_val, w=92):
+            layout.addWidget(QLabel(label), r, c)
+            cb = QComboBox()
+            cb.addItems(items)
+            cb.setCurrentText(str(default_val))
+            cb.setMaximumWidth(w)
+            cb.currentTextChanged.connect(lambda _t: self._redraw_timer.start())
+            layout.addWidget(cb, r, c + 1)
+            self.inputs[key] = cb
+            return cb
+
+        grp_cv = QGroupBox("KHỔ GIẤY")
+        gc = QGridLayout(grp_cv)
+        cb_paper = add_combo(gc, 0, 0, "Khổ", "paper", [*PAPERS.keys(), CUSTOM], s_def.paper, 110)
+        cb_paper.currentTextChanged.connect(lambda _t: self.fill_paper())
+        cb_orient = add_combo(gc, 0, 2, "Hướng", "orient", [PORTRAIT, LANDSCAPE], s_def.orient, 84)
+        cb_orient.currentTextChanged.connect(lambda _t: self.change_orient())
+        ed_cw = add_line(gc, 1, 0, "Rộng", "cv_w", s_def.cv_w, 72)
+        ed_ch = add_line(gc, 1, 2, "Cao", "cv_h", s_def.cv_h, 72)
+        ed_cw.textEdited.connect(lambda _t: self._set_val("paper", CUSTOM))
+        ed_ch.textEdited.connect(lambda _t: self._set_val("paper", CUSTOM))
+        add_combo(gc, 2, 0, "Đơn vị", "cv_unit", ["mm", "cm", "px"], s_def.cv_unit, 72)
+        add_line(gc, 2, 2, "DPI", "dpi", s_def.dpi, 72)
+        add_combo(gc, 3, 0, "Nền", "bg", [BG_WHITE, BG_TRANSPARENT], s_def.bg, 110)
+        settings_lay.addWidget(grp_cv)
+
+        grp_grid = QGroupBox("KÍCH THƯỚC && BỐ TRÍ PHÔI")
+        gs = QGridLayout(grp_grid)
+        add_line(gs, 0, 0, "Rộng phôi", "slot_w", s_def.slot_w, 68)
+        add_line(gs, 0, 2, "Cao phôi", "slot_h", s_def.slot_h, 68)
+        add_combo(gs, 1, 0, "Đơn vị", "slot_unit", ["cm", "mm", "px"], s_def.slot_unit, 68)
+        add_line(gs, 1, 2, "Lề mép", "margin", s_def.margin, 68)
+        add_line(gs, 2, 0, "Số phôi", "count", s_def.count, 68)
+        add_line(gs, 2, 2, "Số cột", "cols", s_def.cols, 68)
+        add_line(gs, 3, 0, "Khe ngang", "gap_x", s_def.gap_x, 68)
+        add_line(gs, 3, 2, "Khe dọc", "gap_y", s_def.gap_y, 68)
+        add_combo(gs, 4, 0, "Cách đặt", "fit", [FIT_COVER, FIT_CONTAIN], s_def.fit, 110)
+        self.chk_auto_rotate = QCheckBox("Tự xoay ảnh khớp chiều ô")
+        self.chk_auto_rotate.setToolTip("Tự xoay 90° khi chiều ảnh ngược với khung phôi")
+        self.chk_auto_rotate.toggled.connect(lambda _c: self._redraw_timer.start())
+        gs.addWidget(self.chk_auto_rotate, 4, 2, 1, 2)
+        btn_max = QPushButton("Xếp tối đa theo khổ giấy")
+        btn_max.clicked.connect(self.fill_max)
+        gs.addWidget(btn_max, 5, 0, 1, 4)
+        settings_lay.addWidget(grp_grid)
+
+        def unit_step(unit_key, cm, mm=1):
+            return lambda: {"cm": cm, "mm": mm}.get(self._get_val(unit_key), 1)
+        for key in ("cv_w", "cv_h"):
+            NumberSpin(self.inputs[key], unit_step("cv_unit", 0.5), 0)
+        for key in ("slot_w", "slot_h", "margin", "gap_x", "gap_y"):
+            NumberSpin(self.inputs[key], unit_step("slot_unit", 0.1), 0)
+        NumberSpin(self.inputs["dpi"], 50, 10, 2400)
+        NumberSpin(self.inputs["count"], 1, 1, 999)
+        NumberSpin(self.inputs["cols"], 1, 1, 99)
+
+        grp_out = QGroupBox("XUẤT FILE")
+        go = QGridLayout(grp_out)
+        add_combo(go, 0, 0, "Định dạng", "fmt", ["PNG", "JPG", "TIFF"], s_def.fmt, 80)
+        add_line(go, 0, 2, "Chất lượng", "quality", s_def.quality, 60)
+        self.ed_out_dir = QLineEdit(str(Path.home() / "SlotGrid_Output"))
+        btn_pick_out = QPushButton("…")
+        btn_pick_out.setFixedWidth(32)
+        btn_pick_out.clicked.connect(self.pick_out)
+        go.addWidget(QLabel("Thư mục"), 1, 0)
+        go.addWidget(self.ed_out_dir, 1, 1, 1, 2)
+        go.addWidget(btn_pick_out, 1, 3)
+        self.ed_base = QLineEdit("to_in")
+        go.addWidget(QLabel("Tên file"), 2, 0)
+        go.addWidget(self.ed_base, 2, 1, 1, 3)
+        NumberSpin(self.inputs["quality"], 1, 1, 100)
+        settings_lay.addWidget(grp_out)
+
+        grp_print = QGroupBox("IN ẤN")
+        gp = QGridLayout(grp_print)
+        self.cb_print_mode = QComboBox()
+        self.cb_print_mode.addItems([PR_DIALOG, PR_EXACT])
+        gp.addWidget(QLabel("Kiểu in"), 0, 0)
+        gp.addWidget(self.cb_print_mode, 0, 1, 1, 3)
+        self.cb_printer = QComboBox()
+        self.cb_printer.setEditable(True)
+        self.cb_printer.addItems(list_printers())
+        dp = default_printer()
+        if dp:
+            self.cb_printer.setCurrentText(dp)
+        gp.addWidget(QLabel("Máy in"), 1, 0)
+        gp.addWidget(self.cb_printer, 1, 1, 1, 3)
+        self.ed_copies = QLineEdit("1")
+        self.ed_copies.setMaximumWidth(60)
+        NumberSpin(self.ed_copies, 1, 1, 999)
+        btn_print_last = QPushButton("In các tờ vừa xuất")
+        btn_print_last.clicked.connect(self.print_last)
+        gp.addWidget(QLabel("Số bản"), 2, 0)
+        gp.addWidget(self.ed_copies, 2, 1)
+        gp.addWidget(btn_print_last, 2, 2, 1, 2)
+        settings_lay.addWidget(grp_print)
+
+        self.btn_export = QPushButton("XUẤT ẢNH")
+        self.btn_export.setToolTip("Xuất các tờ phôi ra file (Ctrl+S)")
+        self.btn_export.setMinimumHeight(40)
+        self.btn_export.setStyleSheet("font-weight: bold; background-color: #2563eb; color: white;")
+        self.btn_export.clicked.connect(lambda: self.start_export(False))
+        self.btn_export_print = QPushButton("XUẤT && IN")
+        self.btn_export_print.setToolTip("Xuất tờ phôi và mở lệnh in (Ctrl+Shift+P)")
+        self.btn_export_print.setMinimumHeight(40)
+        self.btn_export_print.clicked.connect(lambda: self.start_export(True))
+        action_row = QHBoxLayout()
+        action_row.addWidget(self.btn_export)
+        action_row.addWidget(self.btn_export_print)
+        settings_lay.addLayout(action_row)
+        misc_row = QHBoxLayout()
+        btn_tpl = QPushButton("Xuất lưới mẫu")
+        btn_tpl.clicked.connect(self.export_template)
+        self.btn_cancel = QPushButton("Hủy")
+        self.btn_cancel.setToolTip("Hủy tác vụ xuất/in hiện tại (Esc)")
+        self.btn_cancel.setEnabled(False)
+        self.btn_cancel.clicked.connect(self.cancel_event.set)
+        misc_row.addWidget(btn_tpl)
+        misc_row.addWidget(self.btn_cancel)
+        settings_lay.addLayout(misc_row)
+        self.prog_bar = QProgressBar()
+        self.prog_bar.setValue(0)
+        settings_lay.addWidget(self.prog_bar)
+        settings_lay.addStretch(1)
+        settings_scroll.setWidget(settings_root)
+        splitter.addWidget(settings_scroll)
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(2, 0)
+        splitter.setSizes([300, 800, 380])
+
+    def _get_val(self, key: str) -> str:
+        w = self.inputs[key]
+        if isinstance(w, QComboBox):
+            return w.currentText()
+        return w.text()
+
+    def _set_val(self, key: str, val: str):
+        w = self.inputs[key]
+        if isinstance(w, QComboBox):
+            w.blockSignals(True)
+            w.setCurrentText(val)
+            w.blockSignals(False)
+        else:
+            w.blockSignals(True)
+            w.setText(val)
+            w.blockSignals(False)
+
+    def _emit_status(self, msg: str):
+        win = self.window()
+        if isinstance(win, QMainWindow):
+            win.statusBar().showMessage(msg)
+
+    def settings(self) -> Settings:
+        s = Settings(
+            slot_w=num(self._get_val("slot_w")),
+            slot_h=num(self._get_val("slot_h")),
+            slot_unit=self._get_val("slot_unit"),
+            count=int(num(self._get_val("count"))),
+            cols=int(num(self._get_val("cols"))),
+            margin=num(self._get_val("margin")),
+            gap_x=num(self._get_val("gap_x")),
+            gap_y=num(self._get_val("gap_y")),
+            fit=self._get_val("fit"),
+            auto_rotate=bool(self.chk_auto_rotate.isChecked()),
+            paper=self._get_val("paper"),
+            orient=self._get_val("orient"),
+            cv_w=num(self._get_val("cv_w")),
+            cv_h=num(self._get_val("cv_h")),
+            cv_unit=self._get_val("cv_unit"),
+            dpi=int(num(self._get_val("dpi"))),
+            bg=self._get_val("bg"),
+            overflow=self._get_val("overflow"),
+            arrange_mode=self._get_val("arrange_mode"),
+            fmt=self._get_val("fmt"),
+            quality=int(num(self._get_val("quality"))),
+        )
+        validate_settings(s)
+        return s
+
+    def fill_paper(self):
+        key = self._get_val("paper")
+        if key == CUSTOM or key not in PAPERS:
+            return
+        a, b = PAPERS[key]
+        land = self._get_val("orient") == LANDSCAPE
+        self._set_val("cv_w", str(max(a, b) if land else min(a, b)))
+        self._set_val("cv_h", str(min(a, b) if land else max(a, b)))
+        self._set_val("cv_unit", "mm")
+        self._redraw_timer.start()
+
+    def change_orient(self):
+        if self._get_val("paper") == CUSTOM:
+            w, h = self._get_val("cv_w"), self._get_val("cv_h")
+            self._set_val("cv_w", h)
+            self._set_val("cv_h", w)
+            self._redraw_timer.start()
+        else:
+            self.fill_paper()
+
+    def fill_max(self):
+        try:
+            s = self.settings()
+            g = make_grid(s)
+            cw, ch = canvas_px(s)
+            cols, rows = max_slots(cw, ch, g)
+            if cols < 1 or rows < 1:
+                self._emit_status(f"Phôi ({g.slot_w}x{g.slot_h}px) lớn hơn vùng canvas ({cw}x{ch}px).")
+                return
+            self._set_val("cols", str(cols))
+            self._set_val("count", str(cols * rows))
+            self._emit_status(f"Canvas {cw}x{ch}px xếp tối đa {cols} cột x {rows} hàng = {cols * rows} phôi.")
+            self.redraw()
+        except ValueError as e:
+            self._emit_status(f"Lỗi: {e}")
+
+    def thumb(self, path):
+        path = Path(path)
+        try:
+            stat = path.stat()
+            key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            key = (str(path), None, None)
+
+        if key in self._thumbs:
+            cached = self._thumbs.pop(key)
+            self._thumbs[key] = cached
+            return cached
+
+        try:
+            with Image.open(path) as im:
+                im.draft("RGB", (640, 640))
+                im = ImageOps.exif_transpose(im)
+                im = im.convert("RGBA") if im.mode in ("RGBA", "LA", "P") else im.convert("RGB")
+                im.thumbnail((640, 640))
+                result = im.copy()
+        except Exception:
+            result = None
+
+        self._thumbs[key] = result
+        total_bytes = sum(
+            img.width * img.height * len(img.getbands())
+            for img in self._thumbs.values()
+            if img is not None
+        )
+        while self._thumbs and total_bytes > TILE_CACHE_MAX_BYTES // 2:
+            oldest_k = next(iter(self._thumbs))
+            old_im = self._thumbs.pop(oldest_k)
+            if old_im is not None:
+                total_bytes -= old_im.width * old_im.height * len(old_im.getbands())
+        return result
+
+    def on_slot_clicked(self, slot_idx: int, delta_deg: int):
+        key = (self.pv_idx, slot_idx)
+        cur_deg = self.slot_rotations.get(key, 0)
+        new_deg = (cur_deg + delta_deg) % 360
+        if new_deg == 0:
+            self.slot_rotations.pop(key, None)
+        else:
+            self.slot_rotations[key] = new_deg
+        self._emit_status(f"Tờ {self.pv_idx + 1} · Ô phôi #{slot_idx + 1}: xoay {new_deg}°")
+        self.redraw()
+
+    def on_empty_canvas_clicked(self, ctrl_held: bool, delta_deg: int):
+        if ctrl_held:
+            new_layout_deg = (self.sheet_rotations.get(self.pv_idx, 0) + delta_deg) % 360
+            if new_layout_deg == 0:
+                self.sheet_rotations.pop(self.pv_idx, None)
+            else:
+                self.sheet_rotations[self.pv_idx] = new_layout_deg
+            self._emit_status(
+                f"Tờ {self.pv_idx + 1}: Ctrl+click -> cả phôi và layout xoay {delta_deg:+d}° (layout {new_layout_deg}°)"
+            )
+        else:
+            try:
+                total_slots = make_grid(self.settings()).count
+            except ValueError as exc:
+                self._emit_status(str(exc))
+                return
+            for slot_i in range(total_slots):
+                key = (self.pv_idx, slot_i)
+                new_deg = (self.slot_rotations.get(key, 0) + delta_deg) % 360
+                if new_deg:
+                    self.slot_rotations[key] = new_deg
+                else:
+                    self.slot_rotations.pop(key, None)
+            self._emit_status(
+                f"Tờ {self.pv_idx + 1}: click vùng trống -> xoay nội dung toàn bộ phôi {delta_deg:+d}°"
+            )
+        self.redraw()
+
+    def _pick_image_for_slot(self) -> Optional[Path]:
+        sel_rows = self.list_widget.selectedIndexes()
+        if sel_rows:
+            r = sel_rows[0].row()
+            if 0 <= r < len(self.images):
+                return self.images[r]
+        if self.images:
+            return self.images[0]
+        fs, _ = QFileDialog.getOpenFileNames(
+            self, "Chọn ảnh đặt vào ô phôi", "", "Ảnh (*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp)"
+        )
+        if fs:
+            ordered = sorted((Path(f) for f in fs), key=lambda p: natural_key(p.name))
+            self.images = ordered
+            self._refresh_list_widget()
+            return ordered[0]
+        return None
+
+    def on_empty_slot_clicked(self, slot_idx: int):
+        chosen = self._pick_image_for_slot()
+        if chosen is None:
+            self._emit_status("Chưa có ảnh để gán vào ô phôi.")
+            return
+        self.custom_slots[(self.pv_idx, slot_idx)] = chosen
+        self._emit_status(f"Tờ {self.pv_idx + 1} · Ô phôi #{slot_idx + 1}: đã gán '{chosen.name}'")
+        self.redraw()
+
+    def clear_custom_slots(self):
+        self.custom_slots.clear()
+        self._emit_status("Đã xóa toàn bộ ảnh gán tay vào ô phôi.")
+        self.redraw()
+
+    def on_slot_hovered(self, slot_idx: int):
+        if slot_idx != self._hovered_slot:
+            self._hovered_slot = slot_idx
+            self.redraw()
+
+    def reset_slot_rotations(self):
+        self.slot_rotations.clear()
+        self.sheet_rotations.clear()
+        self._emit_status("Đã đặt lại góc xoay tất cả ô phôi và layout về 0°.")
+        self.redraw()
+
+    def _sync_rb_from_arrange(self):
+        mode = self._get_val("arrange_mode")
+        self.rb_one.blockSignals(True)
+        self.rb_many.blockSignals(True)
+        if mode == MODE_ONE_FOR_ALL:
+            self.rb_one.setChecked(True)
+        else:
+            self.rb_many.setChecked(True)
+        self.rb_one.blockSignals(False)
+        self.rb_many.blockSignals(False)
+
+    def _on_rb_toggled(self, _checked: bool):
+        if self._get_val("arrange_mode") in (MODE_SEQUENCE, MODE_ONE_FOR_ALL):
+            self._set_val("arrange_mode", MODE_ONE_FOR_ALL if self.rb_one.isChecked() else MODE_SEQUENCE)
+        self._redraw_timer.start()
+
+    def add_blank_sheet(self):
+        self.extra_blank_sheets += 1
+        self.btn_del_sheet.setEnabled(True)
+        try:
+            s = self.settings()
+            g = make_grid(s)
+            base_sheets = plan_sheets(
+                self.selected_images(), g.count, self.rb_one.isChecked(), s.overflow,
+                arrange_mode=s.arrange_mode, cols=g.cols, extra_sheets=0,
+            ) if self.images else []
+            self.pv_idx = len(base_sheets) + self.extra_blank_sheets - 1
+        except Exception:
+            pass
+        self._emit_status(f"Đã thêm 1 tờ (tổng tờ thêm tay: {self.extra_blank_sheets}) — click ô trống để gán ảnh hoặc kéo dài vòng lặp.")
+        self.redraw()
+
+    def remove_blank_sheet(self):
+        if self.extra_blank_sheets <= 0:
+            return
+        self.extra_blank_sheets -= 1
+        self.btn_del_sheet.setEnabled(self.extra_blank_sheets > 0)
+        self._emit_status("Đã xóa bớt 1 tờ thêm tay.")
+        self.redraw()
+
+    def _build_all_sheets(self, g: Grid, s: Settings) -> list[list[Optional[Path]]]:
+        sheets: list[list[Optional[Path]]] = []
+        if self.images:
+            planned = plan_sheets(
+                self.selected_images(), g.count, self.rb_one.isChecked(), s.overflow,
+                arrange_mode=s.arrange_mode, cols=g.cols, extra_sheets=self.extra_blank_sheets,
+            )
+            sheets = [[Path(p) if p is not None else None for p in row] for row in planned]
+        else:
+            for _ in range(max(0, self.extra_blank_sheets)):
+                sheets.append([])
+
+        max_custom_sheet = max((sh for sh, _ in self.custom_slots.keys()), default=-1)
+        while len(sheets) <= max_custom_sheet:
+            sheets.append([])
+
+        for sheet_i, row in enumerate(sheets):
+            max_custom_slot = max((sl for sh, sl in self.custom_slots.keys() if sh == sheet_i), default=-1)
+            target_len = max(len(row), max_custom_slot + 1)
+            padded: list[Optional[Path]] = list(row) + [None] * max(0, target_len - len(row))
+            for slot_i in range(target_len):
+                if (sheet_i, slot_i) in self.custom_slots:
+                    padded[slot_i] = self.custom_slots[(sheet_i, slot_i)]
+            sheets[sheet_i] = padded
+        return sheets
+
+    def nav(self, delta: int):
+        self.pv_idx += delta
+        self.redraw()
+
+    def redraw(self):
+        try:
+            s = self.settings()
+            g = make_grid(s)
+            cw, ch = canvas_px(s)
+        except ValueError as e:
+            self.pv_widget.set_error(str(e))
+            self.lbl_sheet_num.setText("")
+            return
+
+        sheets, err = [], ""
+        try:
+            sheets = self._build_all_sheets(g, s)
+        except ValueError as e:
+            err = f" | {e}"
+
+        self.pv_idx = max(0, min(self.pv_idx, len(sheets) - 1)) if sheets else 0
+        paths = sheets[self.pv_idx] if sheets else []
+
+        W = max(80, self.pv_widget.width() - 16)
+        H = max(80, self.pv_widget.height() - 16)
+        page_of = {p: i + 1 for i, p in enumerate(self.images)}
+        sheet_idx = self.pv_idx
+        layout_deg = self.sheet_rotations.get(sheet_idx, 0)
+        sideways = layout_deg % 180 == 90
+        view_w, view_h = (ch, cw) if sideways else (cw, ch)
+        sc = min(W / view_w, H / view_h)
+        prev, slot_boxes = compose_preview(
+            paths, g, cw, ch, sc, s.fit, s.bg, page_of, self.thumb,
+            rot_fn=lambda slot_i, _p: self.slot_rotations.get((sheet_idx, slot_i), 0),
+            auto_rotate=s.auto_rotate,
+            hovered_slot=self._hovered_slot,
+            layout_rot_deg=layout_deg,
+        )
+        pm = pil_to_qpixmap(prev)
+        has_flags = [i < len(paths) and paths[i] is not None for i in range(g.count)]
+        self.pv_widget.set_preview(pm, slot_boxes, has_flags)
+
+        self.lbl_sheet_num.setText(f"Tờ {self.pv_idx + 1}/{len(sheets)}" if sheets else "Chưa có ảnh")
+        gw, gh = g.extent()
+        warn = "  ⚠ LƯỚI VƯỢT KHỔ GIẤY" if gw > cw or gh > ch else ""
+        note = f" | {len(self.selected_images())} ảnh -> {len(sheets)} tờ" if (self.images and sheets) else ""
+        cols, rows = (g.rows, g.cols) if sideways else (g.cols, g.rows)
+        if sideways:
+            gw, gh = gh, gw
+        self.lbl_grid_info.setText(f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · lưới {cols}x{rows} cần {gw}x{gh}px{warn}{note}{err}")
+
+    def _refresh_list_widget(self):
+        self._orders.clear()
+        self.list_widget.populate(self.images)
+
+    def clear_images(self):
+        self.images = []
+        self.slot_rotations.clear()
+        self.sheet_rotations.clear()
+        self.custom_slots.clear()
+        self.extra_blank_sheets = 0
+        self.btn_del_sheet.setEnabled(False)
+        self.pv_idx = 0
+        self._refresh_list_widget()
+        self.ed_pages.setText("")
+        self._emit_status("Đã xóa danh sách ảnh tập kết.")
+        self._redraw_timer.start()
+
+    def load_images(self, paths, append: bool = False):
+        incoming = list(paths)
+        if append:
+            seen = {str(p.resolve()) if p.exists() else str(p) for p in self.images}
+            for p in incoming:
+                key = str(p.resolve()) if p.exists() else str(p)
+                if key not in seen:
+                    self.images.append(p)
+                    seen.add(key)
+        else:
+            self.images = incoming
+            self.sheet_rotations.clear()
+            self.slot_rotations.clear()
+            self.custom_slots.clear()
+            self.pv_idx = 0
+        self._refresh_list_widget()
+        if not append:
+            self.ed_pages.setText("")
+            self.apply_filter()
+        self._emit_status(f"Danh sách tập kết: {len(self.images)} ảnh.")
+        self._redraw_timer.start()
+
+    def pick_folder(self, append: bool = False):
+        d = QFileDialog.getExistingDirectory(self, "Chọn thư mục ảnh")
+        if not d:
+            return
+        imgs = list_images(d)
+        if not imgs:
+            QMessageBox.warning(self, "Không có ảnh", "Thư mục không có ảnh hỗ trợ.")
+            return
+        self.load_images(imgs, append=append)
+
+    def pick_files(self, append: bool = False):
+        fs, _ = QFileDialog.getOpenFileNames(
+            self, "Chọn ảnh", "", "Ảnh (*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp)"
+        )
+        if fs:
+            self.load_images(sorted((Path(f) for f in fs), key=lambda p: natural_key(p.name)), append=append)
+
+    def pick_cropped(self):
+        paths = [p for p in (self.get_cropped() if self.get_cropped else []) if Path(p).exists()]
+        if not paths:
+            self._emit_status("Tab 1 chưa lưu ảnh nào trong phiên này.")
+            return
+        self.load_images(sorted((Path(p) for p in paths), key=lambda p: natural_key(p.name)))
+        self._emit_status(f"Đã lấy {len(paths)} ảnh đã cắt từ Tab 1.")
+
+    def selected_images(self):
+        pages = parse_pages(self.ed_pages.text(), len(self.images)) if self.images else []
+        return [self.images[n - 1] for n in pages]
+
+    def apply_filter(self):
+        self._orders.clear()
+        try:
+            self.selected_images()
+            self.ed_pages.setStyleSheet("")
+        except ValueError:
+            self.ed_pages.setStyleSheet("color: #dc2626;")
+            return
+        self.pv_idx = 0
+        self.redraw()
+
+    def only_selected(self):
+        rows = self.list_widget.rows()
+        if not rows:
+            self._emit_status("Chọn ảnh trong danh sách trước.")
+            return
+        self.ed_pages.setText(compress_pages([i+1 for i in rows]))
+        self.apply_filter()
+
+    def all_sources(self):
+        self.ed_pages.clear()
+        self.apply_filter()
+
+    def nudge(self, step):
+        rows = self.list_widget.rows()
+        if rows:
+            self.move_rows(rows, rows[0]-1 if step < 0 else rows[-1]+2)
+
+    def move_rows(self, rows, target):
+        n = len(self.images)
+        if not rows or not 0 <= target <= n:
+            return
+        try:
+            pages = parse_pages(self.ed_pages.text(), n)
+        except ValueError as exc:
+            self._emit_status(str(exc))
+            return
+        selected = set(rows)
+        order = [i for i in range(n) if i not in selected]
+        at = target - sum(i < target for i in rows)
+        order[at:at] = rows
+        if order == list(range(n)):
+            return
+        self._orders.append((self.images[:], self.ed_pages.text(), rows, self.pv_idx))
+        del self._orders[:-30]
+        self.images = [self.images[i] for i in order]
+        # Keep included photos and their multiplicities, in the new order.
+        if self.ed_pages.text().strip():
+            new_index = {old+1: j+1 for j, old in enumerate(order)}
+            mapped = sorted(new_index[k] for k in pages)
+            text = compress_pages(mapped) if len(set(mapped)) == len(mapped) else ",".join(map(str, mapped))
+            self.ed_pages.setText(text)
+        self._display_order(list(range(at, at+len(rows))))
+        self._emit_status(f"Đã chuyển {len(rows)} ảnh đến vị trí {at+1}.")
+
+    def _display_order(self, rows):
+        self.list_widget.populate(self.images)
+        self.list_widget.setCurrentRow(rows[0], QItemSelectionModel.SelectionFlag.NoUpdate)
+        for row in rows:
+            self.list_widget.item(row).setSelected(True)
+        self.list_widget.scrollToItem(self.list_widget.item(rows[0]))
+        self.redraw()
+
+    def undo_order(self):
+        if self._orders:
+            self.images, text, rows, self.pv_idx = self._orders.pop()
+            self.ed_pages.setText(text)
+            self._display_order(rows)
+            self._emit_status("Đã hoàn tác thứ tự ảnh.")
+
+    def save_preset(self):
+        name = self.ed_preset_name.text().strip()
+        if not name:
+            self._emit_status("Hãy nhập tên preset trước khi lưu.")
+            return
+        try:
+            self.presets[name] = asdict(self.settings())
+        except ValueError as e:
+            self._emit_status(f"Lỗi: {e}")
+            return
+        save_presets(self.presets)
+        self.cb_preset.blockSignals(True)
+        self.cb_preset.clear()
+        self.cb_preset.addItems(sorted(self.presets.keys()))
+        self.cb_preset.setCurrentText(name)
+        self.cb_preset.blockSignals(False)
+        self._emit_status(f'Đã lưu preset "{name}".')
+
+    def apply_preset(self):
+        name = self.cb_preset.currentText()
+        data = self.presets.get(name)
+        if not isinstance(data, dict) or not data:
+            return
+        old = {k: self._get_val(k) for k in self.inputs}
+        try:
+            for k, v in data.items():
+                if k in self.inputs:
+                    self._set_val(k, str(v))
+            if "auto_rotate" in data:
+                self.chk_auto_rotate.setChecked(bool(data["auto_rotate"]))
+            self.settings()
+        except Exception as exc:
+            for k, v in old.items():
+                self._set_val(k, v)
+            self._emit_status(f"Preset không hợp lệ: {exc}")
+            return
+        self.ed_preset_name.setText(name)
+        self._emit_status(f'Đã áp dụng preset "{name}".')
+        self.redraw()
+
+    def delete_preset(self):
+        name = self.cb_preset.currentText()
+        if name in self.presets:
+            ans = QMessageBox.question(self, "Xóa preset", f'Xóa preset "{name}"?')
+            if ans == QMessageBox.StandardButton.Yes:
+                del self.presets[name]
+                save_presets(self.presets)
+                self.cb_preset.blockSignals(True)
+                self.cb_preset.clear()
+                self.cb_preset.addItems(sorted(self.presets.keys()))
+                self.cb_preset.blockSignals(False)
+                self._emit_status(f'Đã xóa preset "{name}".')
+
+    def pick_out(self):
+        d = QFileDialog.getExistingDirectory(self, "Thư mục lưu kết quả")
+        if d:
+            self.ed_out_dir.setText(d)
+
+    def prepare_job(self):
+        s = self.settings()
+        g = make_grid(s)
+        cw, ch = canvas_px(s)
+        gw, gh = g.extent()
+        if gw > cw or gh > ch:
+            raise ValueError(
+                f"Lưới cần {gw}x{gh}px nhưng canvas chỉ {cw}x{ch}px. Hãy đổi khổ giấy hoặc bấm 'Xếp tối đa'."
+            )
+        if cw * ch > 100_000_000:
+            ans = QMessageBox.question(
+                self,
+                "Canvas lớn",
+                f"Canvas có {cw * ch / 1_000_000:.1f} MP, có thể tốn nhiều RAM. Tiếp tục?",
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                raise ValueError("Đã hủy.")
+        out = Path(self.ed_out_dir.text().strip() or ".")
+        out.mkdir(parents=True, exist_ok=True)
+        return s, g, cw, ch, out
+
+    def export_template(self):
+        try:
+            s, g, cw, ch, out = self.prepare_job()
+            path = unique_output_path(out / out_name("luoi_phoi_mau", 1, 1, s.fmt))
+            save_sheet(render_template(g, cw, ch, self.sheet_rotations.get(self.pv_idx, 0)), path, s.fmt, s.dpi, s.quality)
+            self._emit_status(f"Đã xuất lưới mẫu: {path}")
+        except Exception as e:
+            self._emit_status(f"Lỗi: {e}")
+
+    def start_export(self, print_after: bool = False):
+        if self.working:
+            return
+        try:
+            s, g, cw, ch, out = self.prepare_job()
+            if not self.images and self.extra_blank_sheets <= 0:
+                raise ValueError("Chưa nạp ảnh. Bấm 'Chọn thư mục...' hoặc 'Chọn file ảnh...'.")
+            sheets = self._build_all_sheets(g, s)
+            base = re.sub(r'[\\/:*?"<>|]+', "_", self.ed_base.text().strip() or "to_in")
+        except Exception as e:
+            self._emit_status(f"Lỗi: {e}")
+            return
+
+        self.working = True
+        self.last_saved = []
+        self._print_after = print_after
+        self.cancel_event.clear()
+        self.btn_export.setEnabled(False)
+        self.btn_export_print.setEnabled(False)
+        self.btn_cancel.setEnabled(True)
+        self.prog_bar.setRange(0, len(sheets))
+        self.prog_bar.setValue(0)
+        rot_snapshot = dict(self.slot_rotations)
+        for sh_i, deg in self.sheet_rotations.items():
+            rot_snapshot[("layout", sh_i)] = deg
+
+        threading.Thread(
+            target=self._worker,
+            args=(s, g, cw, ch, out, sheets, base, rot_snapshot),
+            daemon=True,
+        ).start()
+
+    def _worker(self, s: Settings, g: Grid, cw: int, ch: int, out: Path, sheets: list, base: str, rot_map: dict):
+        saved = []
+        try:
+            cache = {}
+            for n, paths in enumerate(sheets, 1):
+                if self.cancel_event.is_set():
+                    self._sig.finished.emit(saved, True, "")
+                    return
+                self._sig.progress.emit(n - 1, f"Đang dựng tờ {n}/{len(sheets)}...")
+                sheet_idx = n - 1
+                sheet = render_sheet(
+                    paths, g, cw, ch, s.bg, s.fit, cache,
+                    rot_fn=lambda slot_i, _p, si=sheet_idx: rot_map.get((si, slot_i), 0),
+                    auto_rotate=s.auto_rotate,
+                    layout_rot_deg=rot_map.get(("layout", sheet_idx), 0),
+                )
+                path = unique_output_path(out / out_name(base, n, len(sheets), s.fmt))
+                save_sheet(sheet, path, s.fmt, s.dpi, s.quality)
+                saved.append(path)
+                del sheet
+            self._sig.finished.emit(saved, False, "")
+        except Exception as exc:
+            self._sig.finished.emit(saved, False, str(exc))
+
+    def on_worker_progress(self, val: int, msg: str):
+        self.prog_bar.setValue(val)
+        self._emit_status(msg)
+
+    def on_worker_finished(self, saved: list, cancelled: bool, err: str):
+        self.working = False
+        self.btn_export.setEnabled(True)
+        self.btn_export_print.setEnabled(True)
+        self.btn_cancel.setEnabled(False)
+        self.last_saved = saved
+
+        if err:
+            self._print_after = False
+            self._emit_status(f"Lỗi xuất: {err} (đã lưu {len(saved)} file).")
+            return
+
+        if not cancelled:
+            self.prog_bar.setValue(self.prog_bar.maximum())
+        tail = f" Thư mục: {saved[0].parent}" if saved else ""
+        self._emit_status(("Đã hủy. " if cancelled else "Xong. ") + f"{len(saved)} file." + tail)
+
+        if self._print_after and saved and not cancelled:
+            self._print_after = False
+            self.print_paths(saved)
+
+    def print_last(self):
+        if not self.last_saved:
+            self._emit_status("Chưa có tờ nào vừa xuất. Hãy bấm XUẤT ẢNH trước.")
+            return
+        self.print_paths(self.last_saved)
+
+    def print_paths(self, paths):
+        try:
+            copies = int(num(self.ed_copies.text()))
+            if not 1 <= copies <= 999:
+                raise ValueError("Số bản in phải nằm trong khoảng 1–999.")
+            if self.cb_print_mode.currentText() == PR_EXACT:
+                printer = self.cb_printer.currentText().strip() or default_printer()
+                if not printer:
+                    raise RuntimeError("Không tìm thấy máy in.")
+                dpi = max(1, int(num(self._get_val("dpi"))))
+                for p in paths:
+                    print_exact(p, printer, copies, dpi)
+                self._emit_status(f"Đã gửi {len(paths)} tờ x {copies} bản tới '{printer}'.")
+            else:
+                for p in paths:
+                    for _ in range(copies):
+                        print_dialog(p)
+                self._emit_status(f"Đã mở lệnh in Windows cho {len(paths)} file.")
+        except Exception as e:
+            self._emit_status(f"Lỗi in: {e}")
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._redraw_timer.start()
+
+    def _setup_grid_shortcuts(self):
+        shortcuts = [
+            ("Ctrl+P", self.print_last),
+            ("Ctrl+Z", self.undo_order),
+            ("PgUp", lambda: self.nav(-1)),
+            ("PgDown", lambda: self.nav(1)),
+        ]
+        for seq, fn in shortcuts:
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(fn)
+
+    def _restore_grid_session(self):
+        sess = load_session()
+        if sess.get("grid_out_dir"):
+            self.ed_out_dir.setText(str(sess["grid_out_dir"]))
+        if sess.get("grid_base"):
+            self.ed_base.setText(str(sess["grid_base"]))
+        if sess.get("grid_print_mode") in (PR_DIALOG, PR_EXACT):
+            self.cb_print_mode.setCurrentText(sess["grid_print_mode"])
+        if sess.get("grid_printer"):
+            self.cb_printer.setCurrentText(str(sess["grid_printer"]))
+        if sess.get("grid_copies"):
+            self.ed_copies.setText(str(sess["grid_copies"]))
+
+    def save_grid_session(self):
+        save_session({
+            "grid_out_dir": self.ed_out_dir.text().strip(),
+            "grid_base": self.ed_base.text().strip(),
+            "grid_print_mode": self.cb_print_mode.currentText(),
+            "grid_printer": self.cb_printer.currentText().strip(),
+            "grid_copies": self.ed_copies.text().strip(),
+        })
