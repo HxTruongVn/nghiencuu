@@ -1,6 +1,5 @@
 import ctypes
 import sys
-import ctypes
 import json
 import shutil
 import uuid
@@ -790,6 +789,7 @@ class PhotoApp(QWidget):
         self.ui_signals.call.connect(self._dispatch_call)
         self.ui_signals.delayed_call.connect(self._dispatch_delayed_call)
         self._build_ui()
+        self._move_to_top_right()
 
     def _build_ui(self):
         self.setStyleSheet(build_theme_qss(self.current_theme))
@@ -966,6 +966,9 @@ class PhotoApp(QWidget):
 
     def eventFilter(self, watched, event):
         if watched is self.title_bar:
+            if event.type() == QEvent.MouseButtonDblClick and event.button() == Qt.LeftButton:
+                self.cycle_display_state()
+                return True
             if event.type() == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
                 self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
                 return True
@@ -1000,6 +1003,42 @@ class PhotoApp(QWidget):
         self.btn_mini_run.setText(text if enabled else "⏳ ...")
         self.btn_mini_run.setEnabled(enabled)
         self.btn_mini_run.setStyleSheet(f"QPushButton#runButton {{ background: {color}; color: white; font-weight: bold; }}")
+
+    def _move_to_top_right(self, margin_x=150, margin_y=0):
+        # Đặt vị trí cửa sổ ở góc trên bên phải màn hình khi khởi động,
+        # tính theo availableGeometry để không đè lên taskbar Windows.
+        # margin_x lớn hơn margin_y để chừa chỗ cho nút thu nhỏ/đóng
+        # của các cửa sổ khác đang mở, tránh che mất khi cửa sổ khác
+        # đang ở chế độ toàn màn hình.
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            return
+        available = screen.availableGeometry()
+        x = available.right() - self.width() - margin_x
+        y = available.top() + margin_y
+        self.move(x, y)
+
+    def cycle_display_state(self):
+        # Double-click thanh tiêu đề: xoay vòng mini -> lớn -> lớn + nâng cao -> mini
+        if self.is_mini:
+            self.is_mini = False
+            self.main_container.setVisible(True)
+            self.adjustSize()
+            self.resize(360, self.sizeHint().height())
+        elif not self.is_adv_show:
+            self.is_adv_show = True
+            self.adv_frame.setVisible(True)
+            self.btn_adv.setText("⚙ Cài đặt nâng cao ▲")
+            self.adjustSize()
+            self.resize(360, self.sizeHint().height())
+        else:
+            self.is_adv_show = False
+            self.adv_frame.setVisible(False)
+            self.btn_adv.setText("⚙ Cài đặt nâng cao ▼")
+            self.is_mini = True
+            self.main_container.setVisible(False)
+            self.adjustSize()
+            self.resize(320, 48)
 
     def toggle_mini_ui(self):
         self.is_mini = not self.is_mini

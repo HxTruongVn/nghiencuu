@@ -1,6 +1,6 @@
 # CAF final
 
-`caf_ui.jsx` là bản chạy trực tiếp trong Photoshop và mở giao diện ScriptUI để chọn nguồn, target, DPI, mode CAF và định dạng output.
+`caf_ui.jsx` phải nằm cùng thư mục với `caf_library.jsx`. Tệp này chạy trực tiếp trong Photoshop và mở giao diện ScriptUI để chọn nguồn, target, DPI, mode CAF và định dạng output.
 
 `caf_library.jsx` chứa cùng phần lõi xử lý nhưng đã bỏ lời gọi `mainUI()` ở cuối file. Dùng tệp này khi một script khác cần gọi các hàm CAF mà không muốn Photoshop mở thêm một cửa sổ giao diện.
 

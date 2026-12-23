@@ -2,15 +2,13 @@
 
 ## 1. Crop tài liệu hoặc ảnh có phối cảnh
 
-Dùng [`apps/image-cropper/crop_target.py`](../apps/image-cropper/crop_target.py) khi mục tiêu là lấy một vùng tài liệu/ảnh từ nền lớn. Chương trình hỗ trợ phát hiện tứ giác tự động, hiển thị confidence, chỉnh bốn góc bằng tay và xử lý hàng loạt. Đây là lựa chọn phù hợp khi chưa cần mở Photoshop.
+Dùng [Crop_print](../apps/crop-print/README.md). OpenCV dò khung khi chưa tải AI. Chế độ Tổng hợp so sánh các nguồn nhận diện. Kiểm tra góc và xác nhận trước khi lưu, hoặc chọn Tự động với AI để xử lý loạt. Tab Xếp phôi cho phép bố trí, xoay và in.
 
-Workflow đề xuất là chạy tự động trước, kiểm tra bốn góc trên preview, sau đó dùng manual warp nếu detection không đạt. Khi xử lý hàng loạt, nên kiểm tra thư mục kết quả và các trường hợp có confidence thấp thay vì mặc định tin mọi kết quả tự động.
+Với CAF, frame và xếp ảnh độc lập, xem [Photo Engine](../apps/photo-engine/README.md). Dùng Photoshop nếu cần thao tác trực tiếp trên layer.
 
 ## 2. Xử lý ảnh chân dung trong Photoshop
 
 Dùng [`apps/photo-editor/pyside6/photo_editor.pyw`](../apps/photo-editor/pyside6/photo_editor.pyw) khi cần giao diện Python cho các thao tác liên quan Photoshop như crop theo kích thước, tạo nền, đo vị trí khuôn mặt/vai hoặc lưu lại file. Bản này là bản giao diện chính được chọn sau khi loại bỏ bản trùng trong cây thư mục.
-
-Dùng [`apps/photo-editor/customtkinter/photo_editor.pyw`](../apps/photo-editor/customtkinter/photo_editor.pyw) khi cần bản CustomTkinter. Bản này giữ pipeline hai bước, gồm xử lý chính và bước cân vai/lưu riêng trong trường hợp tìm thấy thông tin vai. Không nên chạy đồng thời hai giao diện với cùng một batch Photoshop.
 
 ## 3. CAF theo kích thước mục tiêu
 
@@ -42,21 +40,11 @@ Script có bộ giải mã công thức `CongThuc()`, khả năng resolve kích 
 
 | Câu hỏi | Chọn |
 |---|---|
-| Có cần Photoshop không? | Không: cropper. Có: một trong các workflow Photoshop. |
-| Cần tự động tìm bốn góc tài liệu? | `crop_target.py`. |
-| Cần xử lý chân dung bằng giao diện Python? | PySide6 trước; CustomTkinter là lựa chọn thay thế. |
+| Có cần Photoshop không? | Crop_print và Photo Engine chạy độc lập. Photo Editor và JSX cần Photoshop. |
+| Cần tự động tìm bốn góc tài liệu? | `Crop_print.exe`. |
+| Cần xử lý chân dung bằng giao diện Python? | Photo Editor PySide6. |
 | Cần CAF một ảnh/theo folder theo target? | `final/caf_ui.jsx`. |
 | Cần thành phẩm có frame và PNG? | `caf_frame.jsx`. |
 | Cần xếp nhiều ảnh vào trang? | `caf_folder_packing.jsx`. |
 | Cần xếp ảnh thẻ theo preset/công thức? | `photo_layout_by_formula.jsx`. |
 | Cần gọi CAF từ script khác? | `final/caf_library.jsx`. |
-
-## Tham chiếu
-
-[1]: ../apps/image-cropper/crop_target.py "Cropper OpenCV"
-[2]: ../apps/photo-editor/pyside6/photo_editor.pyw "Photo editor PySide6"
-[3]: ../photoshop/caf/final/caf_ui.jsx "CAF UI"
-[4]: ../photoshop/caf/caf_folder_packing.jsx "CAF folder packing"
-[5]: ../photoshop/caf/photo_layout_by_formula.jsx "Photo layout by formula"
-
-Nội dung được đối chiếu với các workflow nguồn [1] [2] [3] [4] [5].

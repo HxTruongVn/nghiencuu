@@ -15,6 +15,8 @@ Thư mục này chứa các ExtendScript dành cho Adobe Photoshop. Các script 
 
 ## Cách chạy trong Photoshop
 
+Giữ nguyên thư mục khi sao chép. `caf_frame.jsx` và `contact_sheet_with_frame.jsx` cần `frame_common.jsxinc` bên cạnh. `final/caf_ui.jsx` cần `final/caf_library.jsx` bên cạnh.
+
 Mở Adobe Photoshop, chọn `File → Scripts → Browse...`, rồi chọn script cần chạy. Với script library, không chọn trực tiếp; hãy dùng nó như phần mã được nạp hoặc tích hợp vào một script có entry point. Nên chạy thử trên bản sao tài liệu và một số lượng ảnh nhỏ trước khi chạy batch.
 
 ## Khác biệt giữa các workflow
@@ -27,7 +29,7 @@ Các script có thể mở, thay đổi, nhân bản layer, resize canvas, chạ
 
 ## Quy tắc phát triển
 
-Khi sửa một script, giữ nguyên entry point và kiểm tra đường đi của file output. Khi sửa logic CAF dùng chung, cần đối chiếu `final/caf_ui.jsx` với `final/caf_library.jsx`. Nếu muốn hợp nhất các hàm trùng giữa các script, trước hết phải tạo bộ input/output kiểm thử cho từng workflow để tránh làm thay đổi bố cục hoặc quy tắc lưu file ngoài ý muốn.
+Khi sửa một script, giữ nguyên entry point và kiểm tra đường đi của file output. Khi sửa logic CAF dùng chung, chỉnh `final/caf_library.jsx` cho giao diện CAF hoặc `frame_common.jsxinc` cho hai công cụ tạo khung. Nếu muốn hợp nhất các hàm trùng giữa các script, trước hết phải tạo bộ input/output kiểm thử cho từng workflow để tránh làm thay đổi bố cục hoặc quy tắc lưu file ngoài ý muốn.
 
 ## Tham chiếu
 

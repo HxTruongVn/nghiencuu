@@ -1,4 +1,3 @@
-#target photoshop
 
 // =========================================================
 // CAF RUNTIME CONFIGURATION

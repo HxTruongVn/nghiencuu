@@ -1,0 +1,53 @@
+"""Document detection modes for the desktop UI and CLI."""
+import cv2
+import numpy as np
+from . import models
+from .geometry import _ensure_image
+from .segmentation import detect_mask
+from .types import DocumentScanError
+from studio.imaging.files import read_rotated, full_candidate
+
+def can_auto_save(candidate,threshold=.90):
+    return candidate is not None and not candidate.issues and candidate.adj>=threshold
+
+def gather_candidates(image,template_name,model_key='auto',custom=None):
+    if model_key=='manual':return [],['Kéo góc hoặc cạnh để đặt khung.']
+    try:
+        _ensure_image(image)
+        if image.dtype!=np.uint8:raise DocumentScanError('Cần ảnh uint8')
+        rgb=cv2.cvtColor(image,cv2.COLOR_GRAY2RGB if image.ndim==2 else cv2.COLOR_BGR2RGB)
+    except (DocumentScanError,cv2.error) as exc:
+        return [],[str(exc)]
+    if model_key in ('opencv', 'ensemble'):
+        from .voting import gather_candidates as vote
+        return vote(image, template_name, model_key)
+    chain=models.active()
+    if model_key == 'auto' and not chain:
+        return gather_candidates(image, template_name, 'opencv', custom)
+    if model_key!='auto':
+        chain=[m for m in chain if m.key==model_key]
+    best=None
+    warnings=[]
+    for m in chain:
+        try:
+            cs,notes=detect_mask(rgb,m,template_name,custom)
+        except Exception as exc:
+            warnings.append(f'{m.key}: {exc}')
+            continue
+        c=cs[0] if cs else None
+        clean_geometry = c and all(k=="trial" for k,_ in c.issues)
+        rank=(int(bool(c)), int(bool(c and not c.feats['inferred'])), int(bool(clean_geometry)),
+              len(notes.graph['lines']),
+              c.adj if c else len(notes.graph['lines']))
+        if best is None or rank>best[0]:
+            best=(rank,cs,notes)
+        if can_auto_save(c):break
+    if best is None:return [],warnings or ['Không có mô hình khả dụng']
+    _,cs,notes=best
+    if warnings:notes.append('Lỗi mô hình: '+warnings[0])
+    return cs,notes
+
+def _detect_job(path,template_name,model_key,rot=0,full=False,custom=None):
+    image=read_rotated(path,rot)
+    if full:return [full_candidate(image.shape,1.,'Cả ảnh')],[]
+    return gather_candidates(image,template_name,model_key,custom)

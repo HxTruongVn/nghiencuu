@@ -1,0 +1,206 @@
+app.preferences.rulerUnits = Units.CM;
+
+// =========================================================
+// THƯ VIỆN CONTENT-AWARE FILL (CAF_Lib) - BẢN CHUẨN
+// =========================================================
+var CAF_DEFAULT_CONFIG = {
+    returnOriginalOrientation: false,
+    writeRotationCsv: false,
+    rotationCsv: null
+};
+
+function csvQuote(value) {
+    return '"' + String(value).replace(/"/g, '""') + '"';
+}
+
+function appendRotationCsv(csvFile, filePath, rotation) {
+    if (!csvFile || rotation === 0) return;
+    var isNew = !csvFile.exists;
+    csvFile.encoding = "UTF-8";
+    if (!csvFile.open("a")) return;
+    if (isNew) csvFile.writeln("file,rotation");
+    csvFile.writeln(csvQuote(filePath) + "," + rotation);
+    csvFile.close();
+}
+
+var CAF_Lib = {
+    detectBorder: function(doc) {
+        var w = doc.width.as("px"), h = doc.height.as("px");
+        var limit = Math.min(w, h) * 0.1;
+        var ref = doc.colorSamplers.add([new UnitValue(0.5, "px"), new UnitValue(0.5, "px")]);
+        var bgColor = ref.color; ref.remove();
+        var b = 0;
+        for (var i = 0; i < limit; i++) {
+            var points = [[i,i], [w/2,i], [w-1-i,i], [i,h/2], [w-1-i,h/2], [i,h-1-i], [w/2,h-1-i], [w-1-i,h-1-i]];
+            var isB = true;
+            for (var p=0; p<points.length; p++) {
+                var s = doc.colorSamplers.add([new UnitValue(points[p][0]+0.5, "px"), new UnitValue(points[p][1]+0.5, "px")]);
+                if (Math.abs(s.color.rgb.red-bgColor.rgb.red)>10) isB = false;
+                s.remove(); if (!isB) break;
+            }
+            if (!isB) { b = i; break; }
+        }
+        return b;
+    },
+
+    cleanOldBorder: function(doc, b) {
+        if (b <= 0) return;
+        var cz = b + 3;
+        var w = doc.width.as("px"), h = doc.height.as("px");
+        doc.selection.select([[cz,cz], [w-cz,cz], [w-cz,h-cz], [cz,h-cz]]);
+        doc.selection.invert();
+        var d = new ActionDescriptor();
+        d.putEnumerated(charIDToTypeID("Usng"), charIDToTypeID("FlCn"), stringIDToTypeID("contentAware"));
+        executeAction(charIDToTypeID("Fl  "), d, DialogModes.NO);
+        doc.selection.deselect();
+    },
+
+    _runCAF: function(doc, tw, th) {
+        var d = new ActionDescriptor();
+        d.putUnitValue(charIDToTypeID("Wdth"), new UnitValue(tw, "px"));
+        d.putUnitValue(charIDToTypeID("Hght"), new UnitValue(th, "px"));
+        d.putEnumerated(charIDToTypeID("Mthd"), stringIDToTypeID("contentAwareScale"), stringIDToTypeID("default"));
+        d.putUnitValue(stringIDToTypeID("amount"), 100);
+        executeAction(stringIDToTypeID("بحث تحجيم المحتوى"), d, DialogModes.NO);
+    },
+
+    makeSquare: function(doc) {
+        var b = this.detectBorder(doc);
+        this.cleanOldBorder(doc, b);
+        var side = Math.max(doc.width.as("px"), doc.height.as("px"));
+        this._runCAF(doc, side, side);
+        if (b > 0) this._drawStroke(doc, b);
+    },
+
+    fitTarget: function(doc, tw, th) {
+        var b = this.detectBorder(doc);
+        this.cleanOldBorder(doc, b);
+        this._runCAF(doc, tw, th);
+        if (b > 0) this._drawStroke(doc, b);
+    },
+
+    _setWorkingResolution: function(doc, dpi) {
+        if (!(dpi > 0)) throw new Error("DPI phải lớn hơn 0.");
+        doc.resizeImage(undefined, undefined, dpi, ResampleMethod.NONE);
+    },
+
+    _orientation: function(w, h) {
+        if (Math.abs(w - h) <= 1) return "SQUARE";
+        if (w > h) return "LANDSCAPE";
+        return "PORTRAIT";
+    },
+
+    _rotateSourceToTarget: function(doc, targetW, targetH) {
+        var w = doc.width.as("px");
+        var h = doc.height.as("px");
+        var sourceOrientation = this._orientation(w, h);
+        var targetOrientation = this._orientation(targetW, targetH);
+        if (sourceOrientation !== "SQUARE" && targetOrientation !== "SQUARE" && sourceOrientation !== targetOrientation) {
+            doc.rotateCanvas(90);
+            return 90;
+        }
+        return 0;
+    },
+
+    _prepareThreeLayers: function(doc) {
+        if (doc.layers.length !== 1) { throw new Error("CAF cần tài liệu chỉ có 1 lớp."); }
+        var bottom = doc.activeLayer;
+        var work = bottom.duplicate();
+        work.name = "CAF_WORK";
+        work.allLocked = false;
+        var top = work.duplicate();
+        top.allLocked = false;
+        top.name = "CAF_ORIGINAL";
+        top.move(work, ElementPlacement.PLACEBEFORE);
+        work.move(bottom, ElementPlacement.PLACEBEFORE);
+        doc.activeLayer = work;
+        return { top: top, work: work, bottom: bottom };
+    },
+
+    _mergeThreeLayers: function(doc, layers) {
+        doc.activeLayer = layers.top;
+        layers.top.merge();
+        doc.activeLayer = doc.layers[0];
+        doc.flatten();
+    },
+
+    hybridProcess: function(doc, tw, th, ratio, dpi, runtimeConfig) {
+        dpi = (dpi === undefined || dpi === null) ? 300 : dpi;
+        runtimeConfig = runtimeConfig || CAF_DEFAULT_CONFIG;
+        this._setWorkingResolution(doc, dpi);
+        var rotationApplied = this._rotateSourceToTarget(doc, tw, th);
+        var layers = this._prepareThreeLayers(doc);
+        doc.activeLayer = layers.work;
+        var b = this.detectBorder(doc);
+        this.cleanOldBorder(doc, b);
+        ratio = Math.max(0, Math.min(1, ratio));
+        var sw = doc.width.as("px"), sh = doc.height.as("px");
+        var targetW = tw, targetH = th;
+        var scaleCAF = Math.min(targetW / sw, targetH / sh);
+        var scaleCrop = Math.max(targetW / sw, targetH / sh);
+        var scale = scaleCAF + (scaleCrop - scaleCAF) * ratio;
+        var newW = Math.max(1, Math.round(sw * scale));
+        var newH = Math.max(1, Math.round(sh * scale));
+        doc.resizeImage(new UnitValue(newW, "px"), new UnitValue(newH, "px"), doc.resolution, ResampleMethod.BICUBIC);
+        var oldW = doc.width.as("px"), oldH = doc.height.as("px");
+        var cropW = Math.min(oldW, targetW), cropH = Math.min(oldH, targetH);
+        if (cropW !== oldW || cropH !== oldH) {
+            doc.resizeCanvas(new UnitValue(cropW, "px"), new UnitValue(cropH, "px"), AnchorPosition.MIDDLECENTER);
+        }
+        var workW = doc.width.as("px"), workH = doc.height.as("px");
+        var missingW = targetW - workW, missingH = targetH - workH;
+        if (missingW > 0 || missingH > 0) {
+            if (doc.activeLayer.isBackgroundLayer) doc.activeLayer.isBackgroundLayer = false;
+            doc.resizeCanvas(new UnitValue(targetW, "px"), new UnitValue(targetH, "px"), AnchorPosition.MIDDLECENTER);
+            var nW = doc.width.as("px"), nH = doc.height.as("px");
+            var iL = (nW - workW) / 2, iT = (nH - workH) / 2;
+            var ov = 5;
+            var x1 = Math.max(0, iL + ov), y1 = Math.max(0, iT + ov);
+            var x2 = Math.min(nW, nW - iL - ov), y2 = Math.min(nH, nH - iT - ov);
+            if (x2 > x1 && y2 > y1) {
+                doc.selection.select([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]);
+                doc.selection.invert();
+                var d = new ActionDescriptor();
+                d.putEnumerated(charIDToTypeID("Usng"), charIDToTypeID("FlCn"), stringIDToTypeID("contentAware"));
+                executeAction(charIDToTypeID("Fl  "), d, DialogModes.NO);
+                doc.selection.deselect();
+            }
+        }
+        if (b > 0) this._drawStroke(doc, b);
+        this._mergeThreeLayers(doc, layers);
+        if (runtimeConfig.writeRotationCsv && runtimeConfig.rotationCsv && rotationApplied !== 0) {
+            appendRotationCsv(runtimeConfig.rotationCsv, runtimeConfig.rotationFilePath || doc.name, rotationApplied);
+        }
+        if (runtimeConfig.returnOriginalOrientation && rotationApplied !== 0) {
+            doc.rotateCanvas(-rotationApplied);
+        }
+        return rotationApplied;
+    },
+    _drawStroke: function(doc, b) {
+        doc.selection.selectAll();
+        var color = new RGBColor(); color.red = 210; color.green = 210; color.blue = 210;
+        doc.selection.stroke(color, b, StrokeLocation.INSIDE);
+        doc.selection.deselect();
+    }
+};
+
+function hexToRgb(hex) {
+    hex = String(hex).replace(/^#/, "");
+    if (hex.length === 3) {
+        hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    }
+    var num = parseInt(hex, 16);
+    if (isNaN(num)) return {r: 245, g: 245, b: 245};
+    return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+    };
+}
+
+function applyClippingMask(layer) {
+    try {
+        layer.grouped = true;
+    } catch (e) {}
+}
+

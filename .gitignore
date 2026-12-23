@@ -29,6 +29,8 @@ startup_error.txt
 Thumbs.db
 
 # Local model downloads and backups for Crop_print
-/apps/Crop_print_Lite/weights/**/*.onnx
-/apps/Crop_print_Lite/weights/**/*.onnx.part
-/apps/Crop_print*/**/*.bak
+/apps/crop-print/weights/**/*.onnx
+/apps/crop-print/weights/**/*.onnx.part
+/apps/crop-print/**/*.bak
+
+/apps/crop-print/weights/**/*.disabled
