@@ -1,5 +1,0 @@
-PyQt6
-opencv-python
-numpy
-pillow
-onnxruntime>=1.20
