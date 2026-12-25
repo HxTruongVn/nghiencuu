@@ -3,8 +3,11 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from dataclasses import field
+import logging
 from pathlib import Path
+import sqlite3
 from typing import Optional
+
 import cv2
 import numpy as np
 from PyQt6.QtCore import QObject
@@ -36,6 +39,7 @@ from PyQt6.QtWidgets import QVBoxLayout
 from PyQt6.QtWidgets import QWidget
 from PyQt6.QtWidgets import QHeaderView
 from PyQt6.QtWidgets import QAbstractItemView
+from studio.data.crop_history import remember_crop, split_reopened_crops
 from studio.config import DATASET_DIR, SUPPORTED_EXTENSIONS, TEMPLATE_DIMENSIONS_MM
 from studio.data.storage import load_session, save_session
 from studio.data.training import log_training_sample
@@ -90,10 +94,12 @@ class _CropSignals(QObject):
 
 
 class CropTabWidget(QWidget):
-    def __init__(self, initial_path: Optional[str] = None, on_saved=None, on_send_to_grid=None, parent=None):
+    def __init__(self, initial_path: Optional[str] = None, on_saved=None, on_send_to_grid=None, parent=None,
+                 on_reopen_crops=None):
         super().__init__(parent)
         self.on_saved = on_saved
         self.on_send_to_grid = on_send_to_grid
+        self.on_reopen_crops = on_reopen_crops
 
         self.items: list[CropItem] = []
         self.idx = -1
@@ -498,7 +504,7 @@ class CropTabWidget(QWidget):
         self.update_info()
         self._preview_timer.start()
 
-    def load_path(self, path_str: str):
+    def load_path(self, path_str: str, *, reset_output=False):
         p = Path(path_str)
         if p.is_dir():
             files = sorted(
@@ -511,12 +517,20 @@ class CropTabWidget(QWidget):
         else:
             self._emit_status(f"Không tìm thấy: {p}")
             return
-        self.set_items(files, base)
+        self.set_items(files, base, reset_output=reset_output)
 
-    def set_items(self, files, base: Path):
+    def set_items(self, files, base: Path, *, reset_output=False, force_crop=False):
         if not files:
             QMessageBox.warning(self, "Không có ảnh", "Không tìm thấy ảnh hỗ trợ.")
             return
+        reopened = []
+        if self.on_reopen_crops is not None and not force_crop:
+            reopened, files = split_reopened_crops(files)
+            if not files:
+                self.on_reopen_crops(reopened, 0)
+                return
+        if reset_output:
+            self.ed_out.clear()
         self.sid += 1
         self.auto_running = False
         self.refresh_model_state()
@@ -529,21 +543,21 @@ class CropTabWidget(QWidget):
         self.refresh_progress()
         self._emit_status(f"Đã nạp {len(self.items)} ảnh. Lưu kết quả tại: {self.ed_out.text()}")
         self.goto(0)
+        if reopened:
+            self.on_reopen_crops(reopened, len(files))
 
     def open_folder(self):
         d = QFileDialog.getExistingDirectory(self, "Chọn thư mục ảnh")
         if d:
-            self.ed_out.setText("")
-            self.load_path(d)
+            self.load_path(d, reset_output=True)
 
-    def open_files(self):
+    def open_files(self, *, force_crop=False):
         fs, _ = QFileDialog.getOpenFileNames(
             self, "Chọn ảnh", "", "Ảnh (*.jpg *.jpeg *.png *.bmp *.tif *.tiff *.webp)"
         )
         if fs:
             ordered = sorted((Path(f) for f in fs), key=lambda p: natural_key(p.name))
-            self.ed_out.setText("")
-            self.set_items(ordered, ordered[0].parent)
+            self.set_items(ordered, ordered[0].parent, reset_output=True, force_crop=force_crop)
 
     def pick_out(self):
         d = QFileDialog.getExistingDirectory(self, "Thư mục lưu kết quả")
@@ -1057,6 +1071,10 @@ class CropTabWidget(QWidget):
         out_dir.mkdir(parents=True, exist_ok=True)
         out = unique_output_path(out_dir / f"{it.path.stem}_cropped.jpg")
         write_image(out, res, dpi=dpi)
+        try:
+            remember_crop(out, template=self.cb_tmpl.currentText(), dpi=dpi)
+        except (OSError, sqlite3.Error):
+            logging.getLogger(__name__).warning("Đã lưu ảnh nhưng không ghi được nhật ký xuất.")
         it.out = out
         if self.on_saved:
             self.on_saved(out)

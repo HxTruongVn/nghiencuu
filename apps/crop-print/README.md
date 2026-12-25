@@ -59,3 +59,16 @@ Trong Xếp phôi, kéo một dòng trong danh sách bên trái tới vạch xan
 Mặc định xếp tất cả. Để chỉ in một số ảnh, chọn các dòng rồi bấm Chỉ xếp ảnh chọn. Bấm Tất cả để bỏ lọc. Ô nhập số trang là tùy chọn. Khi kéo với bộ lọc đang bật, chương trình giữ những ảnh đã lọc và số lần lặp, cập nhật số trang theo danh sách mới. Dòng đầu được đánh số 1. Các ô gán tay và góc xoay riêng vẫn gắn với vị trí phôi. Dùng Xóa gán tay nếu muốn mọi ô lấy ảnh tự động.
 
 Thứ tự áp dụng trong phiên cho xem trước và các lần xuất tiếp theo. Không thay đổi tệp gốc. Nạp lại thư mục sẽ đọc lại thứ tự từ thư mục. Cơ chế in giữ nguyên.
+
+### Mở lại ảnh đã cắt
+
+Từ tab **Cắt ảnh**, khi mở/kéo thả ảnh do bản Crop Print này xuất trước đó
+(trên cùng hồ sơ người dùng), file khớp chính xác được **thêm** vào **Xếp phôi**
+và bỏ qua việc cắt. Đổi tên hoặc chép sang thư mục khác vẫn nhận ra. Nếu tất
+cả ảnh đều khớp, app chuyển sang Xếp phôi; lô lẫn ảnh mới vẫn mở ảnh mới ở
+Cắt ảnh. **Tệp → Mở để cắt lại…** cho phép làm lại có chủ đích.
+
+Nhật ký SQLite chỉ lưu mã băm, kích thước file, mẫu, DPI và thời điểm xuất.
+Không lưu ảnh, tên hoặc đường dẫn. File đã sửa/nén lại, file xuất trước khi
+có tính năng này hoặc file từ phần mềm khác vẫn mở để xem/chỉnh khung như
+thường. Chương trình không tự đoán chúng đã được cắt đúng.

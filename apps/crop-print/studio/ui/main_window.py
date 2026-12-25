@@ -37,6 +37,7 @@ class HxTruongMainWindow(QMainWindow):
             initial_path=initial_path,
             on_saved=self._on_item_cropped,
             on_send_to_grid=self._send_cropped_to_grid,
+            on_reopen_crops=self._on_reopened_crops,
         )
         self.grid_tab = SlotGridTabWidget(get_cropped=lambda: list(self.cropped_list))
 
@@ -71,6 +72,7 @@ class HxTruongMainWindow(QMainWindow):
         m_file = mb.addMenu("&Tệp")
         add(m_file, "Mở ảnh lẻ...", self._shortcut_open_files, "Ctrl+O")
         add(m_file, "Mở thư mục...", self._shortcut_open_folder, "Ctrl+Shift+O")
+        add(m_file, "Mở để cắt lại...", lambda: self.crop_tab.open_files(force_crop=True), tab=0)
         add(m_file, "Chọn thư mục lưu...",
             lambda: self.crop_tab.pick_out() if self.tabs.currentIndex() == 0 else self.grid_tab.pick_out())
         m_file.addSeparator()
@@ -163,6 +165,15 @@ class HxTruongMainWindow(QMainWindow):
             self.cropped_list.append(p)
         self.tabs.setTabText(0, f"1. Cắt ảnh ({len(self.cropped_list)})")
 
+    def _on_reopened_crops(self, paths: list[Path], remaining: int):
+        self.grid_tab.load_images(paths, append=True)
+        if remaining:
+            message = f"Đã chuyển {len(paths)} ảnh từng xuất sang Xếp phôi; {remaining} ảnh còn lại ở Cắt ảnh."
+        else:
+            self.tabs.setCurrentIndex(1)
+            message = f"Đã mở lại {len(paths)} ảnh từng xuất ở Xếp phôi, không cắt lại."
+        self.statusBar().showMessage(message)
+
     def _send_cropped_to_grid(self):
         if not self.cropped_list:
             self.statusBar().showMessage("Chưa có ảnh nào được cắt trong phiên này.")
@@ -184,14 +195,12 @@ class HxTruongMainWindow(QMainWindow):
 
         if self.tabs.currentIndex() == 0:
             if len(paths) == 1 and paths[0].is_dir():
-                self.crop_tab.ed_out.setText("")
-                self.crop_tab.load_path(str(paths[0]))
+                self.crop_tab.load_path(str(paths[0]), reset_output=True)
             else:
                 imgs = [p for p in paths if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS]
                 if imgs:
                     imgs = sorted(imgs, key=lambda p: natural_key(p.name))
-                    self.crop_tab.ed_out.setText("")
-                    self.crop_tab.set_items(imgs, imgs[0].parent)
+                    self.crop_tab.set_items(imgs, imgs[0].parent, reset_output=True)
         else:
             if len(paths) == 1 and paths[0].is_dir():
                 self.grid_tab.load_images(list_images(str(paths[0])))
