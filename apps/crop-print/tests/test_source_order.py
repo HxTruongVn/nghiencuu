@@ -1,9 +1,9 @@
 import os
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from PIL import Image
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtTest import QTest
-from PyQt6.QtCore import Qt,QPoint
+from PySide6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
+from PySide6.QtCore import Qt,QPoint
 from studio.ui.grid_tab import SlotGridTabWidget, make_grid
 import pytest
 
@@ -105,3 +105,4 @@ def test_scroll_and_cancel(grid):
     QTest.mouseRelease(v,Qt.MouseButton.LeftButton,pos=dst)
     assert nums(grid.images)==list(range(1,16))
     assert not w._scroll.isActive()
+

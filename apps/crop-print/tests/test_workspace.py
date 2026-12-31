@@ -3,9 +3,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PIL import Image
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from studio.ui.main_window import HxTruongMainWindow
 from studio.data.storage import load_session
@@ -124,3 +124,48 @@ def test_missing_and_busy(window, tmp_path):
     window.grid_tab.ed_out_dir.clear()
     with pytest.raises(ValueError, match="Lưu vào"):
         window.grid_tab.prepare_job()
+
+
+
+def test_external_layout_and_programs(window, tmp_path, monkeypatch):
+    from studio.app import open_inputs
+    from studio.data.storage import save_session
+    from unittest.mock import Mock
+    folder = tmp_path / "Ảnh mới"
+    folder.mkdir()
+    paths = [folder / "1.jpg", folder / "2.jpg"]
+    for path in paths:
+        Image.new("RGB", (70, 90)).save(path)
+    open_inputs(window, ["--layout", str(paths[1]), str(folder)])
+    grid = window.grid_tab
+    assert window.tabs.currentIndex() == 1
+    assert grid.images == paths[::-1] and not window.crop_tab.items
+    grid.list_widget.selectAll()
+    program = tmp_path / "Photo Master.exe"
+    program.touch()
+    save_session({"photo_master": str(program), "external_editor": str(program)})
+    spawn = Mock()
+    monkeypatch.setattr("studio.ui.external_apps.subprocess.Popen", spawn)
+    menu = window.external_apps
+    menu.refresh()
+    menu.actions()[0].trigger()
+    assert spawn.call_args.args[0] == [str(program), "--standalone"]
+    assert QApplication.clipboard().text() == " ".join(f'"{p}"' for p in paths[::-1])
+    menu.open_editor()
+    assert spawn.call_args.args[0] == [str(program), *map(str, paths[::-1])]
+    assert not spawn.call_args.kwargs["shell"]
+    menu.forget()
+    assert not load_session()["photo_master"]
+
+
+def test_external_cancel(window, tmp_path, monkeypatch):
+    from studio.app import open_inputs
+    path = tmp_path / "mẫu.png"
+    Image.new("RGB", (120, 150)).save(path)
+    open_inputs(window, [str(path)])
+    assert window.crop_tab.cur.path == path
+    menu = window.external_apps
+    monkeypatch.setattr(menu, "choose", lambda key: "")
+    QApplication.clipboard().setText("keep")
+    menu.open_master()
+    assert QApplication.clipboard().text() == "keep"

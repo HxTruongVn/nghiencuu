@@ -2,9 +2,9 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import pytest
 from PIL import Image
-from PyQt6.QtCore import QPoint, Qt
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 from studio.ui.grid_tab import SlotGridTabWidget, SlotPreviewWidget, pil_to_qpixmap
 from studio.layout.render import compose_preview, render_sheet, render_template
 from studio.layout.settings import Grid, BG_WHITE, FIT_COVER
@@ -69,3 +69,4 @@ def test_full_turn(tmp_path,monkeypatch):
         assert pm.width()<=tab.pv_widget.width() and pm.height()<=tab.pv_widget.height()
     assert tab.pv_widget._slot_boxes==initial
     tab.close()
+

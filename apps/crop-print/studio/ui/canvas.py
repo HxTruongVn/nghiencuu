@@ -3,25 +3,25 @@ from __future__ import annotations
 import math
 from typing import Optional
 import numpy as np
-from PyQt6.QtCore import QPointF
-from PyQt6.QtCore import QRectF
-from PyQt6.QtCore import Qt
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtGui import QBrush
-from PyQt6.QtGui import QColor
-from PyQt6.QtGui import QFont
-from PyQt6.QtGui import QPainter
-from PyQt6.QtGui import QPen
-from PyQt6.QtGui import QPixmap
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF
+from PySide6.QtCore import QRectF
+from PySide6.QtCore import Qt
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QBrush
+from PySide6.QtGui import QColor
+from PySide6.QtGui import QFont
+from PySide6.QtGui import QPainter
+from PySide6.QtGui import QPen
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QWidget
 from studio.detect.geometry import Candidate
 from studio.layout.settings import seg_dist
 from studio.ui.widgets import bgr_to_qpixmap
 
 
 class CropCanvasWidget(QWidget):
-    quadChanged = pyqtSignal()
-    statusRequested = pyqtSignal(str)
+    quadChanged = Signal()
+    statusRequested = Signal(str)
 
     HANDLE_R = 7.0
     PICK_R = 16.0

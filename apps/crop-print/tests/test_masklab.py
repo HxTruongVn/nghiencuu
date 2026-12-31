@@ -1,6 +1,6 @@
 import os,time
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication
 import numpy as np
 import cv2
 import pytest
@@ -81,3 +81,4 @@ def test_gui_masklab(tmp_path,monkeypatch):
         assert win.tabs.currentIndex()==1 and len(win.grid_tab.images)==3
     finally:
         win.close()
+

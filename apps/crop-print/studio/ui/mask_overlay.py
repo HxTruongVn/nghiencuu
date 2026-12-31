@@ -1,5 +1,5 @@
-from PyQt6.QtCore import Qt,QPointF
-from PyQt6.QtGui import QColor,QPen,QPolygonF
+from PySide6.QtCore import Qt,QPointF
+from PySide6.QtGui import QColor,QPen,QPolygonF
 from studio.detect.boundaries import ordered
 
 def draw(p,result,pos,z,manual):
@@ -30,3 +30,4 @@ def draw(p,result,pos,z,manual):
         for i,q in enumerate(manual):
             p.drawEllipse(pt(q),6.,6.)
             p.drawText(pt(q)+QPointF(9,-6),str(i+1))
+

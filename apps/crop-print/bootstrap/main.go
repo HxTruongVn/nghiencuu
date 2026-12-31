@@ -19,7 +19,7 @@ const uvURL = "https://files.pythonhosted.org/packages/11/0b/50e13ebc1eedb36d885
 const wheelSHA = "c82b0e2e36b33e2146fba5f0ae6906b9679b3b5fe6a712e5d624e45e441e58e9"
 const exeSHA = "c2a8945544a94b91f5e9e2aee1515719db6460197f7a6f02ac3d238464e94159"
 const compatible = "import sys,struct,venv,ensurepip; assert sys.version_info[:2] in [(3,10),(3,11),(3,12)] and struct.calcsize('P')==8 and sys.platform=='win32'"
-const imports = "import numpy,cv2,PIL.Image,PyQt6.QtWidgets,win32print,win32ui"
+const imports = "import numpy,cv2,PIL.Image,PySide6.QtWidgets,win32print,win32ui"
 
 func run(exe string, args ...string) error {
 	cmd := exec.Command(exe, args...)
@@ -231,3 +231,4 @@ func main() {
 		os.Exit(1)
 	}
 }
+

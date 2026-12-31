@@ -1,10 +1,10 @@
 """Source rows are selected for editing independently from the print filter."""
-from PyQt6.QtCore import Qt, QSize, QPoint, QTimer, pyqtSignal
-from PyQt6.QtGui import QIcon, QPixmap, QImageReader
-from PyQt6.QtWidgets import QApplication, QFrame, QListWidget, QListWidgetItem, QAbstractItemView
+from PySide6.QtCore import Qt, QSize, QPoint, QTimer, Signal
+from PySide6.QtGui import QIcon, QPixmap, QImageReader
+from PySide6.QtWidgets import QApplication, QFrame, QListWidget, QListWidgetItem, QAbstractItemView
 
 class SourceList(QListWidget):
-    moved = pyqtSignal(list, int)
+    moved = Signal(list, int)
 
     def __init__(self):
         super().__init__()

@@ -4,12 +4,12 @@ from typing import Optional
 import cv2
 import numpy as np
 from PIL import Image
-from PyQt6.QtCore import QEvent
-from PyQt6.QtCore import QObject
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage
-from PyQt6.QtGui import QPixmap
-from PyQt6.QtWidgets import QComboBox
+from PySide6.QtCore import QEvent
+from PySide6.QtCore import QObject
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QComboBox
 
 
 # ==========================================================================
@@ -42,7 +42,7 @@ def pil_to_qpixmap(im: Optional[Image.Image]) -> Optional[QPixmap]:
 
 
 # ==========================================================================
-# TAB 1: CANVAS TƯƠNG TÁC + KÍNH LÚP (PyQt6)
+# TAB 1: CANVAS TƯƠNG TÁC + KÍNH LÚP (PySide6)
 # ==========================================================================
 class NumberSpin(QObject):
     """Lăn chuột hoặc ↑ ↓ để đổi giá trị ô số. Shift: bước ×10, Ctrl: bước ×0.1.

@@ -3,8 +3,8 @@ from studio.detect import models
 from threading import Event
 from hashlib import sha256
 from io import BytesIO
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
 from studio.ui.crop_tab import CropTabWidget
 from studio.ui.model_manager import ModelManager
 import pytest,tarfile,numpy as np
@@ -84,3 +84,4 @@ def test_worker(sandbox):
     d.close()
     tab.shutdown()
     tab.close()
+

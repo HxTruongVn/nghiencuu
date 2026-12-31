@@ -40,8 +40,8 @@ def test_model_real():
 
 def test_ui(tmp_path,monkeypatch):
     from studio.ui.crop_tab import CropTabWidget
-    from PyQt6.QtWidgets import QApplication,QGroupBox
-    from PyQt6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication,QGroupBox
+    import time
     from studio.imaging.files import write_image
     monkeypatch.setenv("APPDATA",str(tmp_path))
     app=QApplication.instance() or QApplication([])
@@ -56,16 +56,19 @@ def test_ui(tmp_path,monkeypatch):
         tab.chk_isnet.setChecked(True)
         tab.set_items([p],tmp_path)
         for _ in range(150):
-            QTest.qWait(20)
+            time.sleep(0.02)
+            app.processEvents()
             if not tab.cur.detecting:break
         assert tab.cur.cands[0].source=='isnet'
         assert not tab.btn_auto.isEnabled()
         tab.chk_isnet.setChecked(False)
         for _ in range(150):
-            QTest.qWait(20)
+            time.sleep(0.02)
+            app.processEvents()
             if not tab.cur.detecting:break
         assert tab.cur.cands[0].source=='silueta'
         assert tab.btn_auto.isEnabled()
     finally:
         tab.shutdown()
         tab.close()
+

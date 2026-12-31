@@ -1,6 +1,6 @@
 # Kiến trúc
 
-[Crop_print](../apps/crop-print/README.md) chạy bằng PyQt6. Cắt ảnh và Xếp phôi dùng chung dữ liệu phiên. [Photo Editor](../apps/photo-editor/README.md) điều khiển Photoshop qua COM. [Photo Engine](../apps/photo-engine/README.md) dựng ảnh độc lập. Các phần có bộ phụ thuộc riêng.
+[Crop_print](../apps/crop-print/README.md) chạy bằng PySide6. `studio/app.py` nhận các đường dẫn và tùy chọn `--layout`. `studio/ui/external_apps.py` gọi ứng dụng độc lập, không nhập mã nguồn của Photo Master. Cắt ảnh và Xếp phôi dùng chung dữ liệu phiên. [Photo Editor](../apps/photo-editor/README.md) điều khiển Photoshop qua COM. [Photo Engine](../apps/photo-engine/README.md) dựng ảnh độc lập. Các phần có bộ phụ thuộc riêng.
 
 ## Nhận diện
 

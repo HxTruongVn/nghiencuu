@@ -11,12 +11,26 @@ Nhấp đúp **Lưu vào** để chọn thư mục của tab đang dùng. Khi m�
 
 Nhấn **F1** để xem hướng dẫn của tab, **Esc** để dừng tác vụ trong tab đó. Có thể bỏ chọn **Hiển thị → Thanh trạng thái**. Ứng dụng ghi nhớ lựa chọn và vẫn hiện thông báo mới trong 5 giây.
 
+## PySide6 và ứng dụng ngoài
+
+Cập nhật toàn bộ thư mục cùng lúc, gồm cả `Crop_print.exe`, `requirements.txt` và `studio`. Chạy EXE mới để tạo môi trường riêng theo phiên bản thư viện. Giữ nguyên thư mục dữ liệu người dùng để tiếp tục dùng preset và mô hình đã tải. Khi chạy từ mã nguồn trên Windows, dùng môi trường ảo mới với Python x64 3.10–3.12 và `python -m pip install -r requirements-windows.txt`.
+
+- Tại Cắt ảnh, lệnh gửi dùng bản đã lưu của dòng hiện tại nếu có, nếu chưa lưu sẽ dùng ảnh gốc. Ở Xếp phôi, chọn các dòng nguồn muốn gửi. Kiểm tra dòng đang chọn vì sau khi lưu ứng dụng có thể chuyển sang ảnh kế tiếp.
+- Vào **Ứng dụng ngoài → Chọn PhotoMaster.exe** một lần. Chọn **Mở Photo Master và sao chép đường dẫn ảnh**, rồi nhấn Ctrl+O, Ctrl+V và Enter trong Photo Master. Thao tác thay nội dung clipboard. Photo Master nhận cờ `--standalone`. Để đưa kết quả về, lưu ảnh rồi kéo vào Xếp phôi.
+- Với ứng dụng khác hỗ trợ nhận đường dẫn, chọn tệp EXE tin cậy. Mỗi ảnh được gửi dưới dạng một tham số riêng. **Quên liên kết** xóa lựa chọn đã lưu.
+- Khi gọi Crop Print từ bên ngoài, có thể truyền nhiều tệp hoặc thư mục. Đặt `--layout` trước đường dẫn để xếp trực tiếp. Mỗi lần gọi mở một cửa sổ mới. Ứng dụng không tự in.
+
+```bat
+Crop_print.exe "D:\Anh goc\01.jpg" "D:\Anh goc\02.jpg"
+Crop_print.exe --layout "D:\Anh da xu ly"
+```
+
 ## Khởi động
 
 1. Giải nén toàn bộ vào thư mục mới. Giữ Crop_print.exe cạnh HxTruong_Studio.py, các tệp requirements và thư mục studio.
 2. Nhấp đúp Crop_print.exe. RUN_WINDOWS.bat gọi cùng chương trình. Giữ cửa sổ dòng lệnh mở khi ứng dụng chạy.
 3. Lần đầu cần Internet. Chương trình tìm Python 3.10–3.12 x64 qua py.exe hoặc PATH. Nếu không tìm thấy bản phù hợp, nó tải uv 0.9.18 từ PyPI, kiểm tra SHA256 gói và uv.exe rồi yêu cầu uv tải Python 3.12 riêng. Không cần cài Python trước hoặc chỉnh PATH.
-4. Chương trình tạo môi trường theo tài khoản Windows, cài PyQt6, OpenCV, NumPy, Pillow, pywin32 và các phụ thuộc. Khi môi trường hợp lệ, lần mở sau dùng lại. Lần đầu chưa có mô hình, tab Cắt ảnh dùng OpenCV. Xếp phôi dùng được ngay sau khi cài thư viện nền.
+4. Chương trình tạo môi trường theo tài khoản Windows, cài PySide6, OpenCV, NumPy, Pillow, pywin32 và các phụ thuộc. Khi môi trường hợp lệ, lần mở sau dùng lại. Lần đầu chưa có mô hình, tab Cắt ảnh dùng OpenCV. Xếp phôi dùng được ngay sau khi cài thư viện nền.
 
 Gói ZIP không chứa Python, môi trường hay trọng số. Dung lượng tải ở lần đầu lớn hơn nhiều dung lượng ZIP. Bản EXE tự biên dịch chưa ký số. Nếu Windows hoặc chính sách cơ quan chặn, hãy kiểm tra nguồn và mã trong bootstrap trước khi chạy.
 
@@ -74,3 +88,28 @@ Thứ tự áp dụng trong phiên cho xem trước và các lần xuất tiếp
 ## Kiểm tra giao diện
 
 Tại thư mục chứa `HxTruong_Studio.py`, dùng môi trường đã cài thư viện nền và pytest. Chạy `python -m pytest -q tests/test_workspace.py tests/test_layout_rotation.py`. Kiểm thử dùng ảnh tạm, xuất ra tệp và không gửi lệnh tới máy in.
+
+## Đóng gói Windows từ Git
+
+Trong thư mục `apps/crop-print` của bản clone, chạy
+`python package_windows.py 1.0.0` với số phiên bản muốn phát hành.
+Cần Git và Python 3.10+. Gói lấy EXE và mã nguồn từ commit HEAD,
+không bao gồm thay đổi chưa commit. Hãy kiểm tra EXE tương ứng với mã bootstrap trước khi đóng gói.
+
+Thư mục `dist` chứa ZIP và tệp SHA256. So sánh mã băm bằng
+`Get-FileHash .\dist\CropPrint-v1.0.0-win64.zip` trong PowerShell.
+Giải nén vào thư mục mới, chạy thử trên Windows x64 và kiểm tra kích thước
+bản in trước khi đăng cả hai tệp lên GitHub Releases.
+
+## Mở lại ảnh đã cắt
+
+Từ tab **Cắt ảnh**, khi mở/kéo thả ảnh do bản Crop Print này xuất trước đó
+(trên cùng hồ sơ người dùng), file khớp chính xác được **thêm** vào **Xếp phôi**
+và bỏ qua việc cắt. Đổi tên hoặc chép sang thư mục khác vẫn nhận ra. Nếu tất
+cả ảnh đều khớp, app chuyển sang Xếp phôi; lô lẫn ảnh mới vẫn mở ảnh mới ở
+Cắt ảnh. **Tệp → Mở để cắt lại…** cho phép làm lại có chủ đích.
+
+Nhật ký SQLite chỉ lưu mã băm, kích thước file, mẫu, DPI và thời điểm xuất.
+Không lưu ảnh, tên hoặc đường dẫn. File đã sửa/nén lại, file xuất trước khi
+có tính năng này hoặc file từ phần mềm khác vẫn mở để xem/chỉnh khung như
+thường. Chương trình không tự đoán chúng đã được cắt đúng.

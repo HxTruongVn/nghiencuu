@@ -1,13 +1,13 @@
 from pathlib import Path
 from threading import Event
-from PyQt6.QtCore import QThread,pyqtSignal
-from PyQt6.QtWidgets import (QDialog,QLabel,QVBoxLayout,QGridLayout,QPushButton,
+from PySide6.QtCore import QThread,Signal
+from PySide6.QtWidgets import (QDialog,QLabel,QVBoxLayout,QGridLayout,QPushButton,
                              QProgressBar,QMessageBox,QFileDialog)
 from studio.detect import models
 from studio.resources import manager as store
 
 class InstallThread(QThread):
-    progress=pyqtSignal(int,str)
+    progress=Signal(int,str)
     def __init__(self,model,local):
         super().__init__()
         self.model,self.local=model,local

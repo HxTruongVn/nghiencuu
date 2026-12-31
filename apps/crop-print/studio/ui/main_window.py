@@ -2,26 +2,27 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Optional
-from PyQt6.QtCore import QEvent, QTimer
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QTimer
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 from studio.data.storage import load_session, save_session
-from PyQt6.QtGui import QAction
-from PyQt6.QtGui import QDragEnterEvent
-from PyQt6.QtGui import QDropEvent
-from PyQt6.QtGui import QKeySequence
-from PyQt6.QtGui import QShortcut
-from PyQt6.QtWidgets import QMainWindow
-from PyQt6.QtWidgets import QMessageBox
-from PyQt6.QtWidgets import QStatusBar
-from PyQt6.QtWidgets import QTabWidget
+from PySide6.QtGui import QAction
+from PySide6.QtGui import QDragEnterEvent
+from PySide6.QtGui import QDropEvent
+from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QShortcut
+from PySide6.QtWidgets import QMainWindow
+from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QStatusBar
+from PySide6.QtWidgets import QTabWidget
 from studio.config import SUPPORTED_EXTENSIONS
 from studio.layout.settings import IMAGE_EXTS, list_images, natural_key
 from studio.ui.crop_tab import CropTabWidget
+from studio.ui.external_apps import ExternalApps
 from studio.ui.grid_tab import SlotGridTabWidget
 
 
 # ==========================================================================
-# CỬA SỔ CHÍNH (PyQt6 + KÉO THẢ FILE/THƯ MỤC)
+# CỬA SỔ CHÍNH (PySide6 + KÉO THẢ FILE/THƯ MỤC)
 # ==========================================================================
 class HxTruongMainWindow(QMainWindow):
     def __init__(self, initial_path: Optional[str] = None):
@@ -38,6 +39,7 @@ class HxTruongMainWindow(QMainWindow):
         self.crop_tab = CropTabWidget(
             initial_path=initial_path,
             on_saved=self._on_item_cropped,
+            on_reopen_crops=self._on_reopened_crops,
         )
         self.grid_tab = SlotGridTabWidget(get_cropped=lambda: list(self.cropped_list))
 
@@ -128,6 +130,7 @@ class HxTruongMainWindow(QMainWindow):
         add(m_file, "Mở thư mục...", self._shortcut_open_folder, "Ctrl+Shift+O")
         add(m_file, "Chọn thư mục lưu...", self._pick_output)
         self.export_action = add(m_file, "Cắt và lưu", lambda: self.primary.currentWidget().click())
+        add(m_file, "Mở để cắt lại...", lambda: self.crop_tab.open_files(force_crop=True), tab=0)
         m_file.addSeparator()
         add(m_file, "Chuyển ảnh đã cắt sang Xếp phôi", self._send_cropped_to_grid, tab=0)
         add(m_file, "Xuất && In phôi", lambda: self.grid_tab.start_export(True), "Ctrl+Shift+P", tab=1)
@@ -173,6 +176,8 @@ class HxTruongMainWindow(QMainWindow):
         self.notice_timer.timeout.connect(self.statusBar().hide)
         self.statusBar().messageChanged.connect(self._show_notice)
 
+        self.external_apps = ExternalApps(self)
+        mb.addMenu(self.external_apps)
         help_menu = mb.addMenu("Trợ giúp")
         add(help_menu, "Hướng dẫn nhanh", self._show_help, "F1")
         add(help_menu, "Giới thiệu Crop Print", self.show_about_dialog)
@@ -221,7 +226,7 @@ class HxTruongMainWindow(QMainWindow):
     def show_about_dialog(self):
         about_html = """
         <h3>Crop Print · HxTruong Studio</h3>
-        <p><b>Phiên bản:</b> 3.3.3</p>
+        <p>Giao diện PySide6 · Windows x64</p>
         <p>Công cụ hỗ trợ cắt ảnh theo khung chuẩn và xếp phôi in ấn.</p>
         <hr>
         <p style="color:#64748b;">liên hệ xuantruong286@gmail.com .</p>
@@ -249,6 +254,15 @@ class HxTruongMainWindow(QMainWindow):
             self.cropped_list.append(p)
         self.tabs.setTabText(0, f"1. Cắt ảnh ({len(self.cropped_list)})")
 
+    def _on_reopened_crops(self, paths: list[Path], remaining: int):
+        self.grid_tab.load_images(paths, append=True)
+        if remaining:
+            message = f"Đã chuyển {len(paths)} ảnh từng xuất sang Xếp phôi; {remaining} ảnh còn lại ở Cắt ảnh."
+        else:
+            self.tabs.setCurrentIndex(1)
+            message = f"Đã mở lại {len(paths)} ảnh từng xuất ở Xếp phôi, không cắt lại."
+        self.statusBar().showMessage(message)
+
     def _send_cropped_to_grid(self):
         if self.grid_tab.pick_cropped():
             self.tabs.setCurrentIndex(1)
@@ -267,14 +281,12 @@ class HxTruongMainWindow(QMainWindow):
 
         if self.tabs.currentIndex() == 0:
             if len(paths) == 1 and paths[0].is_dir():
-                self.crop_tab.ed_out.setText("")
-                self.crop_tab.load_path(str(paths[0]))
+                self.crop_tab.load_path(str(paths[0]), reset_output=True)
             else:
                 imgs = [p for p in paths if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS]
                 if imgs:
                     imgs = sorted(imgs, key=lambda p: natural_key(p.name))
-                    self.crop_tab.ed_out.setText("")
-                    self.crop_tab.set_items(imgs, imgs[0].parent)
+                    self.crop_tab.set_items(imgs, imgs[0].parent, reset_output=True)
         else:
             if len(paths) == 1 and paths[0].is_dir():
                 self.grid_tab.load_images(list_images(str(paths[0])))

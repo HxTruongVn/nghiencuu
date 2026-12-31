@@ -7,36 +7,36 @@ from pathlib import Path
 from typing import Optional
 from PIL import Image
 from PIL import ImageOps
-from PyQt6.QtCore import QObject
-from PyQt6.QtCore import Qt
-from PyQt6.QtCore import QTimer
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtGui import QColor
-from PyQt6.QtGui import QFont
-from PyQt6.QtGui import QKeySequence
-from PyQt6.QtGui import QPainter
-from PyQt6.QtGui import QPen
-from PyQt6.QtGui import QPixmap
-from PyQt6.QtGui import QShortcut
-from PyQt6.QtWidgets import QCheckBox
-from PyQt6.QtWidgets import QComboBox
-from PyQt6.QtWidgets import QFileDialog
-from PyQt6.QtWidgets import QGridLayout
-from PyQt6.QtWidgets import QGroupBox
-from PyQt6.QtWidgets import QHBoxLayout
-from PyQt6.QtWidgets import QLabel
-from PyQt6.QtWidgets import QLineEdit
+from PySide6.QtCore import QObject
+from PySide6.QtCore import Qt
+from PySide6.QtCore import QTimer
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QColor
+from PySide6.QtGui import QFont
+from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QPainter
+from PySide6.QtGui import QPen
+from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QShortcut
+from PySide6.QtWidgets import QCheckBox
+from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QGridLayout
+from PySide6.QtWidgets import QGroupBox
+from PySide6.QtWidgets import QHBoxLayout
+from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLineEdit
 from studio.ui.source_list import SourceList
-from PyQt6.QtWidgets import QMainWindow
-from PyQt6.QtWidgets import QMessageBox
-from PyQt6.QtWidgets import QProgressBar
-from PyQt6.QtWidgets import QPushButton
-from PyQt6.QtWidgets import QRadioButton
-from PyQt6.QtWidgets import QScrollArea
-from PyQt6.QtWidgets import QSplitter
-from PyQt6.QtWidgets import QVBoxLayout
-from PyQt6.QtWidgets import QWidget
-from PyQt6.QtCore import QItemSelectionModel
+from PySide6.QtWidgets import QMainWindow
+from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QProgressBar
+from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QRadioButton
+from PySide6.QtWidgets import QScrollArea
+from PySide6.QtWidgets import QSplitter
+from PySide6.QtWidgets import QVBoxLayout
+from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import QItemSelectionModel
 from studio.data.storage import load_presets, load_session, save_presets, save_session
 from studio.imaging.files import unique_output_path
 from studio.layout.printing import default_printer, list_printers, print_dialog, print_exact
@@ -45,11 +45,11 @@ from studio.layout.settings import BG_TRANSPARENT, BG_WHITE, CUSTOM, FIT_CONTAIN
 from studio.ui.widgets import NumberSpin, pil_to_qpixmap
 
 # ==========================================================================
-# TAB 2: XẾP PHÔI & IN (PyQt6)
+# TAB 2: XẾP PHÔI & IN (PySide6)
 # ==========================================================================
 class _GridSignals(QObject):
-    progress = pyqtSignal(int, str)
-    finished = pyqtSignal(list, bool, str)
+    progress = Signal(int, str)
+    finished = Signal(list, bool, str)
 
 
 class SlotPreviewWidget(QWidget):
@@ -59,10 +59,10 @@ class SlotPreviewWidget(QWidget):
     - Click vùng trống canvas: xoay nội dung toàn bộ phôi
     - Ctrl+click vùng trống canvas: cả phôi và layout xoay theo
     """
-    slotClicked = pyqtSignal(int, int)
-    emptySlotClicked = pyqtSignal(int)
-    emptyCanvasClicked = pyqtSignal(bool, int)
-    slotHovered = pyqtSignal(int)
+    slotClicked = Signal(int, int)
+    emptySlotClicked = Signal(int)
+    emptyCanvasClicked = Signal(bool, int)
+    slotHovered = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)

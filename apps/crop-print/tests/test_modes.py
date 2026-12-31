@@ -52,7 +52,7 @@ def test_attachment(tmp_path,monkeypatch):
     assert cs[0].source=='local_trial' and not can_auto_save(cs[0],0)
 
 def test_combo_manual(tmp_path,monkeypatch):
-    from PyQt6.QtWidgets import QApplication,QFileDialog
+    from PySide6.QtWidgets import QApplication,QFileDialog
     from studio.ui.crop_tab import CropTabWidget
     monkeypatch.setenv('APPDATA',str(tmp_path))
     app=QApplication.instance() or QApplication([])
@@ -74,7 +74,7 @@ def test_combo_manual(tmp_path,monkeypatch):
         tab.close()
 
 def test_combo_add_and_remove(tmp_path,monkeypatch):
-    from PyQt6.QtWidgets import QApplication,QFileDialog,QMessageBox
+    from PySide6.QtWidgets import QApplication,QFileDialog,QMessageBox
     from studio.ui.crop_tab import CropTabWidget
     monkeypatch.setenv('APPDATA',str(tmp_path))
     monkeypatch.setattr(models,'extra',None)
@@ -104,3 +104,4 @@ def test_faint_edge_with_dark_outline(monkeypatch):
     cs,_=gather_candidates(im,'Original ratio')
     assert cs and not can_auto_save(cs[0],0)
     assert any(k=='weak' for k,_ in cs[0].issues)
+

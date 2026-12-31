@@ -1,7 +1,7 @@
 import os
 import time
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication
 from studio.ui.crop_tab import CropTabWidget
 from studio.imaging.files import write_image
 from tools.synthetic_cases import cases
@@ -65,3 +65,4 @@ def test_manual_edit_not_auto_saved(tmp_path, monkeypatch):
     finally:
         tab.shutdown()
         tab.close()
+
