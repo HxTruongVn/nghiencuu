@@ -1,4 +1,20 @@
 {
+  "doc_yolo": {
+    "name": "YOLO11 · Vùng tài liệu",
+    "url": "https://huggingface.co/7rplus/pagescan-weights/resolve/main/yolo_doc_v1.onnx",
+    "bytes": 12000000,
+    "display_mb": 10.8,
+    "format": "onnx",
+    "model_sha256": "ff0764cfadd1b69c9eabb9a60b99e0e78532e73299b220ae10b7f5f1fcee5083"
+  },
+  "doc_corners": {
+    "name": "DocAligner · Bốn góc",
+    "url": "https://huggingface.co/7rplus/pagescan-weights/resolve/main/lcnet100_h_e_bifpn_256_fp32.onnx",
+    "bytes": 5500000,
+    "display_mb": 4.77,
+    "format": "onnx",
+    "model_sha256": "f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e"
+  },
   "silueta": {
     "name": "Silueta",
     "url": "https://registry.npmjs.org/@rmbg/model-silueta/-/model-silueta-0.0.1.tgz",

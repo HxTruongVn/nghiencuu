@@ -45,7 +45,7 @@ Gói ZIP không chứa Python, môi trường hay trọng số. Dung lượng t�
 
 ## Quản lý mô hình
 
-Trong Cài đặt → Quản lý mô hình…, bấm Tải ở dòng cần dùng. Dung lượng trên bảng là gói tải từ npm, chưa gồm thư viện. U²-NetP có gói nhỏ nhất. Cài một mô hình là đủ để mở chế độ Tự động. Lần đầu cài mô hình cũng cài ONNX Runtime vào môi trường riêng nếu thiếu. Có thể chỉ cài ONNX Runtime khi muốn thử tệp ONNX tự chọn.
+Trong Cài đặt → Quản lý mô hình…, bấm Tải ở dòng cần dùng. Dung lượng trên bảng là gói tải từ npm hoặc Hugging Face, chưa gồm thư viện. U²-NetP có gói nhỏ nhất. Có thể dùng một mô hình tách nền để chạy Tự động khi chưa bật AI tài liệu. Lần đầu cài mô hình cũng cài ONNX Runtime vào môi trường riêng nếu thiếu. Có thể chỉ cài ONNX Runtime khi muốn thử tệp ONNX tự chọn.
 
 - Nút Từ tệp… nhận đúng tệp tương ứng trong [kho mô hình ngoại tuyến](https://github.com/HxTruongVn/nghiencuu/tree/resources/crop-print-models/weights). Cần mạng nếu thiếu thư viện AI. Tệp gốc được giữ nguyên. Gỡ chỉ xóa bản quản lý trong kho của Lite.
 - Kiểm tra SHA256 và chạy thử trước khi thay tệp đã có. Nút Hủy tải chờ bước đang thực hiện hoàn tất nếu đang cài thư viện hoặc chạy thử. Thư viện đã cài vẫn được giữ.
@@ -68,6 +68,14 @@ Mã launcher trong bootstrap/main.go và bootstrap/lock_windows.go. Tái biên d
 
 Silueta và U²-NetP từ @rmbg/model-silueta và @rmbg/model-u2netp 0.0.1. IS-Net từ @imgly/background-removal-data 1.4.5, models/medium. Xem thông tin kèm theo trong weights. IS-Net thử OpenCV DNN trước và dùng ONNX Runtime khi OpenCV không nạp được mạng. IS-Net vẫn có liên hệ kiến trúc với U²-Net. Các kết quả đo từ phiên bản cũ không đại diện cho bộ cài này.
 
+## Nhận diện tài liệu
+
+1. Mở **Cài đặt → Quản lý mô hình…** và tải **YOLO11 · Vùng tài liệu** cùng **DocAligner · Bốn góc**. Hai tệp ONNX khoảng 15,6 MB, chưa tính ONNX Runtime. Có thể dùng **Từ tệp…** với đúng hai tệp trong [kho PageScan của 7RPlus](https://huggingface.co/7rplus/pagescan-weights/tree/main). Ứng dụng kiểm tra SHA256 và chạy thử trước khi bật. Mô hình không đi kèm bộ cài.
+2. Trong **Cắt ảnh**, bỏ chọn **Ảnh đã cắt sẵn** và chọn **Tài liệu · tìm vùng và góc**. YOLO11 tìm từng vùng, [DocAligner](https://github.com/DocsaidLab/DocAligner) LCNet100 ước lượng bốn góc riêng cho mỗi vùng. Nếu đã bật Silueta hoặc U²-NetP, ứng dụng còn tách nền từng vùng. OpenCV kiểm tra đường viền và tinh chỉnh trên ảnh vùng có cạnh dài tối đa 2400 px.
+3. Mở **Phân tích khung** để xem điểm vùng, độ khớp giữa các khung và mức hỗ trợ của cạnh yếu nhất. Đây là các chỉ số để duyệt, không phải xác suất cắt đúng. Chỉ xét tối đa 24 vùng mỗi ảnh. Khi cần, kéo góc để chỉnh rồi nhấn **F2**.
+
+Khi bật mô hình tài liệu, **Tự động** cũng dùng quy trình này. Chạy loạt cần đủ hai mô hình tài liệu. Nhiều vùng, thiếu góc, cạnh yếu hay các nguồn mâu thuẫn đều cần duyệt. Khi chưa có hai mô hình, có thể chọn **Tài liệu** để duyệt thủ công với phần nhận diện sẵn có hoặc OpenCV. Ảnh được xử lý tại máy.
+
 ## Nhiều tài liệu trong một ảnh
 
 Đặt các thẻ hoặc tờ giấy cách nhau, chừa nền quanh cả bốn cạnh. Chọn OpenCV, Tự động hoặc Tổng hợp. Bỏ chọn **Ảnh đã cắt sẵn**. Phần mềm tìm vùng hình tứ giác rời nhau theo màu nền, hoặc theo mặt nạ của mô hình ở chế độ phân vùng. Các khung chỉ là đề xuất, không xác minh loại giấy tờ hay đọc nội dung.
@@ -82,7 +90,7 @@ Nhiều phương án bao quanh cùng một tờ không được xem là nhiều 
 - **Tổng hợp · bỏ phiếu** kết hợp hình học với các mô hình đang bật, trừ mô hình chỉ dùng thử. Cả hai chế độ mới đều yêu cầu duyệt. Chọn Tự động để xử lý loạt bằng AI.
 - Tổng hợp còn nhận các model rembg có sẵn (u2net, isnet-general-use, birefnet-general-lite) khi môi trường có rembg và ONNX Runtime. DocAligner dùng tệp `~/.HxTruong/models/fastvit_sa24_h_e_bifpn_256_fp32.onnx` cùng ONNX Runtime. BiRefNet và DocAligner chỉ được thử khi các nguồn đầu chưa đủ đồng thuận. Các model bổ sung này do người dùng cài riêng, ngoài danh mục ba model trong UI.
 
-- Tự động dùng Silueta trước. Nếu khung thiếu, có cảnh báo hoặc mô hình lỗi, chương trình thử U²-NetP. Nếu cả hai chưa cho khung không cảnh báo đạt điểm 0,90, chương trình thử IS-Net. Ngưỡng 0,90 để dừng thử mô hình là cố định, ngưỡng lưu loạt do người dùng đặt riêng. Mô hình người dùng thêm được thử cuối khi chưa có kết quả đủ điều kiện. Ưu tiên khung đủ cạnh đo được rồi xét cảnh báo và điểm. Giảm ngưỡng điểm không bỏ qua cảnh báo.
+- Khi chưa bật mô hình tài liệu, Tự động dùng Silueta trước. Nếu khung thiếu, có cảnh báo hoặc mô hình lỗi, chương trình thử U²-NetP. Nếu cả hai chưa cho khung không cảnh báo đạt điểm 0,90, chương trình thử IS-Net. Ngưỡng 0,90 để dừng thử mô hình là cố định, ngưỡng lưu loạt do người dùng đặt riêng. Mô hình người dùng thêm được thử cuối khi chưa có kết quả đủ điều kiện. Ưu tiên khung đủ cạnh đo được rồi xét cảnh báo và điểm. Giảm ngưỡng điểm không bỏ qua cảnh báo.
 - Thủ công cho phép đặt và kéo khung. Chế độ này tắt xử lý loạt. “Ảnh đã cắt sẵn” chủ động dùng toàn ảnh, bỏ qua nhận diện.
 - Chọn CCCD chỉ khi cần khổ thẻ. Có thể chọn A3 đến A6, tỉ lệ gốc hoặc nhập kích thước riêng. Nếu hai cạnh đối diện gần song song và mặt nạ chạm hai đầu ảnh, chương trình có thể đề xuất hai cạnh còn lại dựa trên khổ đích hoặc mép ảnh. Đây là ước lượng, cần duyệt. Hai cạnh không xác định được đầy đủ phối cảnh và vị trí phần bị mất. Có thể kéo góc ra ngoài ảnh để bù trắng.
 - Kiểm tra bản xem trước rồi nhấn Enter để cắt. Ctrl+B xử lý loạt, F tới ảnh cần duyệt. Trong mục nâng cao có hiển thị phân tích biên và ghi dữ liệu huấn luyện. Chỉ bật ghi khi được phép lưu bản thu nhỏ cùng nhãn góc trong HxTruong_Dataset ở thư mục người dùng.

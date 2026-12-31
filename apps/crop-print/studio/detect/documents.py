@@ -55,17 +55,16 @@ def separate_documents(image, source, mask=None):
         binary = np.uint8(distance > max(5, noise * 2.5)) * 255
     binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     regions = _regions(binary)
+    if mask is None and not regions:
+        # Uneven illumination makes a single rim colour unreliable. Only accept
+        # complete, separate outer edges, never the printed boxes inside a sheet.
+        gray = small if small.ndim == 2 else cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 35, 90)
+        joined = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        regions = _regions(joined)
     if len(regions) < 2:
         return []
-    # Read horizontally within a row, then move to the next row.
-    ordered = []
-    while regions:
-        first = min(regions, key=lambda item: item[0][:, 1].mean())[0]
-        bottom = first[:, 1].mean() + .4 * np.ptp(first[:, 1])
-        row = [item for item in regions if item[0][:, 1].mean() <= bottom]
-        regions = [item for item in regions if item[0][:, 1].mean() > bottom]
-        ordered.extend(sorted(row, key=lambda item: item[0][:, 0].mean()))
-
+    ordered = reading_order(regions)
     count = len(ordered)
     message = f"Phát hiện {count} vùng tài liệu. Duyệt từng khung trước khi lưu."
     return [
@@ -79,3 +78,16 @@ def separate_documents(image, source, mask=None):
 def document_group(candidates):
     return bool(candidates and len(candidates) > 1 and
                 all(c.feats.get("documents") == len(candidates) for c in candidates))
+
+
+def reading_order(regions):
+    # Read horizontally within a row, then move to the next row.
+    ordered = []
+    while regions:
+        first = min(regions, key=lambda item: item[0][:, 1].mean())[0]
+        bottom = first[:, 1].mean() + .4 * np.ptp(first[:, 1])
+        row = [item for item in regions if item[0][:, 1].mean() <= bottom]
+        regions = [item for item in regions if item[0][:, 1].mean() > bottom]
+        ordered.extend(sorted(row, key=lambda item: item[0][:, 0].mean()))
+
+    return ordered

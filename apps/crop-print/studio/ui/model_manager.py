@@ -31,7 +31,7 @@ class ModelManager(QDialog):
         self.setWindowTitle('Quản lý mô hình nhận diện')
         self.resize(670,310)
         layout=QVBoxLayout(self)
-        hint=QLabel('Chỉ tải khi bạn chọn. Lần cài đầu cần thêm ONNX Runtime.\n'
+        hint=QLabel('Tài liệu: YOLO11 tìm từng tờ, DocAligner tìm góc. Cài cả hai để đối chiếu. Chỉ tải khi bạn chọn.\n'
                     'Ảnh được xử lý tại máy. Có thể dùng Cắt thủ công và Xếp phôi khi chưa cài mô hình.')
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -64,12 +64,13 @@ class ModelManager(QDialog):
             w.deleteLater()
         for j,text in enumerate(['Mô hình','Gói tải','Trạng thái','Thao tác']):
             g.addWidget(QLabel('<b>'+text+'</b>'),0,j)
-        for row,m in enumerate(models.REGISTRY,1):
+        available = [m for m in (*models.DOCUMENT_MODELS, *models.REGISTRY) if m.key in store.CATALOG]
+        for row,m in enumerate(available,1):
             spec=store.CATALOG[m.key]
             valid=store.installed(m)
             ready=store.ready(m)
             status=('Đang bật' if ready else 'Đã tắt' if store.has_ai() else 'Thiếu thư viện') if valid else ('Sai phiên bản' if m.path.exists() else 'Chưa cài')
-            for col,text in enumerate([spec['name'],f"{spec['bytes']/1e6:.1f} MB",status]):
+            for col,text in enumerate([spec['name'],f"{spec.get('display_mb', spec['bytes']/1e6):.1f} MB",status]):
                 label=QLabel(text)
                 label.setToolTip(spec['url'])
                 g.addWidget(label,row,col)

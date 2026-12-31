@@ -80,13 +80,17 @@ def _docaligner_corners(session, bgr: np.ndarray, threshold: float = 0.3) -> Opt
     for ch in range(4):
         hm = cv2.resize(heat[ch].astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
         peak = float(hm.max())
-        if peak < threshold:
+        if not np.isfinite(hm).all() or peak < threshold:
             return None
         binary = (hm >= max(threshold, 0.5 * peak)).astype(np.uint8)
         cnts, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if not cnts:
             return None
-        c = max(cnts, key=cv2.contourArea)
+        cnts = sorted(cnts, key=cv2.contourArea, reverse=True)
+        c = cnts[0]
+        if (cv2.contourArea(c) > .20 * w * h or
+                (len(cnts) > 1 and cv2.contourArea(cnts[1]) >= .5 * cv2.contourArea(c))):
+            return None
         m = cv2.moments(c)
         if m["m00"] > 1e-6:
             pts.append((m["m10"] / m["m00"], m["m01"] / m["m00"]))

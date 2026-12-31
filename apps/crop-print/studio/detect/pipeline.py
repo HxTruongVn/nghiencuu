@@ -20,6 +20,30 @@ def gather_candidates(image,template_name,model_key='auto',custom=None):
             raise DocumentScanError("Cần ảnh xám, BGR hoặc BGRA.")
     except (DocumentScanError,cv2.error) as exc:
         return [],[str(exc)]
+    available = models.document_models() if model_key in ("auto", "document") else {}
+    if model_key == "document" or available:
+        from .document_ai import recognize
+        group = separate_documents(image, "opencv")
+        notes = []
+        if available:
+            try:
+                candidates, notes = recognize(image, template_name, available)
+            except Exception as exc:
+                candidates = []
+                notes = [f"Lỗi AI tài liệu: {exc}"]
+            if candidates and len(candidates) >= len(group):
+                if group and len(group) != len(candidates):
+                    notes.insert(0, "Số vùng của AI và OpenCV khác nhau, hãy kiểm tra từng khung.")
+                return candidates, notes
+        else:
+            notes.append("Chưa bật AI tài liệu. Dùng OpenCV để duyệt.")
+        if group:
+            if available:
+                notes.insert(0, "OpenCV tìm thấy nhiều vùng hơn AI. Cần duyệt.")
+            return group, notes
+        from .voting import gather_candidates as vote
+        candidates, extra = vote(image, template_name, "opencv")
+        return candidates, notes + extra
     if model_key in ("auto", "opencv", "ensemble"):
         group = separate_documents(image, "opencv")
         if group:

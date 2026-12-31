@@ -269,13 +269,17 @@ class CropTabWidget(QWidget):
         self.cb_model.addItem("Thủ công", "manual")
         self.cb_model.addItem("OpenCV · không cần AI", "opencv")
         self.cb_model.addItem("Tổng hợp · bỏ phiếu", "ensemble")
-        self.cb_model.insertSeparator(4)
+        self.cb_model.addItem("Tài liệu · tìm vùng và góc", "document")
+        self.cb_model.insertSeparator(5)
         self.cb_model.addItem("＋ Thêm mô hình…", "manage")
         self._mode_index = 0
         self.cb_model.setCurrentIndex(0)
         self.cb_model.currentIndexChanged.connect(self.change_mode)
         g1.addWidget(QLabel("Nhận diện"), 3, 0)
         g1.addWidget(self.cb_model, 3, 1, 1, 2)
+        self.document_status = QLabel()
+        self.document_status.setWordWrap(True)
+        g1.addWidget(self.document_status, 4, 0, 1, 3)
         self.chk_full = QCheckBox("Ảnh đã cắt sẵn · chỉ đổi kích thước")
         self.chk_full.toggled.connect(lambda _on: self.on_options_changed())
         g1.addWidget(self.chk_full, 6, 0, 1, 3)
@@ -428,9 +432,9 @@ class CropTabWidget(QWidget):
         if sess.get("crop_out_dir"):
             self.ed_out.setText(str(sess["crop_out_dir"]))
         mode = sess.get("crop_mode", "auto")
-        if mode not in ("auto", "manual", "opencv", "ensemble"):
+        if mode not in ("auto", "manual", "opencv", "ensemble", "document"):
             mode = "auto"
-        if mode == "auto" and not models.active():
+        if mode == "auto" and not (models.active() or models.document_models()):
             mode = "opencv"
         self.cb_model.setCurrentIndex(self.cb_model.findData(mode))
         if sess.get("crop_template_masklab"):
@@ -638,11 +642,14 @@ class CropTabWidget(QWidget):
             return
         from studio.ui.model_manager import ModelManager
         before = bool(models.active())
+        had_documents = bool(models.document_models())
         dialog = ModelManager(self)
         dialog.exec()
         if dialog.changed:
             target = self.cb_model.currentIndex()
-            if not models.active() and self._model_key() == "auto":
+            if models.document_models() and not had_documents and self._model_key() in ("auto", "opencv"):
+                target = self.cb_model.findData("document")
+            elif not (models.active() or models.document_models()) and self._model_key() == "auto":
                 target = self.cb_model.findData("opencv")
             elif models.active() and not before and self._model_key() == "opencv":
                 target = 0
@@ -654,20 +661,30 @@ class CropTabWidget(QWidget):
 
     def refresh_model_state(self):
         active = models.active()
-        self.cb_model.setToolTip(f"{len(active)} mô hình đang bật · Cài đặt → Quản lý mô hình")
+        docs = models.document_models()
+        self.cb_model.setToolTip(f"{len(docs)} mô hình tài liệu, {len(active)} mô hình tách nền · Cài đặt → Quản lý mô hình")
+        use_docs = self._model_key() == "document" or (self._model_key() == "auto" and bool(docs))
+        self.document_status.setVisible(use_docs and not self.chk_full.isChecked() and not self.chk_isnet.isChecked())
+        missing = [name for key, name in (("boxes", "YOLO11"), ("corners", "DocAligner")) if key not in docs]
+        if missing:
+            self.document_status.setText("Cần duyệt · Bật " + " và ".join(missing) + " trong Quản lý mô hình.")
+        else:
+            self.document_status.setText("YOLO11 · DocAligner · Kiểm tra cạnh")
         available = any(m.key=="isnet" for m in active)
-        if not available and self.chk_isnet.isChecked():
+        if (not available or self._model_key() != "auto") and self.chk_isnet.isChecked():
             self.chk_isnet.blockSignals(True)
             self.chk_isnet.setChecked(False)
             self.chk_isnet.blockSignals(False)
-        if not active and self._model_key()=="auto" and not self.chk_full.isChecked():
+        if not (active or docs) and self._model_key()=="auto" and not self.chk_full.isChecked():
             self.cb_model.setCurrentIndex(self.cb_model.findData("opencv"))
             return
         self.chk_isnet.setEnabled(available and self._model_key()=="auto" and not self.chk_full.isChecked())
-        self.btn_auto.setEnabled(self._model_key()=="auto" and not self.auto_running and not (self.chk_isnet.isChecked() and not self.chk_full.isChecked()))
+        batch = self._model_key() in ("auto", "document") and (
+            self.chk_full.isChecked() or (not self.chk_isnet.isChecked() and (not use_docs or not missing)))
+        self.btn_auto.setEnabled(batch and not self.auto_running)
 
     def change_mode(self, index):
-        if self.cb_model.currentData()=="auto" and not models.active() and not self.chk_full.isChecked():
+        if self.cb_model.currentData()=="auto" and not (models.active() or models.document_models()) and not self.chk_full.isChecked():
             self.cb_model.setCurrentIndex(self.cb_model.findData("opencv"))
             self._emit_status("Đang dùng OpenCV. Mở Quản lý mô hình để bật AI.")
             return
@@ -993,8 +1010,11 @@ class CropTabWidget(QWidget):
                 mark = "►" if k == it.sel else "  "
                 warn = " ⚠" if cd.issues else ""
                 lines.append(f"{mark}{k + 1}. {cd.method} điểm {cd.adj:.2f}{warn}")
-            if it.cands[0].issues:
-                lines += [f"⚠ {msg}" for _, msg in it.cands[0].issues]
+            selected = it.cands[it.sel if 0 <= it.sel < len(it.cands) else 0]
+            if selected.source == "document":
+                f = selected.feats
+                lines.append(f"Vùng {f['box_score']:.0%} · Khớp khung {f['agreement']:.0%} · Cạnh yếu nhất {f['min_support']:.0%}")
+            lines += [f"⚠ {msg}" for _, msg in selected.issues]
             lines += it.notes[:2]
         if it.touched and it.sel == -1:
             lines.append("Khung: bạn tự chỉnh")
@@ -1163,7 +1183,10 @@ class CropTabWidget(QWidget):
         if self.chk_isnet.isChecked() and not self.chk_full.isChecked():
             self._emit_status("Bỏ chọn Chỉ thử IS-Net để xử lý loạt.")
             return
-        if self._model_key()!="auto":
+        if not self.btn_auto.isEnabled() and self._model_key() in ("auto", "document"):
+            self._emit_status("Bật cả YOLO11 và DocAligner để xử lý loạt tài liệu.")
+            return
+        if self._model_key() not in ("auto", "document"):
             self._emit_status("Chọn Tự động để xử lý loạt.")
             return
         if not self.items:

@@ -14,6 +14,16 @@ class Model:
     adapter:str='u2net320'
     review_only:bool=False
 
+DOCUMENT_MODELS = (
+    Model("doc_yolo", WEIGHTS / "yolo_doc_v1.onnx", "boxes"),
+    Model("doc_corners", WEIGHTS / "lcnet100_h_e_bifpn_256_fp32.onnx", "corners"),
+)
+
+
+def document_models():
+    return {m.adapter: m for m in DOCUMENT_MODELS if ready(m)}
+
+
 REGISTRY=(
     Model('silueta',WEIGHTS/'silueta.onnx'),
     Model('u2netp',WEIGHTS/'u2netp.onnx'),

@@ -30,13 +30,16 @@ def _checked(path,stamp,size):
 
 def matches(path,spec):
     info=path.stat()
+    if spec.get("format") == "onnx":
+        return (0 < info.st_size <= spec["bytes"] and
+                _checked(path, info.st_mtime_ns, info.st_size) == spec["model_sha256"])
     expected=spec['model_sha256'] if info.st_size==spec['size'] else spec.get('legacy',{}).get(str(info.st_size))
     return bool(expected) and _checked(path,info.st_mtime_ns,info.st_size)==expected
 
 def installed(model):
     try:
         return matches(model.path,CATALOG[model.key])
-    except OSError:
+    except (OSError, KeyError):
         return False
 
 def disabled(model):
@@ -104,7 +107,8 @@ def download(archive,spec,report,stop):
             if f.tell()+len(block)>spec['bytes']:
                 raise ValueError('Gói vượt dung lượng công bố.')
             f.write(block)
-            report(100*f.tell()//spec['bytes'],f"Đang tải {f.tell()/1e6:.1f} / {spec['bytes']/1e6:.1f} MB")
+            total = spec.get("display_mb", spec["bytes"]/1e6)
+            report(min(99, int(100*f.tell()/1e6/total)), f"Đang tải {f.tell()/1e6:.1f} / {total:.1f} MB")
     check_cancel(stop)
 
 def install(model,report,stop,local=None):
@@ -116,7 +120,17 @@ def install(model,report,stop,local=None):
     with TemporaryDirectory(dir=model.path.parent) as tmp:
         target=Path(tmp)/model.path.name
         if not installed(model):
-            if local:
+            if spec.get("format") == "onnx":
+                if local:
+                    import shutil
+                    if not matches(local, spec):
+                        raise ValueError("Tệp không đúng phiên bản hoặc sai SHA256.")
+                    shutil.copyfile(local, target)
+                else:
+                    download(target, spec, report, stop)
+                if not matches(target, spec):
+                    raise ValueError("Sai SHA256 của mô hình tài liệu.")
+            elif local:
                 import shutil
                 shutil.copyfile(local,target)
                 if not matches(target,spec):
@@ -131,7 +145,11 @@ def install(model,report,stop,local=None):
         ensure_ai(report,stop)
         report(-1,'Đang chạy thử mô hình…')
         try:
-            models.segment(np.full((320,320,3),127,np.uint8),replace(model,path=target))
+            if model.adapter in ("boxes", "corners"):
+                from studio.detect.document_ai import validate
+                validate(models.session(target), model.adapter)
+            else:
+                models.segment(np.full((320,320,3),127,np.uint8),replace(model,path=target))
         finally:
             models.session.cache_clear()
             models._isnet_net.cache_clear()
