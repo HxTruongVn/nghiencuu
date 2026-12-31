@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 from dataclasses import dataclass
 from dataclasses import field
 import logging
@@ -81,6 +82,8 @@ class CropItem:
     out: Optional[Path] = None
     rot: int = 0
     document: int = 0
+    group_id: str = ""
+    group_size: int = 0
 
 
 class _CropSignals(QObject):
@@ -847,7 +850,8 @@ class CropTabWidget(QWidget):
                 self._emit_status("Khung đã chỉnh chưa khớp một tài liệu. Chọn lại khung bằng phím số.")
                 return
             quads[matches[0]] = it.quad.copy()
-        rows = [CropItem(it.path, state="review", quad=q, cands=[], touched=True,
+        group_id = uuid4().hex
+        rows = [CropItem(it.path, group_id=group_id, group_size=len(quads), state="review", quad=q, cands=[], touched=True,
                          rot=it.rot, document=n, notes=[f"Tài liệu {n}/{len(quads)} · kiểm tra trước khi lưu"])
                 for n, q in enumerate(quads, 1)]
         # Pending jobs carry old row numbers. Invalidate them before moving the queue.
@@ -1170,7 +1174,9 @@ class CropTabWidget(QWidget):
             try:
                 log_training_sample(DATASET_DIR, it.path, self.cur_img, it.quad,
                                     template=self.cb_tmpl.currentText(), touched=it.touched,
-                                    cands=it.cands or [], model_key=self._model_key())
+                                    cands=it.cands or [], model_key=self._model_key(),
+                                    group_id=it.group_id, group_size=it.group_size,
+                                    document=it.document, rotation=it.rot)
             except Exception as exc:  # lỗi ghi dữ liệu không được chặn việc cắt ảnh
                 log_note = f" (không ghi được dữ liệu huấn luyện: {exc})"
         self.last_quad = it.quad.copy()

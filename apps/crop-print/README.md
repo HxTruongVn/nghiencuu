@@ -76,6 +76,16 @@ Silueta và U²-NetP từ @rmbg/model-silueta và @rmbg/model-u2netp 0.0.1. IS-N
 
 Khi bật mô hình tài liệu, **Tự động** cũng dùng quy trình này. Chạy loạt cần đủ hai mô hình tài liệu. Nhiều vùng, thiếu góc, cạnh yếu hay các nguồn mâu thuẫn đều cần duyệt. Khi chưa có hai mô hình, có thể chọn **Tài liệu** để duyệt thủ công với phần nhận diện sẵn có hoặc OpenCV. Ảnh được xử lý tại máy.
 
+## Đo độ chính xác nhận diện
+
+Tại thư mục crop-print, dùng Python của môi trường đã cài thư viện. Nếu dùng kho mô hình của trình cài Windows, đặt biến môi trường CROP_PRINT_HOME trỏ đến thư mục chứa weights.
+
+- `python -m tools.benchmark --model document --output ai.json` kiểm tra hai mô hình trên CPU rồi chạy bộ ảnh nhân tạo. Khi thiếu mô hình, lệnh dừng và báo rõ tên cần bật.
+- `python -m tools.benchmark --model opencv --output opencv.json` đo riêng OpenCV.
+- Thêm `--dataset "%USERPROFILE%\HxTruong_Dataset"` trong Command Prompt để đo trên ảnh đã ghi nhãn. Chỉ bật ghi dữ liệu khi có quyền lưu ảnh. Mỗi lần tách tạo một nhóm nhãn riêng. Duyệt và lưu đủ các thẻ trong nhóm để đưa vào phép đo. Bỏ qua nhóm còn thiếu thẻ. Nếu app phát hiện thiếu hoặc thừa thẻ, cần kiểm tra lại nhãn trước khi dùng làm chuẩn.
+
+Báo cáo ghép từng khung với tối đa một nhãn theo độ chồng lấp (IoU từ 0,50). Khung đạt khi IoU từ 0,95 và góc lệch xa nhất không quá 2% đường chéo ảnh. Xem `matches` để biết sai số pixel, `missed` và `extra` để biết số vùng thiếu, thừa trên ảnh có nhãn. `auto_saved` chỉ mô phỏng quyết định lưu. Công cụ không xuất ảnh cắt.
+
 ## Nhiều tài liệu trong một ảnh
 
 Đặt các thẻ hoặc tờ giấy cách nhau, chừa nền quanh cả bốn cạnh. Chọn OpenCV, Tự động hoặc Tổng hợp. Bỏ chọn **Ảnh đã cắt sẵn**. Phần mềm tìm vùng hình tứ giác rời nhau theo màu nền, hoặc theo mặt nạ của mô hình ở chế độ phân vùng. Các khung chỉ là đề xuất, không xác minh loại giấy tờ hay đọc nội dung.

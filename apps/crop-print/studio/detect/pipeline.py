@@ -31,6 +31,13 @@ def gather_candidates(image,template_name,model_key='auto',custom=None):
             except Exception as exc:
                 candidates = []
                 notes = [f"Lỗi AI tài liệu: {exc}"]
+            # A weak inner text box can hide the entire page on a coloured background.
+            if not group and len(candidates) == 1 and "Hộp tạm" in candidates[0].voters:
+                from .voting import gather_candidates as vote
+                alternatives, extra = vote(image, template_name, "opencv")
+                if alternatives:
+                    notes.insert(0, "AI chưa xác định đủ góc. Kiểm tra khung OpenCV trước khi lưu.")
+                    return alternatives + candidates, notes + extra
             if candidates and len(candidates) >= len(group):
                 if group and len(group) != len(candidates):
                     notes.insert(0, "Số vùng của AI và OpenCV khác nhau, hãy kiểm tra từng khung.")

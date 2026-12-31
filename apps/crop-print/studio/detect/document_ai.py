@@ -73,8 +73,8 @@ def _region(image, box, confidence, corner_net, mask_model, template):
         except Exception as exc:
             issues.append(("mask", f"{mask_model.key}: {exc}"))
     # Recover a contour separately in each box (cards may touch elsewhere in the photo).
-    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
-    edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 30, 90)
+    # Multi-channel Canny also sees boundaries between colours of equal luminance.
+    edges = cv2.Canny(cv2.GaussianBlur(small, (5, 5), 0), 30, 90)
     closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     contours, _ = cv2.findContours(closed, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     for cnt in sorted(contours, key=cv2.contourArea, reverse=True)[:15]:

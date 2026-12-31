@@ -11,9 +11,19 @@ from studio.detect.geometry import order_points, quad_iou
 
 
 def log_training_sample(dataset_dir: Path, src_path: Path, img: np.ndarray, quad: np.ndarray, *,
-                        template: str, touched: bool, cands: list, model_key: str) -> Path:
+                        template: str, touched: bool, cands: list, model_key: str,
+                        group_id="", group_size=0, document=0, rotation=0) -> Path:
     """Ghi ảnh (thu nhỏ) + 4 góc bạn đã xác nhận ra `dataset_dir` để sau này huấn luyện mô hình riêng.
     images/<tên>.jpg + labels/<tên>.json (toạ độ theo ảnh đã thu nhỏ). Lưu lại cùng tên sẽ ghi đè (không trùng lặp)."""
+    if group_id:
+        if not 1 <= document <= group_size:
+            raise ValueError("Số thứ tự tài liệu không hợp lệ")
+        # Restore original orientation before sharing a label across rotated rows.
+        quad = order_points(quad)
+        for _ in range((rotation // 90) % 4):
+            quad = np.column_stack((quad[:, 1], img.shape[1] - 1 - quad[:, 0]))
+            img = np.rot90(img)
+        img = np.ascontiguousarray(img)
     h, w = img.shape[:2]
     s = min(1.0, DATASET_MAX_SIDE / float(max(h, w)))
     small = img if s >= 1.0 else cv2.resize(img, (max(1, round(w * s)), max(1, round(h * s))), interpolation=cv2.INTER_AREA)
@@ -28,6 +38,24 @@ def log_training_sample(dataset_dir: Path, src_path: Path, img: np.ndarray, quad
     ok, buf = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 92])
     if not ok:
         raise ValueError("không mã hoá được ảnh")
+    if group_id:
+        # Each split has its own set. Never combine a partial review with an older one.
+        key = hashlib.sha256(group_id.encode() + buf.tobytes()).hexdigest()[:16]
+        stem += "_group_" + key
+        path = lab_dir / f"{stem}.json"
+        if path.exists():
+            label = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            buf.tofile(str(img_dir / f"{stem}.jpg"))
+            label = dict(schema_version=3, image=f"images/{stem}.jpg", width=small.shape[1],
+                         height=small.shape[0], document_count=group_size, documents={},
+                         template="Original ratio")
+        label["documents"][str(document)] = dict(quad=(q * scale_xy).round(2).tolist(),
+                                                 template=template, touched=bool(touched))
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(label, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(path)
+        return path
     buf.tofile(str(img_dir / f"{stem}.jpg"))
     best = cands[0] if cands else None
     label = {
