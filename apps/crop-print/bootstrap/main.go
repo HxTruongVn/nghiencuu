@@ -136,7 +136,7 @@ func launch() error {
 		return e
 	}
 	app := filepath.Dir(path)
-	entry := filepath.Join(app, "HxTruong_Studio.py")
+	entry := filepath.Join(app, "HxTruong_Studio.pyw")
 	if _, e = os.Stat(entry); e != nil {
 		return fmt.Errorf("Extract the complete ZIP first: %w", e)
 	}

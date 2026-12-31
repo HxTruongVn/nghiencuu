@@ -6,6 +6,8 @@ from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 from studio.data.storage import load_session, save_session
 from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QButtonGroup, QComboBox, QStyle, QToolButton
+from studio.ui.design import style, THEMES
 from PySide6.QtGui import QDragEnterEvent
 from PySide6.QtGui import QDropEvent
 from PySide6.QtGui import QKeySequence
@@ -48,18 +50,48 @@ class HxTruongMainWindow(QMainWindow):
 
         sb = QStatusBar()
         self.setStatusBar(sb)
-        sb.showMessage("Sẵn sàng. Ctrl+O mở ảnh · Ctrl+Shift+O mở thư mục · Alt+1/2 chuyển Tab · Kéo thả thư mục/ảnh vào cửa sổ.")
+        sb.showMessage("Sẵn sàng    ·    F1  Hướng dẫn    ·    F3  Danh sách ảnh    ·    Alt+1 / Alt+2  Chuyển chế độ")
 
         self._build_workspace()
         self._setup_menubar()
+        self.change_theme(load_session().get("theme", "light"))
         QShortcut(QKeySequence("Ctrl+Tab"), self, activated=self._shortcut_next_tab)
 
     def _build_workspace(self):
         root = QWidget()
+        root.setObjectName("workspace")
+        self.tabs.tabBar().hide()
         layout = QVBoxLayout(root)
         layout.setContentsMargins(6, 4, 6, 4)
-        row = QHBoxLayout()
-        layout.addLayout(row)
+        header = QHBoxLayout()
+        header.setContentsMargins(8, 1, 8, 2)
+        brand = QLabel("Crop Print")
+        brand.setObjectName("brand")
+        header.addWidget(brand)
+        header.addSpacing(18)
+        self.modes = QButtonGroup(self)
+        for index, label in enumerate(("Cắt ảnh", "Xếp phôi")):
+            mode = QPushButton(label)
+            mode.setCheckable(True)
+            mode.setObjectName("mode")
+            mode.setToolTip(f"{label} (Alt+{index + 1})")
+            self.modes.addButton(mode, index)
+            header.addWidget(mode)
+        self.modes.idClicked.connect(self.tabs.setCurrentIndex)
+        header.addStretch()
+        self.theme_picker = QComboBox()
+        for key, title in (("light","Sáng"), ("dark","Tối"), ("ocean","Đại dương"), ("green","Xanh lá")):
+            self.theme_picker.addItem(title, key)
+        self.theme_picker.setToolTip("Giao diện")
+        self.theme_picker.activated.connect(lambda _: self.change_theme(self.theme_picker.currentData(), True))
+        header.addWidget(QLabel("Giao diện"))
+        header.addWidget(self.theme_picker)
+        layout.addLayout(header)
+        bar = QWidget()
+        bar.setObjectName("bar")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(8, 6, 8, 6)
+        layout.addWidget(bar)
         layout.addWidget(self.tabs, 1)
         self.setCentralWidget(root)
 
@@ -68,6 +100,8 @@ class HxTruongMainWindow(QMainWindow):
             ("Mở thư mục", "Ctrl+Shift+O", self._shortcut_open_folder),
         ):
             button = QPushButton(label)
+            icon = QStyle.StandardPixmap.SP_FileIcon if shortcut == "Ctrl+O" else QStyle.StandardPixmap.SP_DirOpenIcon
+            button.setIcon(self.style().standardIcon(icon))
             button.setToolTip(f"{label} vào tab hiện tại ({shortcut}) · thay danh sách")
             button.clicked.connect(callback)
             row.addWidget(button)
@@ -82,7 +116,7 @@ class HxTruongMainWindow(QMainWindow):
             edit.installEventFilter(self)
             self.destinations.addWidget(edit)
             button.setMinimumSize(140, 34)
-            button.setStyleSheet("QPushButton:enabled {font-weight: bold; background: #2563eb; color: white;}")
+            button.setObjectName("run")
             self.primary.addWidget(button)
         row.addWidget(self.destinations, 1)
         browse = QPushButton("…")
@@ -95,6 +129,16 @@ class HxTruongMainWindow(QMainWindow):
         self.send_button.setToolTip("Lấy ảnh đã lưu trong phiên này")
         self.send_button.clicked.connect(self._send_cropped_to_grid)
         row.addWidget(self.send_button)
+
+    def change_theme(self, key, remember=False):
+        key = key if key in THEMES else "light"
+        self.theme_picker.setCurrentIndex(self.theme_picker.findData(key))
+        self.setStyleSheet(style(key))
+        self.crop_tab.table.viewport().update()
+        for tab in (self.crop_tab, self.grid_tab):
+            tab.updateGeometry()
+        if remember:
+            save_session({"theme": key})
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.MouseButtonDblClick and obj is self.destinations.currentWidget():
@@ -151,7 +195,7 @@ class HxTruongMainWindow(QMainWindow):
         add(m_nav, "Tab 2: Xếp phôi", lambda: self.tabs.setCurrentIndex(1), "Alt+2")
 
         # Khung && Xử lý (Alt+K) - chỉ Tab 1
-        m_crop = mb.addMenu("&Khung && Xử lý")
+        m_crop = mb.addMenu("&Chỉnh sửa")
         self._tab_menus[0].append(m_crop)
         add(m_crop, "Cắt && Lưu ảnh", self.crop_tab.crop_save, "Return")
         add(m_crop, "Dùng lại khung trước", self.crop_tab.reuse_last, "Q")
@@ -176,7 +220,15 @@ class HxTruongMainWindow(QMainWindow):
         self.notice_timer.timeout.connect(self.statusBar().hide)
         self.statusBar().messageChanged.connect(self._show_notice)
 
+        self.source_action = add(m_view, "Danh sách ảnh", self._show_sources, "F3")
+        self.source_action.setCheckable(True)
+        self.source_action.setChecked(load_session().get("show_sources", True))
+        self._show_sources(self.source_action.isChecked())
+        settings = mb.addMenu("Cài đặt")
+        add(settings, "Quản lý mô hình…", self.crop_tab.manage_models)
+        add(settings, "Khôi phục bố cục", self._reset_layout)
         self.external_apps = ExternalApps(self)
+        add(settings, "Ứng dụng ngoài…", self.external_apps.manage)
         mb.addMenu(self.external_apps)
         help_menu = mb.addMenu("Trợ giúp")
         add(help_menu, "Hướng dẫn nhanh", self._show_help, "F1")
@@ -187,6 +239,7 @@ class HxTruongMainWindow(QMainWindow):
 
     def _update_menu_for_tab(self, index: int):
         """Chỉ hiện mục/menu của tab đang dùng; mục bị ẩn cũng không còn nhận phím tắt."""
+        self.modes.button(index).setChecked(True)
         self.destinations.setCurrentIndex(index)
         self.primary.setCurrentIndex(index)
         self.send_button.setVisible(index == 0)
@@ -200,6 +253,22 @@ class HxTruongMainWindow(QMainWindow):
             for menu in menus:
                 menu.menuAction().setVisible(tab == index)
         self.menuBar().update()
+
+    def _show_sources(self, visible):
+        for tab in (self.crop_tab, self.grid_tab):
+            tab.sources.setVisible(visible)
+        if self.isVisible():
+            save_session({"show_sources": visible})
+
+    def _reset_layout(self):
+        self.source_action.setChecked(True)
+        self._show_sources(True)
+        for tab in (self.crop_tab, self.grid_tab):
+            tab.splitter.setSizes([265, 720, 360])
+            for toggle in tab.findChildren(QToolButton, "section"):
+                toggle.setChecked(toggle.property("initial"))
+        self.status_action.setChecked(True)
+        self._toggle_status(True)
 
     def _toggle_status(self, visible):
         self.notice_timer.stop()
@@ -252,7 +321,7 @@ class HxTruongMainWindow(QMainWindow):
         p = Path(out_path)
         if p not in self.cropped_list:
             self.cropped_list.append(p)
-        self.tabs.setTabText(0, f"1. Cắt ảnh ({len(self.cropped_list)})")
+        self.modes.button(0).setText(f"Cắt ảnh  ·  {len(self.cropped_list)} đã lưu")
 
     def _on_reopened_crops(self, paths: list[Path], remaining: int):
         self.grid_tab.load_images(paths, append=True)
@@ -296,6 +365,10 @@ class HxTruongMainWindow(QMainWindow):
                     self.grid_tab.load_images(sorted(imgs, key=lambda p: natural_key(p.name)))
 
     def closeEvent(self, event):
+        if self.grid_tab.working:
+            self.statusBar().showMessage("Đang xuất phôi. Chờ hoàn tất hoặc nhấn Hủy trước khi đóng.")
+            event.ignore()
+            return
         self.crop_tab.shutdown()
         self.grid_tab.save_grid_session()
         super().closeEvent(event)

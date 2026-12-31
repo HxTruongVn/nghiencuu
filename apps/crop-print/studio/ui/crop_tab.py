@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtCore import Qt
 from PySide6.QtCore import QTimer
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QProgressBar
 from PySide6.QtGui import QFont
 from PySide6.QtGui import QKeySequence
 from PySide6.QtGui import QShortcut
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QCheckBox
 from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QGridLayout
+from studio.ui.design import section
 from PySide6.QtWidgets import QGroupBox
 from PySide6.QtWidgets import QHBoxLayout
 from PySide6.QtWidgets import QLabel
@@ -64,16 +65,6 @@ STATE_TEXT = {
     "skip": "bỏ qua",
     "error": "lỗi",
 }
-
-STATE_COLORS = {
-    "review": QColor("#b45309"),
-    "done": QColor("#15803d"),
-    "auto": QColor("#15803d"),
-    "skip": QColor("#6b7280"),
-    "error": QColor("#b91c1c"),
-    "new": QColor("#1e293b"),
-}
-
 
 @dataclass
 class CropItem:
@@ -155,13 +146,18 @@ class CropTabWidget(QWidget):
         left_lay = QVBoxLayout(left)
         left_lay.setContentsMargins(4, 4, 6, 4)
         left_lay.setSpacing(7)
-        title = QLabel("ẢNH ĐANG XỬ LÝ")
+        title = QLabel("Danh sách ảnh")
         title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        title.setObjectName("heading")
         left_lay.addWidget(title)
         self.lbl_progress = QLabel("Đã cắt 0/0 · cần duyệt 0 · bỏ qua 0 · lỗi 0")
         self.lbl_progress.setWordWrap(True)
-        self.lbl_progress.setStyleSheet("color: #475569; padding: 4px;")
+        self.lbl_progress.setObjectName("tag")
         left_lay.addWidget(self.lbl_progress)
+        self.batch_progress = QProgressBar()
+        self.batch_progress.setTextVisible(False)
+        self.batch_progress.setFixedHeight(5)
+        left_lay.addWidget(self.batch_progress)
         filter_row = QHBoxLayout()
         filter_row.addWidget(QLabel("Hiển thị"))
         self.cb_filter = QComboBox()
@@ -170,6 +166,8 @@ class CropTabWidget(QWidget):
         filter_row.addWidget(self.cb_filter, 1)
         left_lay.addLayout(filter_row)
         self.table = QTableWidget(0, 3)
+        self.table.verticalHeader().hide()
+        self.table.setShowGrid(False)
         self.table.setHorizontalHeaderLabels(["#", "Tên ảnh", "Trạng thái"])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -179,6 +177,9 @@ class CropTabWidget(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.itemSelectionChanged.connect(self.on_table_select)
         left_lay.addWidget(self.table, 1)
+        self.sources = left
+        self.splitter = splitter
+        left.setObjectName("sources")
         splitter.addWidget(left)
 
         # CENTER: canvas and direct manipulation tools
@@ -208,7 +209,7 @@ class CropTabWidget(QWidget):
         btn_rot_l.setText("↶")
         btn_rot_r.setText("↷")
         for button in (btn_fit, btn_rot_l, btn_rot_r, btn_z_in, btn_z_out):
-            button.setFixedSize(40, 32)
+            button.setFixedSize(44, 36)
         toolbar.addStretch(1)
         workspace.addLayout(toolbar)
         center_lay.addLayout(workspace, 1)
@@ -220,15 +221,15 @@ class CropTabWidget(QWidget):
         btn_z_out.clicked.connect(lambda: self.canvas.zoom_center(0.8))
         btn_z_in.clicked.connect(lambda: self.canvas.zoom_center(1.25))
         btn_fit.clicked.connect(self.canvas.refit)
-        hint = QLabel("Kéo góc/cạnh để chỉnh · Kéo nền để di chuyển · Lăn chuột để zoom")
+        hint = QLabel("Kéo góc để chỉnh khung   ·   Lăn chuột để thu phóng")
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #64748b; font-size: 11px;")
+        hint.setStyleSheet("font-size: 11px;")
         center_lay.addWidget(hint)
         self.lbl_info = QLabel("")
         self.lbl_info.setWordWrap(True)
         self.lbl_info.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.lbl_info.setStyleSheet("color: #334155;")
-        center_lay.addWidget(self.lbl_info)
+
+
         splitter.addWidget(center)
 
         # RIGHT: output settings, recognition, preview, advanced controls and actions.
@@ -237,6 +238,7 @@ class CropTabWidget(QWidget):
         right_scroll.setMinimumWidth(300)
         right_scroll.setMaximumWidth(430)
         right = QWidget()
+        right.setObjectName("settings")
         right_lay = QVBoxLayout(right)
         right_lay.setContentsMargins(6, 4, 8, 4)
         right_lay.setSpacing(7)
@@ -271,10 +273,7 @@ class CropTabWidget(QWidget):
         self.cb_model.currentIndexChanged.connect(self.change_mode)
         g1.addWidget(QLabel("Nhận diện"), 3, 0)
         g1.addWidget(self.cb_model, 3, 1, 1, 2)
-        self.btn_models = QPushButton("Quản lý mô hình…")
-        self.btn_models.clicked.connect(self.manage_models)
-        g1.addWidget(self.btn_models,4,0,1,3)
-        self.chk_full = QCheckBox("Ảnh đã cắt sẵn (chỉ co về đúng kích thước)")
+        self.chk_full = QCheckBox("Ảnh đã cắt sẵn · chỉ đổi kích thước")
         self.chk_full.toggled.connect(lambda _on: self.on_options_changed())
         g1.addWidget(self.chk_full, 6, 0, 1, 3)
         self.chk_edges = QCheckBox("Hiển thị phân tích đường biên")
@@ -282,11 +281,9 @@ class CropTabWidget(QWidget):
         self.canvas.show_edges = False
         self.chk_edges.setToolTip("Xanh lá: cạnh theo ảnh · Lam: theo mask · Đỏ: sát mép · Tím: nhiễu · Vàng: giao điểm")
         self.chk_edges.toggled.connect(self.toggle_edges)
-        right_lay.addWidget(grp_main)
+        section(right_lay, "crop", "Quy cách và nhận diện", grp_main)
 
         grp_adv = QGroupBox("Tùy chọn nâng cao · chỉnh ảnh")
-        grp_adv.setCheckable(True)
-        grp_adv.setChecked(False)
         g2 = QGridLayout(grp_adv)
         g2.setContentsMargins(9, 12, 9, 9)
         g2.setVerticalSpacing(6)
@@ -340,26 +337,25 @@ class CropTabWidget(QWidget):
         self.chk_isnet.setToolTip("Dùng riêng IS-Net cho ảnh chưa lưu. Bỏ chọn để trở về tự động.")
         self.chk_isnet.toggled.connect(self.on_options_changed)
         g2.addWidget(self.chk_isnet, 11, 0, 1, 3)
-        advanced_widgets = (self.chk_isnet, self.chk_edges, self.chk_log, lbl_margin, self.ed_margin, lbl_custom_size, self.ed_tw, self.ed_th, lbl_threshold, self.ed_thr, self.lbl_bright, self.sl_bright, self.lbl_contrast, self.sl_contrast, self.chk_auto_adj, btn_reset_adj)
-        grp_adv.toggled.connect(lambda on: [w.setVisible(on) for w in advanced_widgets])
-        for w in advanced_widgets:
-            w.setVisible(False)
         NumberSpin(self.cb_dpi, 50, 10, 2400)
         NumberSpin(self.ed_margin, 1, 0, 50)
         NumberSpin(self.ed_tw, 0.1, 0.5, 200)
         NumberSpin(self.ed_th, 0.1, 0.5, 200)
         NumberSpin(self.ed_thr, 0.01, 0.5, 1.0)
-        right_lay.addWidget(grp_adv)
+        self.advanced = section(right_lay, "advanced", "Tinh chỉnh nâng cao", grp_adv, False)
+        detail = QGroupBox()
+        QVBoxLayout(detail).addWidget(self.lbl_info)
+        self.details = section(right_lay, "analysis", "Phân tích khung", detail, False)
 
         preview_group = QGroupBox("Xem trước kết quả")
         pv_lay = QVBoxLayout(preview_group)
-        self.lbl_res_preview = QLabel()
+        self.lbl_res_preview = QLabel("Chưa có khung cắt")
         self.lbl_res_preview.setMinimumHeight(150)
         self.lbl_res_preview.setMaximumHeight(220)
         self.lbl_res_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_res_preview.setStyleSheet("background-color: #181b22; border: 1px solid #334155;")
+        self.lbl_res_preview.setStyleSheet("background-color: #202936; color: #bac8d7; border-radius: 5px;")
         pv_lay.addWidget(self.lbl_res_preview)
-        right_lay.addWidget(preview_group)
+        section(right_lay, "result", "Kết quả sau khi cắt", preview_group)
 
         self.btn_crop_save = QPushButton("Cắt && lưu   F2")
         self.btn_crop_save.setToolTip("Cắt và lưu ảnh hiện tại (F2, Ctrl+R hoặc Enter)")
@@ -375,7 +371,7 @@ class CropTabWidget(QWidget):
         btn_next.setToolTip("Ảnh tiếp theo (D)")
         btn_next.clicked.connect(lambda: self.goto(self.idx + 1))
         for w in (btn_prev, btn_skip, btn_next): nav.addWidget(w)
-        right_lay.addLayout(nav)
+        left_lay.addLayout(nav)
         edits = QHBoxLayout()
         btn_reuse = QPushButton("Khung trước")
         btn_reuse.setToolTip("Dùng lại khung của ảnh vừa cắt (Q)")
@@ -400,10 +396,10 @@ class CropTabWidget(QWidget):
         self.btn_stop_auto.clicked.connect(self.stop_auto)
         auto_row.addWidget(self.btn_auto, 1)
         auto_row.addWidget(self.btn_stop_auto)
-        right_lay.addLayout(auto_row)
+        left_lay.addLayout(auto_row)
         btn_jump = QPushButton("Tới ảnh cần duyệt (F)")
         btn_jump.clicked.connect(self.jump_review)
-        right_lay.addWidget(btn_jump)
+        left_lay.addWidget(btn_jump)
         if self.on_send_to_grid:
             send = QPushButton("Sang Xếp phôi →")
             send.clicked.connect(self.on_send_to_grid)
@@ -416,10 +412,7 @@ class CropTabWidget(QWidget):
         splitter.setStretchFactor(2, 0)
         splitter.setSizes([285, 820, 365])
 
-        key_help = QLabel("Phím tắt: Enter/Space cắt+lưu · A/D trước/sau · W bỏ qua · F cần duyệt · Q dùng khung trước · E mặc định · R lấy cả ảnh · Z hoàn tác · G vừa khung · X/C xoay · 1–6 chọn khung · Mũi tên nhích góc")
-        key_help.setWordWrap(True)
-        key_help.setStyleSheet("color: #64748b; font-size: 10px; padding: 3px;")
-        root_layout.addWidget(key_help)
+        self.canvas.setToolTip("Phím tắt: Enter/Space cắt+lưu · A/D trước/sau · W bỏ qua · F cần duyệt · Q dùng khung trước · E mặc định · R lấy cả ảnh · Z hoàn tác · G vừa khung · X/C xoay · 1–6 chọn khung · Mũi tên nhích góc")
 
     def _restore_session(self):
         sess = load_session()
@@ -650,7 +643,7 @@ class CropTabWidget(QWidget):
 
     def refresh_model_state(self):
         active = models.active()
-        self.btn_models.setText(f"Quản lý mô hình…  ·  {len(active)} đang bật")
+        self.cb_model.setToolTip(f"{len(active)} mô hình đang bật · Cài đặt → Quản lý mô hình")
         available = any(m.key=="isnet" for m in active)
         if not available and self.chk_isnet.isChecked():
             self.chk_isnet.blockSignals(True)
@@ -844,7 +837,7 @@ class CropTabWidget(QWidget):
                 name_item.setData(Qt.ItemDataRole.UserRole, i)
                 st_item = QTableWidgetItem(STATE_TEXT[it.state])
                 st_item.setData(Qt.ItemDataRole.UserRole, i)
-                st_item.setForeground(STATE_COLORS.get(it.state, QColor("#1e293b")))
+                st_item.setToolTip(STATE_TEXT[it.state])
                 self.table.setItem(r, 0, n_item)
                 self.table.setItem(r, 1, name_item)
                 self.table.setItem(r, 2, st_item)
@@ -908,7 +901,7 @@ class CropTabWidget(QWidget):
                 st_item = self.table.item(r, 2)
                 if st_item:
                     st_item.setText(STATE_TEXT[it.state])
-                    st_item.setForeground(STATE_COLORS.get(it.state, QColor("#1e293b")))
+                    st_item.setToolTip(STATE_TEXT[it.state])
                 break
         self.refresh_progress()
 
@@ -916,8 +909,10 @@ class CropTabWidget(QWidget):
         c = {k: 0 for k in STATE_TEXT}
         for it in self.items:
             c[it.state] += 1
+        self.batch_progress.setRange(0, max(1, len(self.items)))
+        self.batch_progress.setValue(len(self.items) - c["new"])
         self.lbl_progress.setText(
-            f"Đã cắt {c['done'] + c['auto']}/{len(self.items)} · cần duyệt {c['review']} · bỏ qua {c['skip']} · lỗi {c['error']}"
+            f"Đã cắt {c['done'] + c['auto']}/{len(self.items)} · cần duyệt {c['review']}\nBỏ qua {c['skip']} · lỗi {c['error']}"
         )
 
     def update_info(self):
@@ -949,11 +944,13 @@ class CropTabWidget(QWidget):
             iss = quad_issues(it.quad, self.cur_img.shape, _expected_aspect(tmpl), tmpl)
             lines += ["Ngoài ảnh sẽ được bù trắng" if k=="outside" else f"⚠ {t}" for k,t in iss]
         self.lbl_info.setText("\n".join(lines))
+        attention = any("⚠" in line for line in lines)
+        self.details.setText("Phân tích khung · cần duyệt" if attention else "Phân tích khung")
 
     def update_preview(self):
         it = self.cur
         if it is None or it.quad is None or self.cur_img is None:
-            self.lbl_res_preview.clear()
+            self.lbl_res_preview.setText("Chưa có khung cắt")
             return
         try:
             _, margin, target = self.read_options()

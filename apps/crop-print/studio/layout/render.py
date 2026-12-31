@@ -272,8 +272,8 @@ def compose_preview(
             d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(226, 232, 240))
             label = ""
         else:
-            d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(220, 38, 38))
-        outline_col = (250, 204, 21) if (i == hovered_slot and p_item is not None) else ((56, 189, 248) if i == hovered_slot else (220, 38, 38))
+            d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(216, 230, 243))
+        outline_col = (250, 204, 21) if (i == hovered_slot and p_item is not None) else ((56, 189, 248) if i == hovered_slot else (112, 144, 172))
         d.rectangle([x0, y0, x1 - 1, y1 - 1], outline=outline_col, width=2 if i == hovered_slot else 1)
         if label and w > 16 and h > 11:
             d.rectangle([x0, y0, x0 + len(label) * 6 + 3, y0 + 10], fill=(15, 23, 42))

@@ -3,7 +3,8 @@ from pathlib import Path
 import subprocess
 
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QFileDialog, QMenu
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QGridLayout,
+                               QLabel, QLineEdit, QMenu, QPushButton)
 
 from studio.data.storage import load_session, save_session
 
@@ -24,7 +25,43 @@ class ExternalApps(QMenu):
         self.addAction(f"Mở ảnh bằng {name}", self.open_editor)
         self.addAction("Chọn ứng dụng khác…", lambda: self.choose("external_editor"))
         self.addSeparator()
-        self.addAction("Quên liên kết", self.forget)
+        self.addAction("Quản lý liên kết…", self.manage)
+
+    def manage(self):
+        dialog = QDialog(self.host)
+        dialog.setWindowTitle("Ứng dụng ngoài")
+        dialog.setMinimumWidth(540)
+        grid = QGridLayout(dialog)
+        current = load_session()
+        fields = {}
+
+        def browse(edit, title):
+            path, _ = QFileDialog.getOpenFileName(dialog, title, edit.text(), "Ứng dụng Windows (*.exe)")
+            if path:
+                edit.setText(path)
+
+        for row, (key, label) in enumerate((("photo_master", "Photo Master"),
+                                             ("external_editor", "Ứng dụng khác"))):
+            field = QLineEdit(current.get(key, ""))
+            field.setReadOnly(True)
+            field.setPlaceholderText("Chưa liên kết")
+            fields[key] = field
+            button = QPushButton("Chọn…")
+            button.clicked.connect(lambda checked=False, f=field, t=label: browse(f, t))
+            clear = QPushButton("Bỏ")
+            clear.clicked.connect(field.clear)
+            for column, item in enumerate((QLabel(label), field, button, clear)):
+                grid.addWidget(item, row, column)
+        grid.addWidget(QLabel("Photo Master dùng đường dẫn sao chép. Ứng dụng khác nhận tệp qua dòng lệnh."), 2, 0, 1, 4)
+        buttons = QDialogButtonBox()
+        buttons.addButton("Lưu", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton("Hủy", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        grid.addWidget(buttons, 3, 0, 1, 4)
+        if dialog.exec():
+            save_session({key: field.text() for key, field in fields.items()})
+        dialog.deleteLater()
 
     def choose(self, key):
         title = "Chọn PhotoMaster.exe" if key == "photo_master" else "Chọn chương trình mở ảnh"

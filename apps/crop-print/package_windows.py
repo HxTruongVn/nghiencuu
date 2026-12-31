@@ -7,12 +7,12 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-FILES = ("Crop_print.exe", "RUN_WINDOWS.bat", "HxTruong_Studio.py",
+FILES = ("Crop_print.exe", "RUN_WINDOWS.bat", "HxTruong_Studio.pyw",
          "requirements.txt", "requirements-windows.txt", "README.md",
          "weights/IMG-LY-LICENSE.md", "weights/IMG-LY-ThirdPartyLicenses.json",
          "weights/U-2-Net-LICENSE.txt", "requirements-ai.txt", "bootstrap/LICENSE-Go.txt", "bootstrap/LICENSE-uv.txt")
 REQUIRED = FILES + ("studio/app.py", "studio/ui/main_window.py", "studio/ui/external_apps.py",
-                    "studio/data/crop_history.py", "studio/resources/catalog.json")
+                    "studio/ui/design.py", "studio/ui/theme.py", "studio/data/crop_history.py", "studio/resources/catalog.json")
 
 
 def package(version):
@@ -35,7 +35,7 @@ def package(version):
                 if not package_zip.getinfo(name + "/" + item).file_size:
                     raise ValueError("Empty file: " + item)
             launcher = package_zip.read(name + "/Crop_print.exe")
-            if b"PySide6.QtWidgets" not in launcher:
+            if b"PySide6.QtWidgets" not in launcher or b"HxTruong_Studio.pyw" not in launcher:
                 raise ValueError("Rebuild Crop_print.exe with the PySide6 bootstrap")
             if not launcher.startswith(b"MZ"):
                 raise ValueError("Invalid Windows executable or unresolved LFS pointer")

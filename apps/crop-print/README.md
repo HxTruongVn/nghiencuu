@@ -1,5 +1,14 @@
 # Crop Print · Windows 10/11 x64
 
+## Không gian làm việc
+
+Chọn **Cắt ảnh** hoặc **Xếp phôi** ở đầu cửa sổ. Bên trái là danh sách nguồn, giữa là ảnh hoặc tờ in, bên phải là các nhóm thông số. Bấm tiêu đề để mở hoặc thu gọn từng nhóm. Thu gọn vẫn giữ hiệu lực các thông số đã nhập. Nếu có cảnh báo, mở **Phân tích khung** để đọc trước khi lưu.
+
+- **F3** ẩn hoặc hiện danh sách ảnh. **Cài đặt → Khôi phục bố cục** hiện lại hai cột bên, thanh trạng thái và các nhóm mặc định.
+- **Giao diện** có Sáng, Tối, Đại dương và Xanh lá. Màu và các nhóm mở được ghi nhớ trên máy.
+- **Cài đặt → Ứng dụng ngoài** cho phép xem, đổi hoặc bỏ đường dẫn rồi lưu. Menu **Ứng dụng ngoài** dùng để gửi ảnh.
+- Màu xanh xám đánh dấu ô trống trên bản xem trước. Tệp lưới mẫu vẫn dùng màu đỏ.
+
 ## Từ ảnh gốc đến tờ in
 
 1. **Mở ảnh** (Ctrl+O) hoặc **Mở thư mục** (Ctrl+Shift+O) thay danh sách của tab đang dùng. Nếu ảnh đã đúng kích thước, vào thẳng **Xếp phôi** bằng Alt+2. Dùng các nút **+** bên trái để thêm vào danh sách.
@@ -27,7 +36,7 @@ Crop_print.exe --layout "D:\Anh da xu ly"
 
 ## Khởi động
 
-1. Giải nén toàn bộ vào thư mục mới. Giữ Crop_print.exe cạnh HxTruong_Studio.py, các tệp requirements và thư mục studio.
+1. Giải nén toàn bộ vào thư mục mới. Giữ Crop_print.exe cạnh HxTruong_Studio.pyw, các tệp requirements và thư mục studio.
 2. Nhấp đúp Crop_print.exe. RUN_WINDOWS.bat gọi cùng chương trình. Giữ cửa sổ dòng lệnh mở khi ứng dụng chạy.
 3. Lần đầu cần Internet. Chương trình tìm Python 3.10–3.12 x64 qua py.exe hoặc PATH. Nếu không tìm thấy bản phù hợp, nó tải uv 0.9.18 từ PyPI, kiểm tra SHA256 gói và uv.exe rồi yêu cầu uv tải Python 3.12 riêng. Không cần cài Python trước hoặc chỉnh PATH.
 4. Chương trình tạo môi trường theo tài khoản Windows, cài PySide6, OpenCV, NumPy, Pillow, pywin32 và các phụ thuộc. Khi môi trường hợp lệ, lần mở sau dùng lại. Lần đầu chưa có mô hình, tab Cắt ảnh dùng OpenCV. Xếp phôi dùng được ngay sau khi cài thư viện nền.
@@ -36,7 +45,7 @@ Gói ZIP không chứa Python, môi trường hay trọng số. Dung lượng t�
 
 ## Quản lý mô hình
 
-Trong Cắt ảnh → Quản lý mô hình…, bấm Tải ở dòng cần dùng. Dung lượng trên bảng là gói tải từ npm, chưa gồm thư viện. U²-NetP có gói nhỏ nhất. Cài một mô hình là đủ để mở chế độ Tự động. Lần đầu cài mô hình cũng cài ONNX Runtime vào môi trường riêng nếu thiếu. Có thể chỉ cài ONNX Runtime khi muốn thử tệp ONNX tự chọn.
+Trong Cài đặt → Quản lý mô hình…, bấm Tải ở dòng cần dùng. Dung lượng trên bảng là gói tải từ npm, chưa gồm thư viện. U²-NetP có gói nhỏ nhất. Cài một mô hình là đủ để mở chế độ Tự động. Lần đầu cài mô hình cũng cài ONNX Runtime vào môi trường riêng nếu thiếu. Có thể chỉ cài ONNX Runtime khi muốn thử tệp ONNX tự chọn.
 
 - Nút Từ tệp… nhận đúng tệp tương ứng trong [kho mô hình ngoại tuyến](https://github.com/HxTruongVn/nghiencuu/tree/resources/crop-print-models/weights). Cần mạng nếu thiếu thư viện AI. Tệp gốc được giữ nguyên. Gỡ chỉ xóa bản quản lý trong kho của Lite.
 - Kiểm tra SHA256 và chạy thử trước khi thay tệp đã có. Nút Hủy tải chờ bước đang thực hiện hoàn tất nếu đang cài thư viện hoặc chạy thử. Thư viện đã cài vẫn được giữ.
@@ -87,7 +96,7 @@ Thứ tự áp dụng trong phiên cho xem trước và các lần xuất tiếp
 
 ## Kiểm tra giao diện
 
-Tại thư mục chứa `HxTruong_Studio.py`, dùng môi trường đã cài thư viện nền và pytest. Chạy `python -m pytest -q tests/test_workspace.py tests/test_layout_rotation.py`. Kiểm thử dùng ảnh tạm, xuất ra tệp và không gửi lệnh tới máy in.
+Tại thư mục chứa `HxTruong_Studio.pyw`, dùng môi trường đã cài thư viện nền và pytest. Chạy `python -m pytest -q tests/test_workspace.py tests/test_layout_rotation.py`. Kiểm thử dùng ảnh tạm, xuất ra tệp và không gửi lệnh tới máy in.
 
 ## Đóng gói Windows từ Git
 

@@ -242,12 +242,27 @@ class CropCanvasWidget(QWidget):
         painter.fillRect(self.rect(), QColor("#181b22"))
 
         if self.cur_pixmap is None or self.cur_img is None:
-            painter.setPen(QColor("#94a3b8"))
-            painter.drawText(
-                self.rect(),
-                Qt.AlignmentFlag.AlignCenter,
-                "Thả ảnh hoặc thư mục vào đây\nCtrl+O mở ảnh · Ctrl+Shift+O mở thư mục",
-            )
+            cx, cy = self.width() / 2, self.height() / 2
+            painter.setPen(QPen(QColor("#435469"), 1, Qt.PenStyle.DashLine))
+            painter.drawRoundedRect(QRectF(self.rect()).adjusted(15, 15, -15, -15), 10, 10)
+            painter.setPen(QPen(QColor("#82bce9"), 2))
+            painter.drawRoundedRect(QRectF(cx - 25, cy - 67, 50, 40), 5, 5)
+            painter.drawEllipse(QPointF(cx + 12, cy - 56), 4, 4)
+            painter.drawPolyline([QPointF(cx - 24, cy - 34), QPointF(cx - 9, cy - 51),
+                                  QPointF(cx + 2, cy - 39), QPointF(cx + 9, cy - 44),
+                                  QPointF(cx + 24, cy - 30)])
+            painter.setPen(QColor("#e6eef5"))
+            font = painter.font()
+            font.setPixelSize(17)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Thả ảnh hoặc thư mục vào đây")
+            font.setPixelSize(12)
+            font.setBold(False)
+            painter.setFont(font)
+            painter.setPen(QColor("#b2c4d7"))
+            painter.drawText(self.rect().translated(0, 30), Qt.AlignmentFlag.AlignCenter,
+                             "Ctrl+O   Mở ảnh     ·     Ctrl+Shift+O   Mở thư mục")
             return
 
         W, H = self.cur_img.shape[:2][1], self.cur_img.shape[:2][0]

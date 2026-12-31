@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QCheckBox
 from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QGridLayout
+from studio.ui.design import section
 from PySide6.QtWidgets import QGroupBox
 from PySide6.QtWidgets import QHBoxLayout
 from PySide6.QtWidgets import QLabel
@@ -191,24 +192,24 @@ class SlotGridTabWidget(QWidget):
         root_lay.setSpacing(7)
 
         # Preset bar remains common to the whole sheet workflow.
-        preset_bar = QHBoxLayout()
-        preset_bar.addWidget(QLabel("Preset:"))
+        presets = QGroupBox()
+        preset_bar = QGridLayout(presets)
+        preset_bar.addWidget(QLabel("Preset:"), 0, 0)
         self.cb_preset = QComboBox()
         self.cb_preset.addItems(sorted(self.presets.keys()))
         self.cb_preset.currentTextChanged.connect(self.apply_preset)
-        preset_bar.addWidget(self.cb_preset)
+        preset_bar.addWidget(self.cb_preset, 0, 1)
         self.ed_preset_name = QLineEdit()
         self.ed_preset_name.setPlaceholderText("Tên preset mới...")
-        self.ed_preset_name.setMaximumWidth(180)
-        preset_bar.addWidget(self.ed_preset_name)
+
+        preset_bar.addWidget(self.ed_preset_name, 1, 0, 1, 2)
         btn_save_p = QPushButton("Lưu preset")
         btn_save_p.clicked.connect(self.save_preset)
         btn_del_p = QPushButton("Xóa preset")
         btn_del_p.clicked.connect(self.delete_preset)
-        preset_bar.addWidget(btn_save_p)
-        preset_bar.addWidget(btn_del_p)
-        preset_bar.addStretch(1)
-        root_lay.addLayout(preset_bar)
+        preset_bar.addWidget(btn_save_p, 2, 0)
+        preset_bar.addWidget(btn_del_p, 2, 1)
+
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
@@ -220,8 +221,9 @@ class SlotGridTabWidget(QWidget):
         ll = QVBoxLayout(left)
         ll.setContentsMargins(5, 4, 6, 4)
         ll.setSpacing(7)
-        lbl_sources = QLabel("NGUỒN ẢNH")
+        lbl_sources = QLabel("Ảnh nguồn")
         lbl_sources.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        lbl_sources.setObjectName("heading")
         ll.addWidget(lbl_sources)
         source_buttons = QGridLayout()
         b1_add = QPushButton("+ Nạp thư mục")
@@ -249,12 +251,16 @@ class SlotGridTabWidget(QWidget):
         ll.addWidget(self.ed_pages)
         assign_row = QHBoxLayout()
         self.cb_arrange = QComboBox()
+        self.cb_arrange.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.cb_arrange.setMinimumContentsLength(10)
         self.cb_arrange.addItems([MODE_SEQUENCE, MODE_ONE_PER_SHEET, MODE_ONE_FOR_ALL, MODE_COL_ASSIGN, MODE_ROW_ASSIGN])
         self.cb_arrange.currentTextChanged.connect(lambda _t: self._sync_rb_from_arrange() or self._redraw_timer.start())
         self.inputs = {"arrange_mode": self.cb_arrange}
         assign_row.addWidget(QLabel("Kiểu xếp"))
         assign_row.addWidget(self.cb_arrange, 1)
-        ll.addLayout(assign_row)
+        arrange = QGroupBox()
+        options = QVBoxLayout(arrange)
+        options.addLayout(assign_row)
         self.rb_many = QRadioButton("Nhiều ảnh")
         self.rb_one = QRadioButton("1 ảnh/tờ")
         self.rb_many.setChecked(True)
@@ -262,7 +268,7 @@ class SlotGridTabWidget(QWidget):
         mode_row = QHBoxLayout()
         mode_row.addWidget(self.rb_many)
         mode_row.addWidget(self.rb_one)
-        ll.addLayout(mode_row)
+        options.addLayout(mode_row)
         overflow_row = QHBoxLayout()
         overflow_row.addWidget(QLabel("Ảnh thừa"))
         self.cb_overflow = QComboBox()
@@ -270,7 +276,7 @@ class SlotGridTabWidget(QWidget):
         self.cb_overflow.currentTextChanged.connect(lambda _t: self._redraw_timer.start())
         self.inputs["overflow"] = self.cb_overflow
         overflow_row.addWidget(self.cb_overflow, 1)
-        ll.addLayout(overflow_row)
+        options.addLayout(overflow_row)
         source_actions = QHBoxLayout()
         btn_reset_rot = QPushButton("Đặt lại xoay")
         btn_reset_rot.setToolTip("Đưa góc xoay mọi ô về 0°")
@@ -280,7 +286,7 @@ class SlotGridTabWidget(QWidget):
         btn_clear_custom.clicked.connect(self.clear_custom_slots)
         source_actions.addWidget(btn_reset_rot)
         source_actions.addWidget(btn_clear_custom)
-        ll.addLayout(source_actions)
+        options.addLayout(source_actions)
         ll.addWidget(QLabel("Kéo ảnh lên / xuống để đổi thứ tự xếp"))
         self.list_widget = SourceList()
         self.list_widget.moved.connect(self.move_rows)
@@ -290,8 +296,11 @@ class SlotGridTabWidget(QWidget):
             btn = QPushButton(label)
             btn.clicked.connect(action)
             actions.addWidget(btn)
-        ll.addLayout(actions)
         ll.addWidget(self.list_widget, 1)
+        ll.addLayout(actions)
+        self.sources = left
+        self.splitter = splitter
+        left.setObjectName("sources")
         splitter.addWidget(left)
 
         # CENTER: sheet preview with page navigation.
@@ -299,8 +308,9 @@ class SlotGridTabWidget(QWidget):
         center_lay = QVBoxLayout(center)
         center_lay.setContentsMargins(4, 3, 4, 3)
         center_lay.setSpacing(6)
-        preview_title = QLabel("XEM TRƯỚC PHÔI")
+        preview_title = QLabel("Xem trước tờ in")
         preview_title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        preview_title.setObjectName("heading")
         center_lay.addWidget(preview_title)
         self.pv_widget = SlotPreviewWidget()
         self.pv_widget.slotClicked.connect(self.on_slot_clicked)
@@ -327,16 +337,16 @@ class SlotGridTabWidget(QWidget):
         btn_add_sheet = QPushButton("+ Thêm tờ")
         btn_add_sheet.setToolTip("Thêm tờ mới hoặc kéo dài vòng lặp thêm một tờ")
         btn_add_sheet.clicked.connect(self.add_blank_sheet)
-        nav_bar.addWidget(btn_add_sheet)
-        nav_bar.addWidget(self.btn_del_sheet)
+        source_buttons.addWidget(btn_add_sheet, 2, 0)
+        source_buttons.addWidget(self.btn_del_sheet, 2, 1)
         center_lay.addLayout(nav_bar)
         self.lbl_grid_info = QLabel("")
         self.lbl_grid_info.setWordWrap(True)
-        self.lbl_grid_info.setStyleSheet("color: #475569;")
+
         center_lay.addWidget(self.lbl_grid_info)
         center_hint = QLabel("Nhấp ô trống để gán ảnh · Nhấp ô có ảnh để xoay ±90°")
         center_hint.setWordWrap(True)
-        center_hint.setStyleSheet("color: #64748b; font-size: 11px;")
+        center_hint.setStyleSheet("font-size: 11px;")
         center_lay.addWidget(center_hint)
         splitter.addWidget(center)
 
@@ -346,9 +356,12 @@ class SlotGridTabWidget(QWidget):
         settings_scroll.setMinimumWidth(300)
         settings_scroll.setMaximumWidth(430)
         settings_root = QWidget()
+        settings_root.setObjectName("settings")
         settings_lay = QVBoxLayout(settings_root)
         settings_lay.setContentsMargins(5, 3, 7, 4)
         settings_lay.setSpacing(7)
+        section(settings_lay, "presets", "Mẫu đã lưu", presets, False)
+        section(settings_lay, "arrange", "Cách xếp ảnh", arrange)
         s_def = Settings()
 
         def add_line(layout, r, c, label, key, default_val, w=68):
@@ -384,7 +397,7 @@ class SlotGridTabWidget(QWidget):
         add_combo(gc, 2, 0, "Đơn vị", "cv_unit", ["mm", "cm", "px"], s_def.cv_unit, 72)
         add_line(gc, 2, 2, "DPI", "dpi", s_def.dpi, 72)
         add_combo(gc, 3, 0, "Nền", "bg", [BG_WHITE, BG_TRANSPARENT], s_def.bg, 110)
-        settings_lay.addWidget(grp_cv)
+        section(settings_lay, "cv", "Khổ giấy", grp_cv, True)
 
         grp_grid = QGroupBox("KÍCH THƯỚC && BỐ TRÍ PHÔI")
         gs = QGridLayout(grp_grid)
@@ -400,11 +413,11 @@ class SlotGridTabWidget(QWidget):
         self.chk_auto_rotate = QCheckBox("Tự xoay ảnh khớp chiều ô")
         self.chk_auto_rotate.setToolTip("Tự xoay 90° khi chiều ảnh ngược với khung phôi")
         self.chk_auto_rotate.toggled.connect(lambda _c: self._redraw_timer.start())
-        gs.addWidget(self.chk_auto_rotate, 4, 2, 1, 2)
+        gs.addWidget(self.chk_auto_rotate, 6, 0, 1, 4)
         btn_max = QPushButton("Xếp tối đa theo khổ giấy")
         btn_max.clicked.connect(self.fill_max)
         gs.addWidget(btn_max, 5, 0, 1, 4)
-        settings_lay.addWidget(grp_grid)
+        section(settings_lay, "grid", "Kích thước và bố trí phôi", grp_grid, True)
 
         def unit_step(unit_key, cm, mm=1):
             return lambda: {"cm": cm, "mm": mm}.get(self._get_val(unit_key), 1)
@@ -426,15 +439,17 @@ class SlotGridTabWidget(QWidget):
         go.addWidget(QLabel("Tên file"), 2, 0)
         go.addWidget(self.ed_base, 2, 1, 1, 3)
         NumberSpin(self.inputs["quality"], 1, 1, 100)
-        settings_lay.addWidget(grp_out)
+        section(settings_lay, "out", "Tệp xuất", grp_out, True)
 
         grp_print = QGroupBox("IN ẤN")
         gp = QGridLayout(grp_print)
         self.cb_print_mode = QComboBox()
+        self.cb_print_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.cb_print_mode.addItems([PR_DIALOG, PR_EXACT])
         gp.addWidget(QLabel("Kiểu in"), 0, 0)
         gp.addWidget(self.cb_print_mode, 0, 1, 1, 3)
         self.cb_printer = QComboBox()
+        self.cb_printer.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.cb_printer.setEditable(True)
         self.cb_printer.addItems(list_printers())
         dp = default_printer()
@@ -450,7 +465,7 @@ class SlotGridTabWidget(QWidget):
         gp.addWidget(QLabel("Số bản"), 2, 0)
         gp.addWidget(self.ed_copies, 2, 1)
         gp.addWidget(btn_print_last, 2, 2, 1, 2)
-        settings_lay.addWidget(grp_print)
+        section(settings_lay, "print", "Máy in", grp_print, False)
 
         self.btn_export = QPushButton("Xuất phôi   F2")
         self.btn_export.setToolTip("Xuất các tờ ra tệp, không in (F2, Ctrl+R hoặc Ctrl+S)")
@@ -472,7 +487,8 @@ class SlotGridTabWidget(QWidget):
         settings_lay.addLayout(misc_row)
         self.prog_bar = QProgressBar()
         self.prog_bar.setValue(0)
-        settings_lay.addWidget(self.prog_bar)
+        center_lay.addWidget(self.prog_bar)
+        self.prog_bar.hide()
         settings_lay.addStretch(1)
         settings_scroll.setWidget(settings_root)
         splitter.addWidget(settings_scroll)
@@ -1067,6 +1083,7 @@ class SlotGridTabWidget(QWidget):
             self._emit_status(f"Lỗi: {e}")
             return
 
+        self.prog_bar.show()
         self.working = True
         self.last_saved = []
         self._print_after = print_after
@@ -1116,6 +1133,7 @@ class SlotGridTabWidget(QWidget):
 
     def on_worker_finished(self, saved: list, cancelled: bool, err: str):
         self.working = False
+        self.prog_bar.hide()
         self.btn_export.setEnabled(True)
         self.btn_export_print.setEnabled(True)
         self.btn_cancel.setEnabled(False)

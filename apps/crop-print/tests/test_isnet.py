@@ -52,7 +52,7 @@ def test_ui(tmp_path,monkeypatch):
         monkeypatch.setattr(models,'segment',lambda rgb,model:m)
         p=tmp_path/'a.png'
         write_image(p,cv2.cvtColor(m,cv2.COLOR_GRAY2BGR))
-        tab.chk_isnet.parentWidget().setChecked(True)
+        tab.advanced.setChecked(True)
         tab.chk_isnet.setChecked(True)
         tab.set_items([p],tmp_path)
         for _ in range(150):

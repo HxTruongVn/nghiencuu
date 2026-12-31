@@ -169,3 +169,40 @@ def test_external_cancel(window, tmp_path, monkeypatch):
     QApplication.clipboard().setText("keep")
     menu.open_master()
     assert QApplication.clipboard().text() == "keep"
+
+
+def test_workspace_modes_theme_and_panels(window):
+    from PySide6.QtWidgets import QScrollArea
+    from studio.ui.theme import THEMES
+    for key in THEMES:
+        window.change_theme(key, remember=True)
+        assert window.theme_picker.currentData() == load_session()["theme"] == key
+    window.modes.button(1).click()
+    assert window.tabs.currentIndex() == 1
+    QApplication.processEvents()
+    assert window.grid_tab.findChild(QScrollArea).horizontalScrollBar().maximum() == 0
+    QTest.keyClick(window, Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
+    assert window.modes.checkedId() == 0
+    QTest.keyClick(window, Qt.Key.Key_F3)
+    assert window.crop_tab.sources.isHidden() and window.grid_tab.sources.isHidden()
+    crop = window.crop_tab
+    crop.advanced.click()
+    assert crop.ed_margin.isVisible()
+    crop.ed_margin.setText("3")
+    window._reset_layout()
+    assert not crop.sources.isHidden()
+    assert not crop.ed_margin.isVisible() and crop.ed_margin.text() == "3"
+    assert not load_session()["section_advanced"]
+
+
+def test_manager_cancel(window):
+    from PySide6.QtWidgets import QDialog
+    from studio.data.storage import save_session
+    save_session({"photo_master": "original"})
+    def cancel():
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, QDialog)
+        dialog.reject()
+    QTimer.singleShot(0, cancel)
+    window.external_apps.manage()
+    assert load_session()["photo_master"] == "original"

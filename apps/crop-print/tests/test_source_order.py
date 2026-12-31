@@ -93,6 +93,10 @@ def test_filter_follows_photos(grid):
     assert len(grid.selected_images())==15
 
 def test_scroll_and_cancel(grid):
+    # Ensure the list actually overflows, even with compact source controls.
+    grid.list_widget.setFixedHeight(300)
+    QApplication.processEvents()
+    assert grid.list_widget.verticalScrollBar().maximum() > 0
     w=grid.list_widget
     v=w.viewport()
     pos=w.visualItemRect(w.item(0)).center()
