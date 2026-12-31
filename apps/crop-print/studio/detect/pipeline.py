@@ -2,6 +2,7 @@
 import cv2
 import numpy as np
 from . import models
+from .documents import separate_documents, document_group
 from .geometry import _ensure_image
 from .segmentation import detect_mask
 from .types import DocumentScanError
@@ -15,17 +16,24 @@ def gather_candidates(image,template_name,model_key='auto',custom=None):
     try:
         _ensure_image(image)
         if image.dtype!=np.uint8:raise DocumentScanError('Cần ảnh uint8')
-        rgb=cv2.cvtColor(image,cv2.COLOR_GRAY2RGB if image.ndim==2 else cv2.COLOR_BGR2RGB)
+        if image.ndim == 3 and image.shape[2] not in (3, 4):
+            raise DocumentScanError("Cần ảnh xám, BGR hoặc BGRA.")
     except (DocumentScanError,cv2.error) as exc:
         return [],[str(exc)]
+    if model_key in ("auto", "opencv", "ensemble"):
+        group = separate_documents(image, "opencv")
+        if group:
+            return group, [group[0].issues[0][1]]
     if model_key in ('opencv', 'ensemble'):
         from .voting import gather_candidates as vote
         return vote(image, template_name, model_key)
     chain=models.active()
     if model_key == 'auto' and not chain:
-        return gather_candidates(image, template_name, 'opencv', custom)
+        from .voting import gather_candidates as vote
+        return vote(image, template_name, "opencv")
     if model_key!='auto':
         chain=[m for m in chain if m.key==model_key]
+    rgb = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB if image.ndim == 2 else cv2.COLOR_BGR2RGB)
     best=None
     warnings=[]
     for m in chain:
@@ -34,6 +42,8 @@ def gather_candidates(image,template_name,model_key='auto',custom=None):
         except Exception as exc:
             warnings.append(f'{m.key}: {exc}')
             continue
+        if document_group(cs):
+            return cs, notes
         c=cs[0] if cs else None
         clean_geometry = c and all(k=="trial" for k,_ in c.issues)
         rank=(int(bool(c)), int(bool(c and not c.feats['inferred'])), int(bool(clean_geometry)),

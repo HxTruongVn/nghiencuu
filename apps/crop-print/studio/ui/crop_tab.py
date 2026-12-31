@@ -46,6 +46,8 @@ from studio.data.storage import load_session, save_session
 from studio.data.training import log_training_sample
 from studio.detect.geometry import _expected_aspect, default_quad, quad_issues
 from studio.detect import models
+from studio.detect.documents import document_group
+from studio.detect.geometry import order_points, quad_iou
 from studio.detect.types import DocumentScanError
 from studio.detect.pipeline import _detect_job, can_auto_save
 from studio.imaging.files import crop_and_warp, expand_quad, full_quad, read_rotated, unique_output_path, write_image
@@ -78,6 +80,7 @@ class CropItem:
     detecting: bool = False
     out: Optional[Path] = None
     rot: int = 0
+    document: int = 0
 
 
 class _CropSignals(QObject):
@@ -281,6 +284,12 @@ class CropTabWidget(QWidget):
         self.canvas.show_edges = False
         self.chk_edges.setToolTip("Xanh lá: cạnh theo ảnh · Lam: theo mask · Đỏ: sát mép · Tím: nhiễu · Vàng: giao điểm")
         self.chk_edges.toggled.connect(self.toggle_edges)
+        self.split_documents = QPushButton()
+        self.split_documents.setObjectName("run")
+        self.split_documents.setToolTip("Mỗi tài liệu thành một dòng để duyệt. Chưa ghi tệp.")
+        self.split_documents.hide()
+        self.split_documents.clicked.connect(self.split_current)
+        right_lay.addWidget(self.split_documents)
         section(right_lay, "crop", "Quy cách và nhận diện", grp_main)
 
         grp_adv = QGroupBox("Tùy chọn nâng cao · chỉnh ảnh")
@@ -603,6 +612,8 @@ class CropTabWidget(QWidget):
             self.stop_auto()
         self._config_generation += 1
         for i, it in enumerate(self.items):
+            if it.document:
+                continue
             if it.state=="review" and not it.touched:
                 it.state = "new"
                 self.refresh_row(i)
@@ -746,6 +757,9 @@ class CropTabWidget(QWidget):
 
         it.cands = cands
         it.notes = notes
+        if document_group(cands) and it.state == "new":
+            it.state = "review"
+            self.refresh_row(i)
         if cands and not it.touched:
             it.quad = cands[0].quad.copy()
             it.sel = 0
@@ -774,6 +788,7 @@ class CropTabWidget(QWidget):
         if not 0 <= i < len(self.items):
             return
         self.idx = i
+        self.split_documents.hide()
         it = self.items[i]
         self._emit_status(f"Đang mở {it.path.name}...")
         try:
@@ -802,11 +817,49 @@ class CropTabWidget(QWidget):
         self._select_table_row_for_item(i)
         self.canvas.setFocus()
 
+    def split_current(self):
+        it = self.cur
+        if not it or self.auto_running or not document_group(it.cands) or it.out:
+            self._emit_status("Dừng xử lý loạt và chọn ảnh nhiều tài liệu chưa lưu.")
+            return
+        # Preserve a hand-adjusted frame only when it still matches a single region.
+        quads = [candidate.quad.copy() for candidate in it.cands]
+        if it.touched and it.quad is not None:
+            matches = [i for i, q in enumerate(quads) if quad_iou(it.quad, q) > .5]
+            if len(matches) != 1:
+                self._emit_status("Khung đã chỉnh chưa khớp một tài liệu. Chọn lại khung bằng phím số.")
+                return
+            quads[matches[0]] = it.quad.copy()
+        rows = [CropItem(it.path, state="review", quad=q, cands=[], touched=True,
+                         rot=it.rot, document=n, notes=[f"Tài liệu {n}/{len(quads)} · kiểm tra trước khi lưu"])
+                for n, q in enumerate(quads, 1)]
+        # Pending jobs carry old row numbers. Invalidate them before moving the queue.
+        self.sid += 1
+        for item in self.items:
+            item.detecting = False
+        self.items[self.idx:self.idx + 1] = rows
+        self.cb_filter.setCurrentIndex(0)
+        self.rebuild_table()
+        self.refresh_progress()
+        self.goto(self.idx)
+        self._emit_status(f"Đã tách {len(rows)} tài liệu. F2 lưu từng ảnh, W bỏ qua.")
+
     def rotate_image(self, deg: int):
         it = self.cur
         if it is None or self.cur_img is None:
             return
         it.rot = (it.rot + deg) % 360
+        if it.document:
+            h, w = self.cur_img.shape[:2]
+            q = it.quad.copy()
+            for _ in range((deg // 90) % 4):
+                q = np.column_stack((h - 1 - q[:, 1], q[:, 0]))
+                h, w = w, h
+            it.quad = order_points(q)
+            it.state = "review"
+            self.refresh_row(self.idx)
+            self.goto(self.idx)
+            return
         it.quad, it.cands, it.notes = None, None, []
         it.sel, it.touched, it.state = -1, False, "new"
         self.refresh_row(self.idx)
@@ -833,7 +886,9 @@ class CropTabWidget(QWidget):
                 self.table.insertRow(r)
                 n_item = QTableWidgetItem(str(i + 1))
                 n_item.setData(Qt.ItemDataRole.UserRole, i)
-                name_item = QTableWidgetItem(it.path.name)
+                prefix = f"[{it.document}] " if it.document else ""
+                name_item = QTableWidgetItem(prefix + it.path.name)
+                name_item.setToolTip(prefix + str(it.path))
                 name_item.setData(Qt.ItemDataRole.UserRole, i)
                 st_item = QTableWidgetItem(STATE_TEXT[it.state])
                 st_item.setData(Qt.ItemDataRole.UserRole, i)
@@ -920,6 +975,10 @@ class CropTabWidget(QWidget):
         if it is None or self.cur_img is None:
             self.lbl_info.setText("")
             return
+        multiple = document_group(it.cands)
+        self.split_documents.setVisible(multiple and not it.out)
+        if multiple:
+            self.split_documents.setText(f"Tách {len(it.cands)} tài liệu để duyệt")
         H, W = self.cur_img.shape[:2]
         fm = self.lbl_info.fontMetrics()
         short_name = fm.elidedText(it.path.name, Qt.TextElideMode.ElideMiddle, 220)
@@ -1056,7 +1115,8 @@ class CropTabWidget(QWidget):
         txt = self.ed_out.text().strip()
         out_dir = Path(txt) if txt else it.path.parent / "cropped"
         out_dir.mkdir(parents=True, exist_ok=True)
-        out = unique_output_path(out_dir / f"{it.path.stem}_cropped.jpg")
+        suffix = f"_doc{it.document:02d}" if it.document else ""
+        out = unique_output_path(out_dir / f"{it.path.stem}{suffix}_cropped.jpg")
         write_image(out, res, dpi=dpi)
         try:
             remember_crop(out, template=self.cb_tmpl.currentText(), dpi=dpi)
@@ -1084,6 +1144,7 @@ class CropTabWidget(QWidget):
             self._emit_status(f"Lỗi lưu: {exc}")
             return
         it.state = "done"
+        self.split_documents.hide()
         log_note = ""
         if self.chk_log.isChecked():
             try:

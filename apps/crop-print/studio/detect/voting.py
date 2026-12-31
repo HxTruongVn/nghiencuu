@@ -229,6 +229,13 @@ class _Scene:
         if f <= 0.0:
             return 0.0, {}, issues
         feats = self.features(q_full)
+        h, w = self.image.shape[:2]
+        x, y = q_full.T
+        near_border = (x <= 1) | (x >= w - 2) | (y <= 1) | (y >= h - 2)
+        if near_border.any():
+            issues.append(("rim", "Khung chạm mép ảnh · kiểm tra phần bị cắt thiếu"))
+        if near_border.sum() >= 3 and feats["edge"] < .1:
+            return 0.0, {}, issues
         feats["vote"] = float(vote_share)
         feats["self"] = float(self_score)
         num = sum(FEATURE_WEIGHTS[k] * v for k, v in feats.items())
@@ -475,4 +482,3 @@ def gather_candidates(image: np.ndarray, template_name: str, model_key: str):
         candidate.source = model_key
         candidate.issues.append(("review", "Kiểm tra khung trước khi lưu"))
     return cands, notes
-

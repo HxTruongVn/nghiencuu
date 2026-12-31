@@ -122,7 +122,13 @@ def _build_edge_maps(image: np.ndarray) -> list[tuple[str, np.ndarray]]:
     else:
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-    gray = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
+    # Thin text or glare may dominate min/max while paper and desk are almost equal.
+    low, high = np.percentile(gray[::3, ::3], (5, 95))
+    if 5 <= high - low < 40:
+        gray = cv2.GaussianBlur(gray, (5, 5), 0)
+        gray = np.clip((gray.astype(np.float32) - low) * (255 / (high - low)), 0, 255).astype(np.uint8)
+    else:
+        gray = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
     maps: list[tuple[str, np.ndarray]] = []
@@ -451,7 +457,7 @@ def _fit_boundary_candidates(
     return unique
 
 
-def _find_quad_from_lines(image: np.ndarray) -> Optional[tuple[np.ndarray, float, str]]:
+def _find_quad_from_lines(image: np.ndarray, edge_maps=None) -> Optional[tuple[np.ndarray, float, str]]:
     """Ưu tiên mô hình cạnh: gom đoạn, nắn lại bằng hồi quy rồi lấy giao điểm."""
     height, width = image.shape[:2]
     min_side = float(min(height, width))
@@ -459,7 +465,7 @@ def _find_quad_from_lines(image: np.ndarray) -> Optional[tuple[np.ndarray, float
     max_line_gap = max(10, int(min_side * 0.045))
     best: Optional[tuple[float, float, np.ndarray, str]] = None
 
-    for method, edges in _build_edge_maps(image):
+    for method, edges in edge_maps or _build_edge_maps(image):
         raw_lines = cv2.HoughLinesP(
             edges,
             rho=1,
@@ -488,6 +494,7 @@ def _find_quad_from_lines(image: np.ndarray) -> Optional[tuple[np.ndarray, float
         if len(records) < 4:
             continue
 
+        seen_pairs = set()
         for base in records[:24]:
             base_angle = base[1]
             group_a = [
@@ -513,55 +520,55 @@ def _find_quad_from_lines(image: np.ndarray) -> Optional[tuple[np.ndarray, float
                 if len(group_b) < 2:
                     continue
 
+                # Multiple nearly parallel Hough lines often select identical groups.
+                pair = frozenset((tuple(map(id, group_a)), tuple(map(id, group_b))))
+                if pair in seen_pairs:
+                    break
                 boundaries_a = _fit_boundary_candidates(group_a, min_side)
                 boundaries_b = _fit_boundary_candidates(group_b, min_side)
                 if len(boundaries_a) < 2 or len(boundaries_b) < 2:
                     continue
 
-                for line_a0, support_a in boundaries_a:
-                    for line_a1, support_a2 in boundaries_a:
-                        if line_a0 is line_a1:
+                seen_pairs.add(pair)
+                # Reversing either pair produces the same four ordered intersections.
+                for (line_a0, support_a), (line_a1, support_a2) in combinations(boundaries_a, 2):
+                    for (line_b0, support_b), (line_b1, support_b2) in combinations(boundaries_b, 2):
+                        intersections = [
+                            _line_intersection_coefficients(line_a0, line_b0),
+                            _line_intersection_coefficients(line_a1, line_b0),
+                            _line_intersection_coefficients(line_a1, line_b1),
+                            _line_intersection_coefficients(line_a0, line_b1),
+                        ]
+                        if any(point is None for point in intersections):
                             continue
-                        for line_b0, support_b in boundaries_b:
-                            for line_b1, support_b2 in boundaries_b:
-                                if line_b0 is line_b1:
-                                    continue
-                                intersections = [
-                                    _line_intersection_coefficients(line_a0, line_b0),
-                                    _line_intersection_coefficients(line_a1, line_b0),
-                                    _line_intersection_coefficients(line_a1, line_b1),
-                                    _line_intersection_coefficients(line_a0, line_b1),
-                                ]
-                                if any(point is None for point in intersections):
-                                    continue
-                                points = np.array(intersections, dtype=np.float32)
-                                margin_x, margin_y = width * 1.5, height * 1.5
-                                if (
-                                    np.any(points[:, 0] < -margin_x)
-                                    or np.any(points[:, 0] > width + margin_x)
-                                    or np.any(points[:, 1] < -margin_y)
-                                    or np.any(points[:, 1] > height + margin_y)
-                                ):
-                                    continue
-                                try:
-                                    ordered = order_points(points)
-                                    area = _polygon_area(ordered)
-                                    support = support_a + support_a2 + support_b + support_b2
-                                    score, confidence = _line_quad_score(
-                                        ordered, area, image.shape, support
-                                    )
-                                except (DocumentScanError, cv2.error):
-                                    continue
-                                if area < width * height * 0.025 or score <= 0:
-                                    continue
-                                candidate = (
-                                    score,
-                                    confidence,
-                                    ordered,
-                                    f"{method} + HoughLinesP + line fit",
-                                )
-                                if best is None or candidate[0] > best[0]:
-                                    best = candidate
+                        points = np.array(intersections, dtype=np.float32)
+                        margin_x, margin_y = width * 1.5, height * 1.5
+                        if (
+                            np.any(points[:, 0] < -margin_x)
+                            or np.any(points[:, 0] > width + margin_x)
+                            or np.any(points[:, 1] < -margin_y)
+                            or np.any(points[:, 1] > height + margin_y)
+                        ):
+                            continue
+                        try:
+                            ordered = order_points(points)
+                            area = _polygon_area(ordered)
+                            support = support_a + support_a2 + support_b + support_b2
+                            score, confidence = _line_quad_score(
+                                ordered, area, image.shape, support
+                            )
+                        except (DocumentScanError, cv2.error):
+                            continue
+                        if area < width * height * 0.025 or score <= 0:
+                            continue
+                        candidate = (
+                            score,
+                            confidence,
+                            ordered,
+                            f"{method} + HoughLinesP + line fit",
+                        )
+                        if best is None or candidate[0] > best[0]:
+                            best = candidate
                 # Đã thử hướng companion dài nhất phù hợp.
                 break
 
@@ -593,7 +600,8 @@ def find_document_quad(
             points = points / scale
         return points.astype(np.float32)
 
-    for method, edges in _build_edge_maps(detection_image):
+    edge_maps = _build_edge_maps(detection_image)
+    for method, edges in edge_maps:
         contours, _ = cv2.findContours(
             edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE
         )
@@ -639,7 +647,7 @@ def find_document_quad(
     # Deep path chỉ bật khi contour không có hoặc confidence thấp, phù hợp với
     # góc mất/bo tròn, cạnh cong/gãy hoặc biên ảnh khó tách.
     deep_best: Optional[tuple[float, float, np.ndarray, str]] = None
-    for method, edges in _build_edge_maps(detection_image):
+    for method, edges in edge_maps:
         contours, _ = cv2.findContours(
             edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE
         )
@@ -668,7 +676,7 @@ def find_document_quad(
         return to_original(points), confidence, method
 
     # Hough line là deep fallback cho góc bo tròn hoặc contour không đủ đỉnh.
-    line_result = _find_quad_from_lines(detection_image)
+    line_result = _find_quad_from_lines(detection_image, edge_maps)
     if line_result is not None and line_result[1] >= 0.35:
         line_points, confidence, method = line_result
         return to_original(line_points), confidence, f"DEEP: {method}"
@@ -682,4 +690,3 @@ def find_document_quad(
     raise DocumentScanError(
         "Không tìm thấy tài liệu đủ tin cậy. Hãy dùng chế độ chọn 4 điểm thủ công."
     )
-

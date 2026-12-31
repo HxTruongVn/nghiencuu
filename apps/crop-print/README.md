@@ -68,6 +68,14 @@ Mã launcher trong bootstrap/main.go và bootstrap/lock_windows.go. Tái biên d
 
 Silueta và U²-NetP từ @rmbg/model-silueta và @rmbg/model-u2netp 0.0.1. IS-Net từ @imgly/background-removal-data 1.4.5, models/medium. Xem thông tin kèm theo trong weights. IS-Net thử OpenCV DNN trước và dùng ONNX Runtime khi OpenCV không nạp được mạng. IS-Net vẫn có liên hệ kiến trúc với U²-Net. Các kết quả đo từ phiên bản cũ không đại diện cho bộ cài này.
 
+## Nhiều tài liệu trong một ảnh
+
+Đặt các thẻ hoặc tờ giấy cách nhau, chừa nền quanh cả bốn cạnh. Chọn OpenCV, Tự động hoặc Tổng hợp. Bỏ chọn **Ảnh đã cắt sẵn**. Phần mềm tìm vùng hình tứ giác rời nhau theo màu nền, hoặc theo mặt nạ của mô hình ở chế độ phân vùng. Các khung chỉ là đề xuất, không xác minh loại giấy tờ hay đọc nội dung.
+
+Khi thấy **Tách N tài liệu để duyệt**, bấm nút trước khi lưu. Mỗi vùng thành một dòng trong hàng đợi. Kiểm tra góc, nhấn **F2** lưu từng ảnh hoặc **W** bỏ qua. Tệp mang số thứ tự như `anh_doc01_cropped.jpg`. Chọn **Sang Xếp phôi** để lấy kết quả. Nếu chỉ cần khung đang chọn thì bấm F2 trực tiếp trên ảnh nguồn.
+
+Nhiều phương án bao quanh cùng một tờ không được xem là nhiều tài liệu. Ảnh nhiều vùng luôn cần duyệt khi xử lý loạt. Các vùng chồng lấn, dính nhau, bị cắt mép, nền nhiều hoa văn hoặc thẻ quá nhỏ có thể bị bỏ sót. Khi đó có thể chỉnh khung bằng tay.
+
 ## Cắt ảnh
 
 - **OpenCV · không cần AI** dùng đường biên, giao điểm, màu nền và HoughLinesP. Nhấn Tab để chuyển giữa các khung ứng viên. Chỉnh góc nếu cần rồi nhấn Enter để lưu.

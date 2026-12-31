@@ -5,6 +5,7 @@ from . import models
 from .geometry import Candidate,quad_issues
 from .boundaries import solve
 from .solver import propose
+from .documents import separate_documents
 
 class DetectionNotes(list):
     """Keep the original two-value detector API, including incomplete edges."""
@@ -19,6 +20,12 @@ def detect_mask(rgb,model,template,custom=None):
     start=time.perf_counter()
     alpha=models.segment(rgb,model)
     elapsed=time.perf_counter()-start
+    group = separate_documents(rgb, model.key, alpha)
+    if group:
+        if model.review_only:
+            for candidate in group:
+                candidate.issues.append(("trial", "Mô hình thử nghiệm · cần xác nhận"))
+        return group, [group[0].issues[0][1]]
     result=solve(rgb,alpha,127)
     propose(result,alpha,template,custom)
     notes=DetectionNotes(result)
