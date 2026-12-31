@@ -246,7 +246,7 @@ class CropCanvasWidget(QWidget):
             painter.drawText(
                 self.rect(),
                 Qt.AlignmentFlag.AlignCenter,
-                "Kéo thả thư mục hoặc ảnh vào đây, hoặc dùng nút 'Mở thư mục ảnh...'",
+                "Thả ảnh hoặc thư mục vào đây\nCtrl+O mở ảnh · Ctrl+Shift+O mở thư mục",
             )
             return
 

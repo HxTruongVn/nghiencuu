@@ -1,4 +1,15 @@
-# Crop_print Lite · Windows 10/11 x64
+# Crop Print · Windows 10/11 x64
+
+## Từ ảnh gốc đến tờ in
+
+1. **Mở ảnh** (Ctrl+O) hoặc **Mở thư mục** (Ctrl+Shift+O) thay danh sách của tab đang dùng. Nếu ảnh đã đúng kích thước, vào thẳng **Xếp phôi** bằng Alt+2. Dùng các nút **+** bên trái để thêm vào danh sách.
+2. Trong **Cắt ảnh** (Alt+1), chọn khổ, kiểm tra bốn góc và xem kết quả. Dùng thanh dọc cạnh ảnh để thu phóng, xoay hoặc đưa ảnh về vừa khung. Nhấn **F2** hoặc **Ctrl+R** để cắt và lưu ảnh hiện tại. Enter vẫn dùng được.
+3. Chọn **Sang Xếp phôi** để lấy các ảnh đã lưu trong phiên và còn trên đĩa. Nếu đã có danh sách, **Thêm ảnh mới** bỏ qua đường dẫn trùng, giữ thứ tự, bộ lọc và các ô gán tay. Bấm **Tất cả** để hiện cả ảnh mới nếu đang lọc. **Thay danh sách** đặt lại bộ lọc, góc xoay và ô gán tay. **Hủy** giữ nguyên tab.
+4. Trong **Xếp phôi**, chọn giấy và kiểm tra từng tờ. **F2**, **Ctrl+R** hoặc **Ctrl+S** chỉ xuất tệp. Dùng **Ctrl+Shift+P** để xuất và in, hoặc **Ctrl+P** để in các tờ vừa xuất.
+
+Nhấp đúp **Lưu vào** để chọn thư mục của tab đang dùng. Khi mở nguồn mới bằng nút hoặc kéo thả ở tab Cắt ảnh, mặc định là thư mục `cropped` cạnh ảnh nguồn. Kiểm tra lại đường dẫn trước khi xuất. Xếp phôi dùng thư mục riêng.
+
+Nhấn **F1** để xem hướng dẫn của tab, **Esc** để dừng tác vụ trong tab đó. Có thể bỏ chọn **Hiển thị → Thanh trạng thái**. Ứng dụng ghi nhớ lựa chọn và vẫn hiện thông báo mới trong 5 giây.
 
 ## Khởi động
 
@@ -59,3 +70,7 @@ Trong Xếp phôi, kéo một dòng trong danh sách bên trái tới vạch xan
 Mặc định xếp tất cả. Để chỉ in một số ảnh, chọn các dòng rồi bấm Chỉ xếp ảnh chọn. Bấm Tất cả để bỏ lọc. Ô nhập số trang là tùy chọn. Khi kéo với bộ lọc đang bật, chương trình giữ những ảnh đã lọc và số lần lặp, cập nhật số trang theo danh sách mới. Dòng đầu được đánh số 1. Các ô gán tay và góc xoay riêng vẫn gắn với vị trí phôi. Dùng Xóa gán tay nếu muốn mọi ô lấy ảnh tự động.
 
 Thứ tự áp dụng trong phiên cho xem trước và các lần xuất tiếp theo. Không thay đổi tệp gốc. Nạp lại thư mục sẽ đọc lại thứ tự từ thư mục. Cơ chế in giữ nguyên.
+
+## Kiểm tra giao diện
+
+Tại thư mục chứa `HxTruong_Studio.py`, dùng môi trường đã cài thư viện nền và pytest. Chạy `python -m pytest -q tests/test_workspace.py tests/test_layout_rotation.py`. Kiểm thử dùng ảnh tạm, xuất ra tệp và không gửi lệnh tới máy in.

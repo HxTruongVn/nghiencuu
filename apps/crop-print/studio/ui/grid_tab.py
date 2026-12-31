@@ -224,15 +224,9 @@ class SlotGridTabWidget(QWidget):
         lbl_sources.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
         ll.addWidget(lbl_sources)
         source_buttons = QGridLayout()
-        b1 = QPushButton("Chọn thư mục")
-        b1.setToolTip("Chọn thư mục chứa ảnh (Ctrl+Shift+O)")
-        b1.clicked.connect(self.pick_folder)
         b1_add = QPushButton("+ Nạp thư mục")
         b1_add.setToolTip("Gộp thêm ảnh từ một thư mục khác")
         b1_add.clicked.connect(lambda: self.pick_folder(append=True))
-        b2 = QPushButton("Chọn file ảnh")
-        b2.setToolTip("Chọn một hoặc nhiều file ảnh (Ctrl+O)")
-        b2.clicked.connect(self.pick_files)
         b2_add = QPushButton("+ Thêm file")
         b2_add.setToolTip("Nối thêm file vào danh sách hiện tại")
         b2_add.clicked.connect(lambda: self.pick_files(append=True))
@@ -240,7 +234,7 @@ class SlotGridTabWidget(QWidget):
         b3.clicked.connect(self.pick_cropped)
         btn_clear_list = QPushButton("Xóa danh sách")
         btn_clear_list.clicked.connect(self.clear_images)
-        for i, button in enumerate((b1, b1_add, b2, b2_add, b3, btn_clear_list)):
+        for i, button in enumerate((b1_add, b2_add, b3, btn_clear_list)):
             source_buttons.addWidget(button, i // 2, i % 2)
         ll.addLayout(source_buttons)
         filters = QHBoxLayout()
@@ -427,12 +421,7 @@ class SlotGridTabWidget(QWidget):
         add_combo(go, 0, 0, "Định dạng", "fmt", ["PNG", "JPG", "TIFF"], s_def.fmt, 80)
         add_line(go, 0, 2, "Chất lượng", "quality", s_def.quality, 60)
         self.ed_out_dir = QLineEdit(str(Path.home() / "SlotGrid_Output"))
-        btn_pick_out = QPushButton("…")
-        btn_pick_out.setFixedWidth(32)
-        btn_pick_out.clicked.connect(self.pick_out)
-        go.addWidget(QLabel("Thư mục"), 1, 0)
-        go.addWidget(self.ed_out_dir, 1, 1, 1, 2)
-        go.addWidget(btn_pick_out, 1, 3)
+        self.ed_out_dir.setPlaceholderText("Chọn thư mục lưu tờ in")
         self.ed_base = QLineEdit("to_in")
         go.addWidget(QLabel("Tên file"), 2, 0)
         go.addWidget(self.ed_base, 2, 1, 1, 3)
@@ -463,19 +452,14 @@ class SlotGridTabWidget(QWidget):
         gp.addWidget(btn_print_last, 2, 2, 1, 2)
         settings_lay.addWidget(grp_print)
 
-        self.btn_export = QPushButton("XUẤT ẢNH")
-        self.btn_export.setToolTip("Xuất các tờ phôi ra file (Ctrl+S)")
-        self.btn_export.setMinimumHeight(40)
-        self.btn_export.setStyleSheet("font-weight: bold; background-color: #2563eb; color: white;")
+        self.btn_export = QPushButton("Xuất phôi   F2")
+        self.btn_export.setToolTip("Xuất các tờ ra tệp, không in (F2, Ctrl+R hoặc Ctrl+S)")
         self.btn_export.clicked.connect(lambda: self.start_export(False))
         self.btn_export_print = QPushButton("XUẤT && IN")
         self.btn_export_print.setToolTip("Xuất tờ phôi và mở lệnh in (Ctrl+Shift+P)")
         self.btn_export_print.setMinimumHeight(40)
         self.btn_export_print.clicked.connect(lambda: self.start_export(True))
-        action_row = QHBoxLayout()
-        action_row.addWidget(self.btn_export)
-        action_row.addWidget(self.btn_export_print)
-        settings_lay.addLayout(action_row)
+        settings_lay.addWidget(self.btn_export_print)
         misc_row = QHBoxLayout()
         btn_tpl = QPushButton("Xuất lưới mẫu")
         btn_tpl.clicked.connect(self.export_template)
@@ -873,13 +857,37 @@ class SlotGridTabWidget(QWidget):
         if fs:
             self.load_images(sorted((Path(f) for f in fs), key=lambda p: natural_key(p.name)), append=append)
 
-    def pick_cropped(self):
-        paths = [p for p in (self.get_cropped() if self.get_cropped else []) if Path(p).exists()]
+    def pick_cropped(self) -> bool:
+        if self.working:
+            self._emit_status("Hãy đợi xuất phôi xong trước khi nạp ảnh.")
+            return False
+        paths = [Path(p) for p in (self.get_cropped() if self.get_cropped else []) if Path(p).is_file()]
         if not paths:
-            self._emit_status("Tab 1 chưa lưu ảnh nào trong phiên này.")
-            return
-        self.load_images(sorted((Path(p) for p in paths), key=lambda p: natural_key(p.name)))
-        self._emit_status(f"Đã lấy {len(paths)} ảnh đã cắt từ Tab 1.")
+            self._emit_status("Chưa có ảnh đã cắt còn trên đĩa trong phiên này.")
+            return False
+        append = False
+        if self.images or self.extra_blank_sheets:
+            dialog = QMessageBox(self)
+            dialog.setWindowTitle("Lấy ảnh đã cắt")
+            dialog.setText(f"Có {len(paths)} ảnh đã cắt. Bạn muốn xếp thế nào?")
+            dialog.setInformativeText("Thêm ảnh mới giữ danh sách và bộ lọc hiện tại. "
+                                      "Thay danh sách sẽ đặt lại bộ lọc, góc xoay và ô gán tay.")
+            add = dialog.addButton("Thêm ảnh mới", QMessageBox.ButtonRole.AcceptRole)
+            replace = dialog.addButton("Thay danh sách", QMessageBox.ButtonRole.DestructiveRole)
+            dialog.addButton("Hủy", QMessageBox.ButtonRole.RejectRole)
+            dialog.setDefaultButton(add)
+            dialog.exec()
+            if dialog.clickedButton() not in (add, replace):
+                return False
+            append = dialog.clickedButton() == add
+        if append and all(path in self.images for path in paths):
+            self._emit_status("Tất cả ảnh đã cắt đều có trong danh sách.")
+            return True
+        before = len(self.images) if append else 0
+        self.load_images(sorted(paths, key=lambda p: natural_key(p.name)), append=append)
+        self._emit_status(f"Đã nạp {len(self.images) - before} ảnh. Tổng cộng {len(self.images)} ảnh.")
+        return True
+
 
     def selected_images(self):
         pages = parse_pages(self.ed_pages.text(), len(self.images)) if self.images else []
@@ -1030,7 +1038,10 @@ class SlotGridTabWidget(QWidget):
             )
             if ans != QMessageBox.StandardButton.Yes:
                 raise ValueError("Đã hủy.")
-        out = Path(self.ed_out_dir.text().strip() or ".")
+        destination = self.ed_out_dir.text().strip()
+        if not destination:
+            raise ValueError("Hãy chọn thư mục Lưu vào cho tờ in.")
+        out = Path(destination)
         out.mkdir(parents=True, exist_ok=True)
         return s, g, cw, ch, out
 
@@ -1049,7 +1060,7 @@ class SlotGridTabWidget(QWidget):
         try:
             s, g, cw, ch, out = self.prepare_job()
             if not self.images and self.extra_blank_sheets <= 0:
-                raise ValueError("Chưa nạp ảnh. Bấm 'Chọn thư mục...' hoặc 'Chọn file ảnh...'.")
+                raise ValueError("Chưa nạp ảnh. Chọn Mở ảnh hoặc Mở thư mục.")
             sheets = self._build_all_sheets(g, s)
             base = re.sub(r'[\\/:*?"<>|]+', "_", self.ed_base.text().strip() or "to_in")
         except Exception as e:
@@ -1126,7 +1137,7 @@ class SlotGridTabWidget(QWidget):
 
     def print_last(self):
         if not self.last_saved:
-            self._emit_status("Chưa có tờ nào vừa xuất. Hãy bấm XUẤT ẢNH trước.")
+            self._emit_status("Chưa có tờ nào vừa xuất. Nhấn F2 để xuất phôi trước.")
             return
         self.print_paths(self.last_saved)
 

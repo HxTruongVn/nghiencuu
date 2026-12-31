@@ -1,0 +1,126 @@
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+from PIL import Image
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QMessageBox
+
+from studio.ui.main_window import HxTruongMainWindow
+from studio.data.storage import load_session
+
+
+@pytest.fixture
+def window(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    app = QApplication.instance() or QApplication([])
+    win = HxTruongMainWindow()
+    win.resize(1040, 660)
+    win.show()
+    win.activateWindow()
+    app.processEvents()
+    yield win
+    win.close()
+    app.processEvents()
+
+
+def test_crop_to_sheet(window, tmp_path):
+    source = tmp_path / "ảnh.png"
+    Image.new("RGB", (360, 480), "teal").save(source)
+    crop, grid = window.crop_tab, window.grid_tab
+    crop.load_path(str(source))
+    crop.use_full_image()
+    grid.ed_out_dir.setText(str(tmp_path / "sheets"))
+    assert window.destinations.currentWidget() is crop.ed_out
+    QTest.keyClick(window, Qt.Key.Key_F2)
+    assert len(window.cropped_list) == 1, window.statusBar().currentMessage()
+    output = window.cropped_list[0]
+    assert output.parent == tmp_path / "cropped"
+    window.send_button.click()
+    assert grid.images == [output]
+    assert window.destinations.currentWidget() is grid.ed_out_dir
+    QTest.keyClick(window, Qt.Key.Key_R, Qt.KeyboardModifier.ControlModifier)
+    for _ in range(500):
+        if not grid.working:
+            break
+        QTest.qWait(20)
+    assert not grid.working and grid.last_saved, window.statusBar().currentMessage()
+    assert not grid._print_after
+    for sheet in grid.last_saved:
+        assert sheet.parent == tmp_path / "sheets"
+        with Image.open(sheet) as image:
+            image.verify()
+    window.tabs.setCurrentIndex(0)
+    assert crop.ed_out.text() == str(output.parent)
+
+
+def test_context(window):
+    grid = window.grid_tab
+    window.tabs.setCurrentIndex(1)
+    grid.cancel_event.clear()
+    QTest.keyClick(window, Qt.Key.Key_Escape)
+    assert grid.cancel_event.is_set()
+    window.tabs.setCurrentIndex(0)
+    grid.cancel_event.clear()
+    QTest.keyClick(window, Qt.Key.Key_Escape)
+    assert not grid.cancel_event.is_set()
+    window.status_action.trigger()
+    assert not load_session()["show_status"]
+    assert window.statusBar().isHidden()
+    window.send_button.click()
+    assert window.tabs.currentIndex() == 0
+    assert window.notice_timer.isActive()
+
+
+@pytest.mark.parametrize("choice", ["Hủy", "Thêm ảnh mới", "Thay danh sách"])
+def test_transfer(window, tmp_path, choice):
+    grid = window.grid_tab
+    a, b = tmp_path / "a.jpg", tmp_path / "b.jpg"
+    for path in (a, b):
+        Image.new("RGB", (60, 80)).save(path)
+    grid.load_images([b])
+    grid.sheet_rotations[0] = 90
+    window.cropped_list = [a, b, tmp_path / "missing.jpg"]
+
+    def choose():
+        box = QApplication.activeModalWidget()
+        assert isinstance(box, QMessageBox)
+        next(button for button in box.buttons() if button.text() == choice).click()
+
+    QTimer.singleShot(0, choose)
+    window.send_button.click()
+    assert window.tabs.currentIndex() == int(choice != "Hủy")
+    assert grid.images == {"Hủy": [b], "Thêm ảnh mới": [b, a], "Thay danh sách": [a, b]}[choice]
+    assert grid.sheet_rotations == ({} if choice == "Thay danh sách" else {0: 90})
+
+
+def test_destination_and_shortcuts(window, monkeypatch):
+    crop, grid = window.crop_tab, window.grid_tab
+    opened = []
+    monkeypatch.setattr(crop, "pick_out", lambda: opened.append("crop"))
+    monkeypatch.setattr(grid, "pick_out", lambda: opened.append("grid"))
+    QTest.mouseDClick(crop.ed_out, Qt.MouseButton.LeftButton)
+    window.tabs.setCurrentIndex(1)
+    QTest.mouseDClick(grid.ed_out_dir, Qt.MouseButton.LeftButton)
+    assert opened == ["crop", "grid"]
+    calls = []
+    monkeypatch.setattr(grid, "start_export", lambda print_after: calls.append(print_after))
+    QTest.keyClick(window, Qt.Key.Key_F2)
+    QTest.keyClick(window, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+    grid.btn_export.setEnabled(False)
+    QTest.keyClick(window, Qt.Key.Key_F2)
+    assert calls == [False, False]
+
+
+def test_missing_and_busy(window, tmp_path):
+    window.cropped_list = [tmp_path / "missing.jpg"]
+    window.send_button.click()
+    assert window.tabs.currentIndex() == 0
+    window.grid_tab.working = True
+    window.send_button.click()
+    assert window.tabs.currentIndex() == 0
+    window.grid_tab.working = False
+    window.grid_tab.ed_out_dir.clear()
+    with pytest.raises(ValueError, match="Lưu vào"):
+        window.grid_tab.prepare_job()

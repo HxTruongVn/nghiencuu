@@ -92,8 +92,8 @@ class _CropSignals(QObject):
 class CropTabWidget(QWidget):
     def __init__(self, initial_path: Optional[str] = None, on_saved=None, on_send_to_grid=None, parent=None):
         super().__init__(parent)
-        self.on_saved = on_saved
         self.on_send_to_grid = on_send_to_grid
+        self.on_saved = on_saved
 
         self.items: list[CropItem] = []
         self.idx = -1
@@ -152,16 +152,6 @@ class CropTabWidget(QWidget):
         title = QLabel("ẢNH ĐANG XỬ LÝ")
         title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
         left_lay.addWidget(title)
-        open_row = QHBoxLayout()
-        btn_dir = QPushButton("+ Thư mục")
-        btn_dir.setToolTip("Thêm ảnh từ thư mục (Ctrl+Shift+O)")
-        btn_dir.clicked.connect(self.open_folder)
-        btn_files = QPushButton("+ Ảnh")
-        btn_files.setToolTip("Thêm một hoặc nhiều ảnh (Ctrl+O)")
-        btn_files.clicked.connect(self.open_files)
-        open_row.addWidget(btn_dir)
-        open_row.addWidget(btn_files)
-        left_lay.addLayout(open_row)
         self.lbl_progress = QLabel("Đã cắt 0/0 · cần duyệt 0 · bỏ qua 0 · lỗi 0")
         self.lbl_progress.setWordWrap(True)
         self.lbl_progress.setStyleSheet("color: #475569; padding: 4px;")
@@ -190,28 +180,37 @@ class CropTabWidget(QWidget):
         center_lay = QVBoxLayout(center)
         center_lay.setContentsMargins(4, 2, 4, 2)
         center_lay.setSpacing(6)
-        toolbar = QHBoxLayout()
+        workspace = QHBoxLayout()
+        toolbar = QVBoxLayout()
         btn_z_out = QPushButton("−")
-        btn_z_out.setFixedWidth(34)
         self.lbl_zoom = QLabel("100%")
         self.lbl_zoom.setMinimumWidth(52)
         self.lbl_zoom.setAlignment(Qt.AlignmentFlag.AlignCenter)
         btn_z_in = QPushButton("+")
-        btn_z_in.setFixedWidth(34)
         btn_fit = QPushButton("Vừa khung (G)")
         btn_rot_l = QPushButton("Xoay −90° (X)")
         btn_rot_l.clicked.connect(lambda: self.rotate_image(-90))
         btn_rot_r = QPushButton("Xoay +90° (C)")
         btn_rot_r.clicked.connect(lambda: self.rotate_image(90))
         for w in (btn_z_out, self.lbl_zoom, btn_z_in, btn_fit, btn_rot_l, btn_rot_r):
-            toolbar.addWidget(w)
+            toolbar.addWidget(w, alignment=Qt.AlignmentFlag.AlignHCenter)
+        for button in (btn_fit, btn_rot_l, btn_rot_r):
+            button.setToolTip(button.text())
+        btn_z_in.setToolTip("Phóng to (+)")
+        btn_z_out.setToolTip("Thu nhỏ (-)")
+        btn_fit.setText("Vừa")
+        btn_rot_l.setText("↶")
+        btn_rot_r.setText("↷")
+        for button in (btn_fit, btn_rot_l, btn_rot_r, btn_z_in, btn_z_out):
+            button.setFixedSize(40, 32)
         toolbar.addStretch(1)
-        center_lay.addLayout(toolbar)
+        workspace.addLayout(toolbar)
+        center_lay.addLayout(workspace, 1)
         self.canvas = CropCanvasWidget()
         self.canvas.set_touched_callback(self._mark_touched)
         self.canvas.quadChanged.connect(self._on_canvas_changed)
         self.canvas.statusRequested.connect(self._emit_status)
-        center_lay.addWidget(self.canvas, 1)
+        workspace.addWidget(self.canvas, 1)
         btn_z_out.clicked.connect(lambda: self.canvas.zoom_center(0.8))
         btn_z_in.clicked.connect(lambda: self.canvas.zoom_center(1.25))
         btn_fit.clicked.connect(self.canvas.refit)
@@ -241,12 +240,6 @@ class CropTabWidget(QWidget):
         g1.setVerticalSpacing(7)
         self.ed_out = QLineEdit()
         self.ed_out.setPlaceholderText("Thư mục lưu ảnh đã cắt")
-        btn_out = QPushButton("…")
-        btn_out.setFixedWidth(34)
-        btn_out.clicked.connect(self.pick_out)
-        g1.addWidget(QLabel("Lưu tại"), 0, 0)
-        g1.addWidget(self.ed_out, 0, 1)
-        g1.addWidget(btn_out, 0, 2)
         self.cb_tmpl = QComboBox()
         self.cb_tmpl.addItems([*TEMPLATE_DIMENSIONS_MM.keys(), "Original ratio"])
         self.cb_tmpl.setCurrentText("Original ratio")
@@ -362,13 +355,9 @@ class CropTabWidget(QWidget):
         pv_lay.addWidget(self.lbl_res_preview)
         right_lay.addWidget(preview_group)
 
-        # All existing actions stay available; primary actions are visually prominent.
-        self.btn_crop_save = QPushButton("CẮT && LƯU  ·  Enter")
-        self.btn_crop_save.setToolTip("Cắt khung hiện tại và lưu file")
-        self.btn_crop_save.setMinimumHeight(42)
-        self.btn_crop_save.setStyleSheet("font-weight: bold; background-color: #2563eb; color: white;")
+        self.btn_crop_save = QPushButton("Cắt && lưu   F2")
+        self.btn_crop_save.setToolTip("Cắt và lưu ảnh hiện tại (F2, Ctrl+R hoặc Enter)")
         self.btn_crop_save.clicked.connect(self.crop_save)
-        right_lay.addWidget(self.btn_crop_save)
         nav = QHBoxLayout()
         btn_prev = QPushButton("◀ Trước")
         btn_prev.setToolTip("Ảnh trước (A)")
@@ -410,9 +399,9 @@ class CropTabWidget(QWidget):
         btn_jump.clicked.connect(self.jump_review)
         right_lay.addWidget(btn_jump)
         if self.on_send_to_grid:
-            btn_send = QPushButton("Chuyển ảnh đã cắt sang Xếp phôi")
-            btn_send.clicked.connect(self.on_send_to_grid)
-            right_lay.addWidget(btn_send)
+            send = QPushButton("Sang Xếp phôi →")
+            send.clicked.connect(self.on_send_to_grid)
+            right_lay.addWidget(send)
         right_lay.addStretch(1)
         right_scroll.setWidget(right)
         splitter.addWidget(right_scroll)
@@ -1063,6 +1052,9 @@ class CropTabWidget(QWidget):
         return out
 
     def crop_save(self):
+        if self.auto_running:
+            self._emit_status("Đang xử lý loạt. Nhấn Esc để dừng trước khi cắt riêng.")
+            return
         it = self.cur
         if it is None or self.cur_img is None or it.quad is None:
             self._emit_status("Chưa có ảnh.")
