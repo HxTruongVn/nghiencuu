@@ -47,7 +47,7 @@ Gói ZIP không chứa Python, môi trường hay trọng số. Dung lượng t�
 
 Trong Cài đặt → Quản lý mô hình…, bấm Tải ở dòng cần dùng. Dung lượng trên bảng là gói tải từ npm hoặc Hugging Face, chưa gồm thư viện. U²-NetP có gói nhỏ nhất. Có thể dùng một mô hình tách nền để chạy Tự động khi chưa bật AI tài liệu. Lần đầu cài mô hình cũng cài ONNX Runtime vào môi trường riêng nếu thiếu. Có thể chỉ cài ONNX Runtime khi muốn thử tệp ONNX tự chọn.
 
-- Nút Từ tệp… nhận đúng tệp tương ứng trong [kho mô hình ngoại tuyến](https://github.com/HxTruongVn/nghiencuu/tree/resources/crop-print-models/weights). Cần mạng nếu thiếu thư viện AI. Tệp gốc được giữ nguyên. Gỡ chỉ xóa bản quản lý trong kho của Lite.
+- Nút Từ tệp… nhận đúng tệp tương ứng trong [kho mô hình ngoại tuyến](../../resources/crop-print-models/weights/). Cần mạng nếu thiếu thư viện AI. Tệp gốc được giữ nguyên. Gỡ chỉ xóa bản quản lý trong kho của Lite.
 - Kiểm tra SHA256 và chạy thử trước khi thay tệp đã có. Nút Hủy tải chờ bước đang thực hiện hoàn tất nếu đang cài thư viện hoặc chạy thử. Thư viện đã cài vẫn được giữ.
 - Bật hoặc Tắt để chọn các mô hình tham gia. Khi tắt hết trong chế độ Tự động, ứng dụng chuyển sang OpenCV. Danh mục cục bộ nằm tại studio/resources/catalog.json. Không tự tải hay cập nhật mô hình khi mở ứng dụng.
 - Nhận diện → ＋ Thêm mô hình… dành cho một tệp U²-Net 320×320 ngoài danh mục, chỉ trong phiên. Chỉ chọn tệp từ nguồn đáng tin cậy.

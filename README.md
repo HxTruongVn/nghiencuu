@@ -11,7 +11,7 @@
 
 Tải mã nguồn nhánh main và giải nén. Mở thư mục `apps/crop-print`, giữ nguyên các tệp bên cạnh EXE. Lần đầu có thể cần mạng để thiết lập thư viện. OpenCV tìm khung ngay cả khi chưa có AI. Kiểm tra các góc trước khi lưu.
 
-Để dùng AI, mở **Cắt ảnh → Quản lý mô hình**. Có thể tải từng model hoặc dùng **Từ tệp** với [kho ONNX ngoại tuyến](https://github.com/HxTruongVn/nghiencuu/tree/resources/crop-print-models/weights). Thư mục này cũng chứa các giấy phép tương ứng.
+Để dùng AI, mở **Cắt ảnh → Quản lý mô hình**. Có thể tải từng model hoặc dùng **Từ tệp** với [kho ONNX ngoại tuyến](resources/crop-print-models/weights/). Thư mục này cũng chứa các giấy phép tương ứng.
 
 ## Tài liệu
 

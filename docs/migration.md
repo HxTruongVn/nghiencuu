@@ -5,7 +5,7 @@
 | Nguồn cũ | Vị trí hiện tại |
 |---|---|
 | Crop_print_Lite | [apps/crop-print](../apps/crop-print/) giữ trình khởi động, công cụ, ảnh mẫu, kiểm thử và tab Xếp phôi |
-| Crop_print_Auto | Đường chạy IS-Net trong [models.py](../apps/crop-print/studio/detect/models.py). [Kho trọng số và giấy phép](https://github.com/HxTruongVn/nghiencuu/tree/resources/crop-print-models/weights) |
+| Crop_print_Auto | Đường chạy IS-Net trong [models.py](../apps/crop-print/studio/detect/models.py). [Kho trọng số và giấy phép](../resources/crop-print-models/weights/) |
 | Crop_print và bản lồng Crop_print/Crop_print | [Bộ nhận diện](../apps/crop-print/studio/detect/) giữ OpenCV, bỏ phiếu, rembg và DocAligner |
 | image-cropper | [scanner.py](../apps/crop-print/studio/detect/scanner.py) giữ thuật toán contour và Hough. Giao diện Tkinter và cách xuất batch riêng chỉ có ở bản cũ |
 | Photo Editor CustomTkinter | [Bản COM hai bước cũ](https://github.com/HxTruongVn/nghiencuu/tree/8a86ffb51de82ab51626493556254da9e76a22c0/apps/photo-editor/customtkinter) |
