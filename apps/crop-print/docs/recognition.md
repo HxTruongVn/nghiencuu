@@ -84,6 +84,17 @@ Các ngưỡng trên là giá trị thực nghiệm. Giấy cùng màu với bà
 3. Đo chuyển màu ở hai khoảng cách dọc theo 64 vị trí trên mỗi đường thử. Đường kẻ mảnh thường có màu giấy giống nhau ở hai phía. Kiểm tra độ đồng đều của tám dải trong trang, bề rộng giấy và tín hiệu ở cả mép trên lẫn mép dưới.
 4. Giữ kết quả cũ nếu thiếu bằng chứng hoặc khung gần trùng. Đề xuất **Mép trang** luôn cần duyệt, kể cả khi có AI. Chỉ lấy điểm ảnh trong tệp gốc. Nếu mép giấy đã lọt khỏi ảnh, chụp lại có khoảng trống quanh bốn cạnh để lấy đủ trang.
 
+## Học từ khung đã lưu
+
+Chọn **Nhận diện → Bỏ phiếu · học khi lưu**. Đây là chế độ tùy chọn, áp dụng chung cho danh sách. Ảnh đã tính sẵn giữ kết quả cũ cho tới lần nhận diện lại. Để ngừng học, chọn **Tổng hợp · bỏ phiếu** hoặc **Tự động**.
+
+- Ứng dụng giữ tạm đề xuất có điểm gốc cao nhất của từng nguồn trước khi gộp khung, lọc trùng và kiểm tra nền. Nếu bật DocAligner, ứng dụng thử nó trên toàn ảnh. Khi không đủ góc, YOLO11 có thể chỉ vùng để thử lại nếu chỉ có một tài liệu. Hộp YOLO không được tính thành một phiếu góc riêng. Nguồn không cho khung sẽ không được cập nhật điểm.
+- Bạn có thể bấm phím số chọn phương án, kéo góc hoặc giữ nguyên rồi bấm **Cắt & lưu**. Chỉ lần lưu riêng thành công đầu tiên của dòng đó mới được tính. Phần lề in không tham gia đánh giá. Bỏ qua, lưu lỗi, lấy cả ảnh, nhóm nhiều tài liệu, các dòng đã tách và lưu loạt đều không dùng để học. Mở lại cùng tệp thành dòng mới có thể tạo lượt học mới.
+- Điểm mỗi nguồn gồm 50% độ chồng lấp IoU, 25% độ khớp bốn góc và 25% độ khớp trung điểm cạnh theo hướng vuông góc. Sai lệch được chuẩn hóa theo cạnh ngắn của khung cuối. Mỗi nguồn có một điểm chung cho khổ đang chọn. Original ratio dùng chung một nhóm.
+- Trong 20 lượt đầu lấy trung bình, từ lượt 21 mỗi mẫu mới đóng góp 5%. Từ lượt 3, hệ số nhân của nguồn bắt đầu thay đổi, giới hạn 0,4–1,7 lần. Các khung chênh tối đa 0,08 điểm và có IoU với khung dẫn đầu từ 0,76 có thể đổi thứ tự theo độ tin cậy của các nguồn khớp sát. Tất cả vẫn cần duyệt.
+- Trên Windows, tệp **%APPDATA%/SlotGrid/crop_votes.sqlite3** chỉ lưu tên khổ, tên nguồn, điểm trung bình và số lượt. Không cần bật **Ghi dữ liệu huấn luyện**. Tùy chọn riêng đó lưu cả ảnh thu nhỏ và tọa độ. Dùng **Tinh chỉnh nâng cao → Đặt lại trọng số đã học** để xóa thống kê của tất cả khổ.
+- Bộ thử gồm 12 ảnh mô phỏng để học và 8 ảnh hai lớp viền khác để kiểm tra riêng trọng số. Một ảnh được cải thiện, bảy ảnh giữ nguyên. IoU trung bình tăng từ 86,18% lên 86,53%. Trên bốn ảnh thực tế, phần cải thiện đến từ DocAligner và việc thêm nguồn, kết quả trước và sau khi học giống nhau. Mẫu nhỏ nên chưa thể suy rộng.
+
 ## Kiểm thử và giới hạn
 
 Trong bản mã nguồn, chạy từ apps/crop-print sau khi cài requirements-dev.txt.

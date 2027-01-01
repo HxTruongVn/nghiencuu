@@ -291,6 +291,7 @@ class Candidate:
 
     source: str = ""
     corner_hint: Optional[np.ndarray] = field(default=None, repr=False, compare=False)
+    proposals: dict = field(default_factory=dict, repr=False, compare=False)
 
 def _safe_order(quad) -> Optional[np.ndarray]:
     try:

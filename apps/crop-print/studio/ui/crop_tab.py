@@ -272,8 +272,9 @@ class CropTabWidget(QWidget):
         self.cb_model.addItem("Thủ công", "manual")
         self.cb_model.addItem("OpenCV · không cần AI", "opencv")
         self.cb_model.addItem("Tổng hợp · bỏ phiếu", "ensemble")
+        self.cb_model.addItem("Bỏ phiếu · học khi lưu", "adaptive")
         self.cb_model.addItem("Tài liệu · tìm vùng và góc", "document")
-        self.cb_model.insertSeparator(5)
+        self.cb_model.insertSeparator(6)
         self.cb_model.addItem("＋ Thêm mô hình…", "manage")
         self._mode_index = 0
         self.cb_model.setCurrentIndex(0)
@@ -365,6 +366,9 @@ class CropTabWidget(QWidget):
         self.depth_mode.currentIndexChanged.connect(self.on_options_changed)
         g2.addWidget(QLabel("Tìm sâu"), 12, 0)
         g2.addWidget(self.depth_mode, 12, 1, 1, 2)
+        self.reset_votes = QPushButton("Đặt lại trọng số đã học")
+        self.reset_votes.clicked.connect(self.clear_votes)
+        g2.addWidget(self.reset_votes, 13, 0, 1, 3)
         NumberSpin(self.cb_dpi, 50, 10, 2400)
         NumberSpin(self.ed_margin, 1, 0, 50)
         NumberSpin(self.ed_tw, 0.1, 0.5, 200)
@@ -447,7 +451,7 @@ class CropTabWidget(QWidget):
             self.ed_out.setText(str(sess["crop_out_dir"]))
         self.depth_mode.setCurrentIndex(max(0, self.depth_mode.findData(sess.get("crop_depth","weak"))))
         mode = sess.get("crop_mode", "auto")
-        if mode not in ("auto", "manual", "opencv", "ensemble", "document"):
+        if mode not in ("auto", "manual", "opencv", "ensemble", "adaptive", "document"):
             mode = "auto"
         if mode == "auto" and not (models.active() or models.document_models()):
             mode = "opencv"
@@ -675,7 +679,22 @@ class CropTabWidget(QWidget):
                 self.on_options_changed()
         dialog.deleteLater()
 
+    def clear_votes(self):
+        from studio.detect.feedback import reset
+        if QMessageBox.question(self, "Đặt lại trọng số",
+                "Xóa điểm đã học cho tất cả khổ giấy?",
+                defaultButton=QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            reset()
+        except (OSError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Không đặt lại được trọng số", str(exc))
+            return
+        self.on_options_changed()
+        self._emit_status("Đã đặt lại trọng số bỏ phiếu.")
+
     def refresh_model_state(self):
+        self.reset_votes.setVisible(self._model_key() == "adaptive")
         active = models.active()
         docs = models.document_models()
         self.cb_model.setToolTip(f"{len(docs)} mô hình tài liệu, {len(active)} mô hình tách nền · Cài đặt → Quản lý mô hình")
@@ -686,6 +705,9 @@ class CropTabWidget(QWidget):
             self.document_status.setText("Cần duyệt · Bật " + " và ".join(missing) + " trong Quản lý mô hình.")
         else:
             self.document_status.setText("YOLO11 · DocAligner · Kiểm tra cạnh")
+        if self._model_key() == "adaptive" and not self.chk_full.isChecked():
+            self.document_status.setText("Học khi lưu từng ảnh · chỉ lưu điểm cục bộ")
+            self.document_status.show()
         available = any(m.key=="isnet" for m in active)
         if (not available or self._model_key() != "auto") and self.chk_isnet.isChecked():
             self.chk_isnet.blockSignals(True)
@@ -1218,6 +1240,10 @@ class CropTabWidget(QWidget):
             if self._model_key() != "manual" and not it.cands and not it.touched:
                 self._emit_status("Chưa có khung nhận diện. Hãy kéo góc hoặc chọn Cả ảnh trước khi lưu.")
                 return
+            teach = (self._model_key() == "adaptive" and it.out is None
+                     and not self.chk_full.isChecked() and not it.document
+                     and not document_group(it.cands) and not it.detecting
+                     and not np.allclose(it.quad, full_quad(self.cur_img.shape), atol=2))
             out = self._save_item(it, self.cur_img, it.quad)
         except (DocumentScanError, cv2.error, OSError, ValueError) as exc:
             self._emit_status(f"Lỗi lưu: {exc}")
@@ -1225,6 +1251,14 @@ class CropTabWidget(QWidget):
         it.state = "done"
         self.split_documents.hide()
         log_note = ""
+        if teach:
+            from studio.detect.feedback import learn
+            original = it.notes.previous[0] if hasattr(it.notes, "previous") else it.cands
+            if original and original[0].proposals:
+                try:
+                    learn(self.cb_tmpl.currentText(), original[0].proposals, it.quad)
+                except (OSError, sqlite3.Error, ValueError, cv2.error) as exc:
+                    log_note = f" (không cập nhật được trọng số: {exc})"
         if self.chk_log.isChecked():
             try:
                 log_training_sample(DATASET_DIR, it.path, self.cur_img, it.quad,

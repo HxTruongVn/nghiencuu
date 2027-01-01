@@ -58,7 +58,8 @@ def test_combo_manual(tmp_path,monkeypatch):
     app=QApplication.instance() or QApplication([])
     tab=CropTabWidget()
     try:
-        assert tab.cb_model.count()==7
+        assert tab.cb_model.count()==8
+        assert tab.cb_model.findData("adaptive") >= 0
         assert tab.cb_model.findData("document") >= 0
         tab.cb_model.setCurrentIndex(1)
         monkeypatch.setattr(QFileDialog,'getOpenFileName',lambda *args:('',''))

@@ -13,7 +13,7 @@ def can_auto_save(candidate,threshold=.90):
 
 def gather_candidates(image, template_name, model_key="auto", custom=None, depth="weak"):
     result = _primary(image, template_name, model_key, custom)
-    if (depth == "off" or model_key not in ("auto", "document", "opencv", "ensemble")
+    if (depth == "off" or model_key not in ("auto", "document", "opencv", "ensemble", "adaptive")
             or not isinstance(image, np.ndarray) or image.dtype != np.uint8
             or image.ndim not in (2,3) or min(image.shape[:2]) < 64
             or (image.ndim == 3 and image.shape[2] not in (3,4))):
@@ -67,11 +67,11 @@ def _primary(image,template_name,model_key='auto',custom=None):
         from .voting import gather_candidates as vote
         candidates, extra = vote(image, template_name, "opencv")
         return candidates, notes + extra
-    if model_key in ("auto", "opencv", "ensemble"):
+    if model_key in ("auto", "opencv", "ensemble", "adaptive"):
         group = separate_documents(image, "opencv")
         if group:
             return group, [group[0].issues[0][1]]
-    if model_key in ('opencv', 'ensemble'):
+    if model_key in ("opencv", "ensemble", "adaptive"):
         from .voting import gather_candidates as vote
         return vote(image, template_name, model_key)
     chain=models.active()

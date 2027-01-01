@@ -106,7 +106,8 @@ Nhiều phương án bao quanh cùng một tờ không được xem là nhiều 
 ## Cắt ảnh
 
 - **OpenCV · không cần AI** dùng đường biên, giao điểm, màu nền và HoughLinesP. Nhấn Tab để chuyển giữa các khung ứng viên. Chỉnh góc nếu cần rồi nhấn Enter để lưu.
-- **Tổng hợp · bỏ phiếu** kết hợp hình học với các mô hình đang bật, trừ mô hình chỉ dùng thử. Cả hai chế độ mới đều yêu cầu duyệt. Chọn Tự động để xử lý loạt bằng AI.
+- **Tổng hợp · bỏ phiếu** kết hợp hình học với các mô hình đang bật, trừ mô hình chỉ dùng thử. Cần duyệt trước khi lưu.
+- **Bỏ phiếu · học khi lưu** là lựa chọn riêng cho ảnh cần kiểm tra kỹ. Sau khi bạn chỉnh góc và lưu thành công, ứng dụng so sánh khung cuối với từng nguồn có đề xuất. Từ ba lượt trở lên cho cùng khổ, điểm tích lũy bắt đầu ảnh hưởng đến lượt nhận diện mới. Chế độ này có thể chậm hơn bỏ phiếu thường. Xem [cách học và đặt lại trọng số](docs/recognition.md#học-từ-khung-đã-lưu). Chọn **Tự động** để xử lý loạt.
 - Tổng hợp còn nhận các model rembg có sẵn (u2net, isnet-general-use, birefnet-general-lite) khi môi trường có rembg và ONNX Runtime. DocAligner dùng tệp `~/.HxTruong/models/fastvit_sa24_h_e_bifpn_256_fp32.onnx` cùng ONNX Runtime. BiRefNet và DocAligner chỉ được thử khi các nguồn đầu chưa đủ đồng thuận. Các model bổ sung này do người dùng cài riêng, ngoài danh mục ba model trong UI.
 
 - Khi chưa bật mô hình tài liệu, Tự động dùng Silueta trước. Nếu khung thiếu, có cảnh báo hoặc mô hình lỗi, chương trình thử U²-NetP. Nếu cả hai chưa cho khung không cảnh báo đạt điểm 0,90, chương trình thử IS-Net. Ngưỡng 0,90 để dừng thử mô hình là cố định, ngưỡng lưu loạt do người dùng đặt riêng. Mô hình người dùng thêm được thử cuối khi chưa có kết quả đủ điều kiện. Ưu tiên khung đủ cạnh đo được rồi xét cảnh báo và điểm. Giảm ngưỡng điểm không bỏ qua cảnh báo.

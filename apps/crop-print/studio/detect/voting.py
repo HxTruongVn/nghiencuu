@@ -304,7 +304,7 @@ def _snap_final(image: np.ndarray, q: np.ndarray) -> np.ndarray:
     return q
 
 
-def _build_candidates(scene: _Scene, sources_raw: list, masks: dict) -> list:
+def _build_candidates(scene: _Scene, sources_raw: list, masks: dict, history=None) -> list:
     scene.set_masks(list(masks.values()))
     sources = [_Source(s.family, s.label, s.weight, s.kind, [(scene.refine(q), sc) for q, sc in s.quads]) for s in sources_raw]
     hyps = []
@@ -331,6 +331,18 @@ def _build_candidates(scene: _Scene, sources_raw: list, masks: dict) -> list:
         cands.append(make(q, sc, method, vs, voters))
     cands = [c for c in cands if c.adj > 0.0]
     cands.sort(key=lambda c: c.adj, reverse=True)
+    if history and cands:
+        # The displayed score can saturate at 1. Only break close contests
+        # between overlapping frames. Never change the auto-save score.
+        leader = cands[0]
+        def rank(c):
+            if leader.adj-c.adj > .08 or quad_iou(c.quad, leader.quad) < .76:
+                return c.adj
+            support = [history.get(s.family, 1.) for s in sources if s.quads
+                       and quad_iou(c.quad, max(s.quads, key=lambda item: item[1])[0]) >= .97]
+            reliability = sum(support) / len(support) if support else 1.
+            return c.adj + min(.08, .20*max(0., reliability-1.))
+        cands.sort(key=rank, reverse=True)
     kept: list = []
     for c in cands:
         if any(quad_iou(c.quad, k.quad) > 0.92 for k in kept):
@@ -431,6 +443,9 @@ def _is_confident(cands: list) -> bool:
 
 def gather_candidates(image: np.ndarray, template_name: str, model_key: str):
     """Chạy các nguồn, bỏ phiếu, trộn khung, chấm bằng một thước chung. Trả về (danh sách Candidate, ghi chú)."""
+    adaptive = model_key == "adaptive"
+    if adaptive:
+        model_key = "ensemble"
     notes: list[str] = []
     try:
         scene = _Scene(image, template_name)
@@ -470,15 +485,54 @@ def gather_candidates(image: np.ndarray, template_name: str, model_key: str):
                 notes.append(f"{model.key}: {exc}")
     for key in keys:
         _run_ai(scene, key, sources, masks, notes)
-    cands = _build_candidates(scene, sources, masks)
+    history = {}
+    proposals = {}
+    if adaptive:
+        from .feedback import weights
+        from .ai import _docaligner_corners
+        from .document_ai import detect_boxes
+        history = weights(template_name)
+        docs = models.document_models()
+        if "corners" in docs:
+            try:
+                net = models.session(docs["corners"].path)
+                pts = _docaligner_corners(net, scene.small)
+                if pts is None and "boxes" in docs:
+                    # Boxes locate a search region, never count them as precise corners.
+                    boxes = detect_boxes(models.session(docs["boxes"].path), scene.small)
+                    if len(boxes) == 1:
+                        (x,y,w,h), _ = boxes[0]
+                        left, top = max(0,int(x-.1*w)), max(0,int(y-.1*h))
+                        roi = scene.small[top:int(y+1.1*h), left:int(x+1.1*w)]
+                        pts = _docaligner_corners(net, roi)
+                        if pts is not None:
+                            pts += np.float32([left,top])
+                if pts is not None:
+                    q = _safe_order(pts/scene.scale)
+                    if q is not None and not quad_issues(q, image.shape, None):
+                        sources.append(_Source("docaligner", "DocAligner", 1., "ai", [(q,.9)]))
+            except Exception as exc:
+                notes.append(f"DocAligner: {exc}")
+        used = {src.family for src in sources}
+        for key, spec in MODEL_SPECS.items():
+            if spec["tier"] > 0 and key not in used and _ai_ready(key)[0]:
+                _run_ai(scene, key, sources, masks, notes)
+        for src in sources:
+            if src.quads:
+                proposals[src.family] = max(src.quads, key=lambda pair: pair[1])[0].copy()
+                src.weight *= history.get(src.family, 1.)
+        if history:
+            notes.insert(0, "Đã dùng trọng số từ các khung đã lưu.")
+    cands = _build_candidates(scene, sources, masks, history)
 
-    if model_key == "ensemble":                                 # mô hình chậm: chỉ chạy khi cần thêm phiếu
+    if model_key == "ensemble" and not adaptive:
         extra = [k for k, v in MODEL_SPECS.items() if v["tier"] > 0 and k not in keys and _ai_ready(k)[0]]
         if extra and not _is_confident(cands):
             for key in extra:
                 _run_ai(scene, key, sources, masks, notes)
             cands = _build_candidates(scene, sources, masks)
     for candidate in cands:
-        candidate.source = model_key
+        candidate.proposals = proposals
+        candidate.source = "adaptive" if adaptive else model_key
         candidate.issues.append(("review", "Kiểm tra khung trước khi lưu"))
     return cands, notes
