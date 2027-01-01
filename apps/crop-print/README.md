@@ -70,6 +70,11 @@ Silueta và U²-NetP từ @rmbg/model-silueta và @rmbg/model-u2netp 0.0.1. IS-N
 
 ## Nhận diện tài liệu
 
+Xem [Quy trình nhận diện từ toàn ảnh đến từng tài liệu](docs/recognition.md) để chọn khổ, xử lý ảnh chụp màn hình, ảnh đã cắt, góc bo và góc gấp.
+
+**Nếu khung vàng ôm cả màn hình điện thoại**, chọn **CCCD**, bỏ chọn **Ảnh đã cắt sẵn** rồi bấm **Tìm sâu** nếu cần. Khi thấy hai khung, bấm **Tách 2 tài liệu để duyệt**. Trước khi chỉnh tay hoặc tách, có thể chọn **Trở lại kết quả ban đầu**. Trong **Tinh chỉnh nâng cao → Tìm sâu**, chọn **Tắt · dùng kết quả gốc** để dùng thuật toán trước đây. Khung do bước tìm sâu đề xuất luôn cần duyệt.
+
+
 1. Mở **Cài đặt → Quản lý mô hình…** và tải **YOLO11 · Vùng tài liệu** cùng **DocAligner · Bốn góc**. Hai tệp ONNX khoảng 15,6 MB, chưa tính ONNX Runtime. Có thể dùng **Từ tệp…** với đúng hai tệp trong [kho PageScan của 7RPlus](https://huggingface.co/7rplus/pagescan-weights/tree/main). Ứng dụng kiểm tra SHA256 và chạy thử trước khi bật. Mô hình không đi kèm bộ cài.
 2. Trong **Cắt ảnh**, bỏ chọn **Ảnh đã cắt sẵn** và chọn **Tài liệu · tìm vùng và góc**. YOLO11 tìm từng vùng, [DocAligner](https://github.com/DocsaidLab/DocAligner) LCNet100 ước lượng bốn góc riêng cho mỗi vùng. Nếu đã bật Silueta hoặc U²-NetP, ứng dụng còn tách nền từng vùng. OpenCV kiểm tra đường viền và tinh chỉnh trên ảnh vùng có cạnh dài tối đa 2400 px.
 3. Mở **Phân tích khung** để xem điểm vùng, độ khớp giữa các khung và mức hỗ trợ của cạnh yếu nhất. Đây là các chỉ số để duyệt, không phải xác suất cắt đúng. Chỉ xét tối đa 24 vùng mỗi ảnh. Khi cần, kéo góc để chỉnh rồi nhấn **F2**.

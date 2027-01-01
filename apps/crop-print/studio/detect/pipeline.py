@@ -11,7 +11,22 @@ from studio.imaging.files import read_rotated, full_candidate
 def can_auto_save(candidate,threshold=.90):
     return candidate is not None and not candidate.issues and candidate.adj>=threshold
 
-def gather_candidates(image,template_name,model_key='auto',custom=None):
+def gather_candidates(image, template_name, model_key="auto", custom=None, depth="weak"):
+    result = _primary(image, template_name, model_key, custom)
+    if (depth == "off" or model_key not in ("auto", "document", "opencv", "ensemble")
+            or not isinstance(image, np.ndarray) or image.dtype != np.uint8
+            or image.ndim not in (2,3) or min(image.shape[:2]) < 64
+            or (image.ndim == 3 and image.shape[2] not in (3,4))):
+        return result
+    from .refinement import refine
+    try:
+        return refine(image, template_name, result, custom, force=depth == "always")
+    except (cv2.error, DocumentScanError, ValueError, ArithmeticError) as exc:
+        result[1].append(f"Không thể tìm sâu, giữ khung ban đầu. {exc}")
+        return result
+
+
+def _primary(image,template_name,model_key='auto',custom=None):
     if model_key=='manual':return [],['Kéo góc hoặc cạnh để đặt khung.']
     try:
         _ensure_image(image)
@@ -88,7 +103,7 @@ def gather_candidates(image,template_name,model_key='auto',custom=None):
     if warnings:notes.append('Lỗi mô hình: '+warnings[0])
     return cs,notes
 
-def _detect_job(path,template_name,model_key,rot=0,full=False,custom=None):
+def _detect_job(path,template_name,model_key,rot=0,full=False,custom=None,depth="weak"):
     image=read_rotated(path,rot)
     if full:return [full_candidate(image.shape,1.,'Cả ảnh')],[]
-    return gather_candidates(image,template_name,model_key,custom)
+    return gather_candidates(image,template_name,model_key,custom,depth)

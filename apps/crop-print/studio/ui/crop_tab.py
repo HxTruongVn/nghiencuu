@@ -283,6 +283,11 @@ class CropTabWidget(QWidget):
         self.document_status = QLabel()
         self.document_status.setWordWrap(True)
         g1.addWidget(self.document_status, 4, 0, 1, 3)
+        self.deep_button = QPushButton("Tìm sâu")
+        self.deep_button.setToolTip("Tìm khung bên trong, kiểm tra góc bo, gấp và ảnh đã cắt theo khổ đã chọn.")
+        self.deep_button.clicked.connect(self.deep_or_restore)
+        self.deep_button.setEnabled(False)
+        g1.addWidget(self.deep_button, 5, 0, 1, 3)
         self.chk_full = QCheckBox("Ảnh đã cắt sẵn · chỉ đổi kích thước")
         self.chk_full.toggled.connect(lambda _on: self.on_options_changed())
         g1.addWidget(self.chk_full, 6, 0, 1, 3)
@@ -353,6 +358,13 @@ class CropTabWidget(QWidget):
         self.chk_isnet.setToolTip("Dùng riêng IS-Net cho ảnh chưa lưu. Bỏ chọn để trở về tự động.")
         self.chk_isnet.toggled.connect(self.on_options_changed)
         g2.addWidget(self.chk_isnet, 11, 0, 1, 3)
+        self.depth_mode = QComboBox()
+        self.depth_mode.addItem("Chỉ khi khung yếu", "weak")
+        self.depth_mode.addItem("Luôn kiểm tra", "always")
+        self.depth_mode.addItem("Tắt · dùng kết quả gốc", "off")
+        self.depth_mode.currentIndexChanged.connect(self.on_options_changed)
+        g2.addWidget(QLabel("Tìm sâu"), 12, 0)
+        g2.addWidget(self.depth_mode, 12, 1, 1, 2)
         NumberSpin(self.cb_dpi, 50, 10, 2400)
         NumberSpin(self.ed_margin, 1, 0, 50)
         NumberSpin(self.ed_tw, 0.1, 0.5, 200)
@@ -434,6 +446,7 @@ class CropTabWidget(QWidget):
         sess = load_session()
         if sess.get("crop_out_dir"):
             self.ed_out.setText(str(sess["crop_out_dir"]))
+        self.depth_mode.setCurrentIndex(max(0, self.depth_mode.findData(sess.get("crop_depth","weak"))))
         mode = sess.get("crop_mode", "auto")
         if mode not in ("auto", "manual", "opencv", "ensemble", "document"):
             mode = "auto"
@@ -455,6 +468,7 @@ class CropTabWidget(QWidget):
         save_session({
             "crop_out_dir": self.ed_out.text().strip(),
             "crop_mode": self._model_key(),
+            "crop_depth": self.depth_mode.currentData(),
             "crop_template_masklab": self.cb_tmpl.currentText(),
             "crop_dpi": self.cb_dpi.currentText().strip(),
             "crop_margin": self.ed_margin.text().strip(),
@@ -725,7 +739,28 @@ class CropTabWidget(QWidget):
                 return
         self.on_options_changed()
 
-    def request_detect(self, i: int):
+    def deep_or_restore(self):
+        it = self.cur
+        if (not it or self.auto_running or it.detecting or it.document or it.out
+                or self.chk_full.isChecked() or self.cur_img is None):
+            return
+        if it.touched:
+            self._emit_status("Giữ khung đã chỉnh tay.")
+            return
+        if hasattr(it.notes, "previous"):
+            it.cands, it.notes = it.notes.previous
+            it.quad = None
+            it.sel = -1
+            it.touched = False
+            it.state = "review"
+            self.goto(self.idx)
+            self.refresh_row(self.idx)
+            return
+        it.cands = None
+        self.request_detect(self.idx, force=True)
+        self.update_info()
+
+    def request_detect(self, i: int, force=False):
         if not 0 <= i < len(self.items):
             return
         it = self.items[i]
@@ -746,7 +781,10 @@ class CropTabWidget(QWidget):
         gen = self._config_generation
 
         detector = 'isnet' if model=='auto' and self.chk_isnet.isChecked() else model
-        fut = self.pool.submit(_detect_job, it.path, tmpl, detector, it.rot, self.chk_full.isChecked(), custom)
+        depth = "always" if force else self.depth_mode.currentData()
+        fut = self.pool.submit(_detect_job, it.path, tmpl, detector, it.rot, self.chk_full.isChecked(),
+                               custom, "off" if it.touched else depth)
+        fut.deep_requested = force
         fut.rot = it.rot
         fut.add_done_callback(
             lambda f, idx=i, t=tmpl, m=model, s=sid, g=gen: self._sig.detected.emit(s, g, idx, t, m, f)
@@ -775,9 +813,13 @@ class CropTabWidget(QWidget):
         except Exception as exc:
             cands, notes = [], [f"Lỗi: {exc}"]
 
+        if it.touched and hasattr(notes, "previous"):
+            cands, notes = notes.previous
+        if getattr(fut, "deep_requested", False) and not hasattr(notes, "previous"):
+            notes.insert(0, "Không tìm thấy khung phù hợp hơn.")
         it.cands = cands
         it.notes = notes
-        if document_group(cands) and it.state == "new":
+        if (document_group(cands) or hasattr(notes, "previous")) and it.state == "new":
             it.state = "review"
             self.refresh_row(i)
         if cands and not it.touched:
@@ -794,7 +836,9 @@ class CropTabWidget(QWidget):
             self.canvas.update()
             self.update_info()
             self.update_preview()
-            if cands:
+            if getattr(fut, "deep_requested", False) and not hasattr(notes, "previous"):
+                self._emit_status(notes[0])
+            elif cands:
                 bad = ("  ⚠ " + cands[0].issues[0][1]) if cands[0].issues else ""
                 self._emit_status(f"Khung tự động: {cands[0].method} điểm {cands[0].adj:.2f}{bad}")
             else:
@@ -810,6 +854,7 @@ class CropTabWidget(QWidget):
         self.idx = i
         self.split_documents.hide()
         it = self.items[i]
+        self.deep_button.setEnabled(False)
         self._emit_status(f"Đang mở {it.path.name}...")
         try:
             self.cur_img = read_rotated(it.path, it.rot)
@@ -994,8 +1039,16 @@ class CropTabWidget(QWidget):
     def update_info(self):
         it = self.cur
         if it is None or self.cur_img is None:
+            self.deep_button.setEnabled(False)
             self.lbl_info.setText("")
             return
+        restore = hasattr(it.notes, "previous")
+        self.deep_button.setText("Trở lại kết quả ban đầu" if restore else "Tìm sâu")
+        self.deep_button.setEnabled(bool(not it.detecting and not it.document and not it.out
+            and not self.chk_full.isChecked() and not self.chk_isnet.isChecked()
+            and self._model_key() != "manual" and not it.touched and (restore or not document_group(it.cands))
+            and (restore or _expected_aspect(self.cb_tmpl.currentText()) or
+                 (self.ed_tw.text().strip() and self.ed_th.text().strip()))))
         multiple = document_group(it.cands)
         self.split_documents.setVisible(multiple and not it.out)
         if multiple:
@@ -1015,6 +1068,9 @@ class CropTabWidget(QWidget):
                 warn = " ⚠" if cd.issues else ""
                 lines.append(f"{mark}{k + 1}. {cd.method} điểm {cd.adj:.2f}{warn}")
             selected = it.cands[it.sel if 0 <= it.sel < len(it.cands) else 0]
+            if selected.source == "refinement" and not selected.feats["precut"]:
+                support = [selected.feats[f"edge_{i}"] for i in range(4)]
+                lines.append("Cạnh trên / phải / dưới / trái  " + " · ".join(f"{v:.0%}" for v in support))
             if selected.source == "document":
                 f = selected.feats
                 lines.append(f"Vùng {f['box_score']:.0%} · Khớp khung {f['agreement']:.0%} · Cạnh yếu nhất {f['min_support']:.0%}")

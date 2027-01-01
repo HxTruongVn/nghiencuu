@@ -1,0 +1,72 @@
+# Crop Print · Quy trình nhận diện tài liệu
+
+[Quay lại hướng dẫn Crop Print](../README.md)
+
+Khi mở ảnh, hãy xác định **muốn in vật nào**. Một tờ A4 có hai hình căn cước có thể cần in cả trang, hoặc cần tách thành hai ảnh thẻ. Khổ đã chọn giúp phần mềm quyết định nên giữ khung ngoài hay tìm vùng con. Luôn soát phần xem trước trước khi in.
+
+## Chọn cách làm
+
+| Ảnh đầu vào | Thao tác | Kết quả cần kiểm tra |
+|---|---|---|
+| Ảnh đã cắt đúng | Bật **Ảnh đã cắt sẵn** | Dùng toàn ảnh, bỏ qua dò khung. Khổ đích vẫn có thể làm thay đổi kích thước |
+| Ảnh từng xuất trên cùng hồ sơ | Mở lại trong Cắt ảnh | Khi khớp lịch sử, ứng dụng có thể đưa ảnh sang Xếp phôi |
+| Thẻ chụp trên bàn | Chọn **CCCD** | Bốn cạnh ngoài của thẻ |
+| Hai thẻ trên cùng ảnh | Chọn **CCCD**, kiểm tra các khung đánh số | Tách từng tài liệu rồi duyệt từng dòng |
+| Hai mặt thẻ trên màn hình điện thoại | Chọn **CCCD**, bỏ chọn ảnh đã cắt sẵn. Nếu còn thấy khung ngoài, bấm **Tìm sâu** | Hai vùng riêng. Kiểm tra lại cạnh mờ, thanh thông báo và phần bị che |
+| Cần lấy cả trang có hình thẻ | Chọn A4 hoặc khổ trang tương ứng | Giữ trang làm mục tiêu. Nếu máy nhận nhiều vùng rời, kiểm tra lại khung ngoài bằng tay |
+| Cần giữ tỷ lệ tự nhiên | Chọn **Original ratio** | Nhận diện cơ bản, không suy ra khổ thẻ khi chưa có tỷ lệ mục tiêu |
+| Góc bo tròn, gấp hoặc rách nhẹ | Chọn khổ, kiểm tra điểm giao kéo dài của hai cạnh | Giữ kích thước hình học, phần nền ngoài góc bo có thể còn trong ảnh |
+| Mất cả cạnh, trang cong, quá lóa hoặc tài liệu chồng lên nhau | Chỉnh tay hoặc chụp lại | Không dựa vào suy luận để phục dựng nội dung |
+
+## Điều khiển và bảo vệ thao tác
+
+- **Tinh chỉnh nâng cao → Tìm sâu** có ba lựa chọn. **Chỉ khi khung yếu** là mặc định. **Luôn kiểm tra** cho phép xét lại cả khung đơn có điểm cao. **Tắt · dùng kết quả gốc** giữ cách nhận diện trước khi bổ sung bước này. Lựa chọn được ghi nhớ.
+- **Tìm sâu** chạy một lần trên ảnh hiện tại, kể cả khi chế độ tự tìm sâu đang tắt. Cần khổ có tỷ lệ xác định hoặc kích thước ép buộc hợp lệ. Khi đã có đề xuất mới, **Trở lại kết quả ban đầu** khôi phục danh sách và ghi chú cũ trước khi chỉnh hoặc tách.
+- Khung vàng là khung đang chọn, khung phụ có nét đứt. Xem **Phân tích khung** để đọc cảnh báo và mức hỗ trợ từng cạnh. Các khung cùng mô tả một tờ là phương án thay thế. Chỉ có nút **Tách N tài liệu để duyệt** khi phần mềm xác định một nhóm riêng.
+- Bấm nút tách trước khi lưu nếu cần tất cả các mặt. Mỗi dòng có thể chỉnh, xoay, lưu bằng **F2** hoặc bỏ qua bằng **W**. F2 trên ảnh chưa tách chỉ lưu vùng đang chọn.
+- Khung đã chỉnh tay, dòng đã tách, chế độ thủ công, chỉ thử IS-Net và chế độ lấy cả ảnh không tự chạy bước tìm sâu. Bước mới không tự lưu dù hạ ngưỡng điểm.
+
+## Từ toàn ảnh đến từng vùng
+
+~~~mermaid
+flowchart TD
+    A[Ảnh và mục tiêu] --> B{Đã xác nhận dùng cả ảnh?}
+    B -->|Có| C[Giữ toàn ảnh]
+    B -->|Không| D[Nhận diện cơ bản]
+    D --> E{Cần xét thêm?}
+    E -->|Không| F[Giữ kết quả cơ bản]
+    E -->|Có| G[Đo các đường biên trên nhiều vùng]
+    G --> H{Có khung phù hợp hơn?}
+    H -->|Có| I[Đề xuất và giữ kết quả cũ]
+    H -->|Không| J[Kiểm tra dấu hiệu ảnh đã cắt]
+    J -->|Đủ bằng chứng| I
+    J -->|Chưa đủ| F
+    I --> K[Duyệt từng khung]
+    F --> L{Đủ điều kiện lưu loạt?}
+    L -->|Không| K
+    L -->|Có| M[Nắn phối cảnh và xuất]
+    K --> M
+    C --> M
+~~~
+
+1. **Đầu vào.** Đọc ảnh, áp dụng hướng xoay, kiểm tra lịch sử và chỉ định lấy cả ảnh. Phân tích giữ nguyên tệp nguồn. Kích thước ép buộc xác định tỷ lệ cho bước kiểm tra bổ sung nếu đã nhập đủ hai chiều.
+2. **Phát hiện vùng.** OpenCV đo nền, đường bao và đường thẳng. Ở chế độ Tự động hoặc Tài liệu, nếu đã bật mô hình tương ứng, YOLO11 tìm vùng, DocAligner ước lượng góc. Silueta hoặc U²-NetP có thể bổ sung mặt nạ từng vùng. Cài AI trong **Cài đặt → Quản lý mô hình**. Tìm sâu dùng OpenCV và không cần tải thêm mô hình.
+3. **Điểm dừng.** Giữ nhóm đã tách được và khung có điểm cao đủ bằng chứng theo chế độ mặc định. Chỉ xét bổ sung khi có tỷ lệ mục tiêu. Nếu khung mới gần như trùng khung cũ thì giữ kết quả cũ.
+4. **Cạnh và góc.** Trên ảnh thu nhỏ có cạnh dài tối đa 1280 px, tìm cả đường bao ngoài lẫn đường bao bên trong. Khớp bốn đoạn thẳng chính, bỏ qua đoạn cong hoặc đường chéo ngắn. Giao điểm là góc hình học. Kiểm tra độ lồi, diện tích, tỷ lệ, méo và vị trí, sau đó tinh chỉnh trên ảnh tối đa 2200 px. Đo từng cạnh độc lập. Không tô lại góc, không tạo chữ, khuôn mặt hoặc QR.
+5. **Vùng con.** Với CCCD, xét các tứ giác tách rời có kích thước tương đồng. Khi viền bị đứt trên màn hình dài, đối chiếu các đoạn ngang, cạnh bên, khoảng cách và độ thẳng hàng của hai thẻ. Có thể xét cả màn hình xoay ngang. Phần suy từ tỷ lệ phải được duyệt. Đây là một lượt bổ sung có giới hạn, chưa phân tích đệ quy hay xác minh nội dung thẻ.
+6. **Ảnh cắt sẵn từ nguồn khác.** Nếu không có đường bao mục tiêu tốt hơn, kiểm tra độ lệch tỷ lệ tối đa 2,2%, phân bố chi tiết và dấu hiệu còn viền. Nền trống đúng tỷ lệ không đủ điều kiện. Chỉ đề xuất toàn ảnh để duyệt.
+7. **Chấm điểm và lưu.** Khung AI tài liệu dùng 25% điểm vùng, 40% mức khớp các nguồn và 35% mức hỗ trợ của cạnh yếu nhất. Khung tìm sâu dùng điểm hình học riêng, tối đa 0,85. Điểm không phải xác suất. Cảnh báo chặn lưu tự động. Ảnh đã xác nhận được nắn, đổi kích thước và DPI theo yêu cầu, rồi lưu hoặc đưa sang Xếp phôi.
+
+## Kiểm thử và giới hạn
+
+Trong bản mã nguồn, chạy từ apps/crop-print sau khi cài requirements-dev.txt.
+
+~~~text
+python -m pytest -q tests/test_refinement.py tests/test_documents.py tests/test_document_ai.py
+python -m tools.benchmark --model opencv --output opencv.json
+python -m tools.benchmark --model document --output document.json
+~~~
+
+Để đo chế độ Tài liệu, bật cả YOLO11 và DocAligner. Kiểm tra số vùng thiếu, thừa, độ giao nhau, sai số góc và số lần tự lưu sai. So sánh chế độ mặc định với Tắt trên cùng ảnh. Thử thêm nhiều kích thước, nền phức tạp, thẻ chồng nhau, góc mất và màn hình khác nhau. Không đưa ảnh giấy tờ thật hay nhãn chứa thông tin cá nhân lên GitHub.
+
+Mã điều phối nằm ở studio/detect/pipeline.py, kiểm tra bổ sung ở studio/detect/refinement.py, giao diện ở studio/ui/crop_tab.py. Bộ mẫu nhân tạo không đại diện cho mọi ảnh thực tế. Các hướng phát triển còn lại gồm xác định chiều đọc tự động, nắn trang cong, phân biệt mặt trước và mặt sau theo nội dung, hiệu chỉnh điểm trên ảnh thực tế và huấn luyện mô hình riêng. Hiện người dùng vẫn phải kiểm tra hướng và thứ tự hai mặt.
