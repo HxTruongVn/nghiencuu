@@ -72,6 +72,8 @@ Silueta và U²-NetP từ @rmbg/model-silueta và @rmbg/model-u2netp 0.0.1. IS-N
 
 Xem [Quy trình nhận diện từ toàn ảnh đến từng tài liệu](docs/recognition.md) để chọn khổ, xử lý ảnh chụp màn hình, ảnh đã cắt, góc bo và góc gấp.
 
+**Kiểm tra nền** chạy trong Tìm sâu với khung yếu. Ứng dụng đo tỷ lệ màu nền trong khung, so sánh hai phía từng cạnh và thử thu vào hoặc mở rộng. Xem tỷ lệ trước và sau ở **Phân tích khung**. Đề xuất mới luôn cần duyệt và có thể quay lại khung cũ trước khi sửa tay.
+
 **Nếu khung chỉ ôm bảng trên giấy hoặc lấy dư túi đựng**, giữ **Original ratio** và bấm **Tìm sâu**. Kiểm tra đầu trang, cuối trang và hai cạnh trước khi lưu. Khung **Mép trang** luôn cần duyệt. Xem [quy trình nhận diện](docs/recognition.md) hoặc nhấn **F1** trong ứng dụng để xem phím tắt.
 
 **Nếu khung vàng ôm cả màn hình điện thoại**, chọn **CCCD**, bỏ chọn **Ảnh đã cắt sẵn** rồi bấm **Tìm sâu** nếu cần. Khi thấy hai khung, bấm **Tách 2 tài liệu để duyệt**. Trước khi chỉnh tay hoặc tách, có thể chọn **Trở lại kết quả ban đầu**. Trong **Tinh chỉnh nâng cao → Tìm sâu**, chọn **Tắt · dùng kết quả gốc** để dùng thuật toán trước đây. Khung do bước tìm sâu đề xuất luôn cần duyệt.

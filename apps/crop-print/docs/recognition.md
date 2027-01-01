@@ -35,7 +35,9 @@ flowchart TD
     B -->|Không| D[Nhận diện cơ bản]
     D --> E{Cần xét thêm?}
     E -->|Không| F[Giữ kết quả cơ bản]
-    E -->|Có| T{Biết tỷ lệ mục tiêu?}
+    E -->|Có| N{Kiểm tra nền tìm được khung tốt hơn?}
+    N -->|Có| I
+    N -->|Không| T{Biết tỷ lệ mục tiêu?}
     T -->|Có| G[Đo các đường biên trên nhiều vùng]
     T -->|Không| P{Đủ bằng chứng về mép trang?}
     P -->|Có| I
@@ -60,6 +62,18 @@ flowchart TD
 5. **Vùng con.** Với CCCD, xét các tứ giác tách rời có kích thước tương đồng. Khi viền bị đứt trên màn hình dài, đối chiếu các đoạn ngang, cạnh bên, khoảng cách và độ thẳng hàng của hai thẻ. Có thể xét cả màn hình xoay ngang. Phần suy từ tỷ lệ phải được duyệt. Đây là một lượt bổ sung có giới hạn, chưa phân tích đệ quy hay xác minh nội dung thẻ.
 6. **Ảnh cắt sẵn từ nguồn khác.** Nếu không có đường bao mục tiêu tốt hơn, kiểm tra độ lệch tỷ lệ tối đa 2,2%, phân bố chi tiết và dấu hiệu còn viền. Nền trống đúng tỷ lệ không đủ điều kiện. Chỉ đề xuất toàn ảnh để duyệt.
 7. **Chấm điểm và lưu.** Khung AI tài liệu dùng 25% điểm vùng, 40% mức khớp các nguồn và 35% mức hỗ trợ của cạnh yếu nhất. Khung tìm sâu dùng điểm hình học riêng, tối đa 0,85. Điểm không phải xác suất. Cảnh báo chặn lưu tự động. Ảnh đã xác nhận được nắn, đổi kích thước và DPI theo yêu cầu, rồi lưu hoặc đưa sang Xếp phôi.
+
+## Kiểm tra tỷ lệ nền trong khung
+
+Bước này chạy trong **Tìm sâu** khi khung đầu có cảnh báo hoặc dưới 0,80 điểm. Áp dụng cho cả Original ratio và khổ đã chọn. Giữ nguyên nhóm nhiều tài liệu và các trường hợp bỏ qua Tìm sâu ở trên. Chế độ **Tự động** không cần chuyển sang **Tổng hợp · bỏ phiếu** để dùng bước này.
+
+1. Lấy mẫu lưới 24 × 24 trong tứ giác. Lấy thêm một lưới ở vùng giữa rộng 78% mỗi chiều để chọn tối đa ba nhóm màu phổ biến trong không gian Lab, hạn chế ảnh hưởng của viền ngoài. Nếu dưới 48% số mẫu hợp lệ thuộc các nhóm đó, chuyển sang quy trình cũ. Đây là ước lượng diện tích theo màu, có thể gồm cả vùng in.
+2. So sánh các dải trong và ngoài tại 48 vị trí dọc mỗi cạnh, tránh hai đầu bo hoặc gấp. Đo cả độ khác màu và tỷ lệ điểm giống nền giấy. Không tính vùng nằm ngoài ảnh là nền. Khi thiếu dữ liệu ngoài, chỉ dùng dải trong để nghi ngờ lấy dư, rồi kiểm chứng ở vị trí mới.
+3. Nếu có sẵn bốn góc DocAligner, thử lại chúng trước. Với một hoặc hai cạnh yếu, dò song song theo cả hai hướng, giữ các đường còn lại rồi lấy giao điểm. Nếu nền giấy tiếp diễn qua ít nhất ba cạnh hoặc thấy nền lạ sát biên ảnh dài, thử tìm mép trang bằng OpenCV. Bước này dùng lại dữ liệu có sẵn, không gọi thêm mô hình.
+4. Đo lại tỷ lệ nền theo cùng bảng màu. So sánh chuyển màu ở cạnh mới, kiểm tra cạnh mạnh, độ chồng lấp và tỷ lệ khổ nếu có. Tỷ lệ nền có thể giảm khi mở rộng từ một ô bảng trống ra cả trang có chữ. Màu tương đồng riêng lẻ chưa đủ để đổi khung.
+5. Khi có đề xuất, **Phân tích khung** hiển thị tỷ lệ nền trước và sau. Hai số này không phải độ chính xác. Kiểm tra các dòng sát mép, chọn **Trở lại kết quả ban đầu** nếu cần. Khung mới luôn cần duyệt. Khi chưa đủ bằng chứng, tiếp tục quy trình theo khổ hoặc mép trang.
+
+Các ngưỡng trên là giá trị thực nghiệm. Giấy cùng màu với bàn, ánh sáng loang, nhiều tờ chồng nhau hoặc nền in phức tạp có thể gây nhầm lẫn. Không thể khôi phục phần đã nằm ngoài ảnh.
 
 ## Khi bảng bên trong hoặc túi đựng che lẫn mép trang
 

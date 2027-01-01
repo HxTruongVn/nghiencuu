@@ -124,6 +124,7 @@ def _region(image, box, confidence, corner_net, mask_model, template):
     score = .25 * (confidence or 0.) + .40 * agreement + .35 * min(support)
     return Candidate(quad, score, " + ".join(estimates), adj=score, issues=issues,
                      voters=list(estimates), source="document",
+                     corner_hint=estimates["DocAligner"] + offset if "DocAligner" in estimates else None,
                      feats={"box_score": confidence or 0., "agreement": agreement,
                             "min_support": min(support)})
 

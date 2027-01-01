@@ -192,6 +192,19 @@ def refine(image, template, previous, custom=None, force=False, use_ai=False):
     first = original[0] if original else None
     if first and not force and not first.issues and first.adj >= .90:
         return previous
+    if first and (first.issues or first.adj < .80) and (ratio or template == "Original ratio"):
+        from .paper import inspect_paper
+        checked = inspect_paper(image, first, ratio)
+        if checked:
+            points, method, before, after = checked
+            message = f"Nền trong khung {before:.0%} → {after:.0%}. Kiểm tra mép trước khi lưu."
+            issues = [("review", message)]
+            if (points < 2).any() or (points > [image.shape[1]-3, image.shape[0]-3]).any():
+                issues.append(("rim", "Trang sát mép ảnh, có thể thiếu một phần tài liệu."))
+            proposal = Candidate(points, 0., method + " · kiểm tra nền", source="page",
+                                 issues=issues, feats=dict(paper_before=float(before),
+                                                           paper_after=float(after)))
+            return [proposal], Suggestions("Đã đối chiếu nền hai phía của từng cạnh.", previous)
     if not ratio:
         if template != "Original ratio" or (not force and first and first.adj >= .80):
             return previous
