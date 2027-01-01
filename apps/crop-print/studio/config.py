@@ -19,7 +19,7 @@ TEMPLATE_RATIOS: dict[str, float] = {
     name: dims[0] / dims[1] for name, dims in TEMPLATE_DIMENSIONS_MM.items()
 }
 
-SUPPORTED_EXTENSIONS = {
+OUTPUT_EXTENSIONS = {
     ".jpg",
     ".jpeg",
     ".png",
@@ -28,6 +28,12 @@ SUPPORTED_EXTENSIONS = {
     ".tiff",
     ".webp",
 }
+
+RAW_EXTENSIONS = {".cr2", ".cr3", ".nef", ".arw", ".dng", ".raf", ".orf", ".rw2"}
+SUPPORTED_EXTENSIONS = OUTPUT_EXTENSIONS | RAW_EXTENSIONS | {
+    ".pdf", ".heic", ".heif", ".avif", ".gif", ".psd",
+}
+CROP_FILTER = "Ảnh và tài liệu (" + " ".join("*" + ext for ext in sorted(SUPPORTED_EXTENSIONS)) + ")"
 
 # Dữ liệu huấn luyện ghi lại từ các lần bạn xác nhận khung (Cắt & lưu)
 DATASET_DIR = Path.home() / "HxTruong_Dataset"

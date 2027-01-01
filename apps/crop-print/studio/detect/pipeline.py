@@ -110,4 +110,11 @@ def _primary(image,template_name,model_key='auto',custom=None):
 def _detect_job(path,template_name,model_key,rot=0,full=False,custom=None,depth="weak"):
     image=read_rotated(path,rot)
     if full:return [full_candidate(image.shape,1.,'Cả ảnh')],[]
+    # Keep the whole printed page in Auto. Explicit detectors and deep search
+    # remain available for scans with several documents on a single page.
+    from studio.imaging.readers import SourcePage
+    if isinstance(path, SourcePage) and path.path.suffix.lower() == ".pdf" and model_key == "auto" and depth != "always":
+        page = full_candidate(image.shape, 0., "Toàn trang PDF")
+        page.issues = [("review", "Duyệt trang PDF hoặc chọn Tìm sâu để tìm tài liệu bên trong.")]
+        return [page], [page.issues[0][1]]
     return gather_candidates(image,template_name,model_key,custom,depth)

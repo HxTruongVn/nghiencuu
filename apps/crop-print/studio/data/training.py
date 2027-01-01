@@ -12,7 +12,7 @@ from studio.detect.geometry import order_points, quad_iou
 
 def log_training_sample(dataset_dir: Path, src_path: Path, img: np.ndarray, quad: np.ndarray, *,
                         template: str, touched: bool, cands: list, model_key: str,
-                        group_id="", group_size=0, document=0, rotation=0) -> Path:
+                        group_id="", group_size=0, document=0, rotation=0, page_number=0) -> Path:
     """Ghi ảnh (thu nhỏ) + 4 góc bạn đã xác nhận ra `dataset_dir` để sau này huấn luyện mô hình riêng.
     images/<tên>.jpg + labels/<tên>.json (toạ độ theo ảnh đã thu nhỏ). Lưu lại cùng tên sẽ ghi đè (không trùng lặp)."""
     if group_id:
@@ -31,7 +31,8 @@ def log_training_sample(dataset_dir: Path, src_path: Path, img: np.ndarray, quad
     sx, sy = small.shape[1] / w, small.shape[0] / h
     scale_xy = np.array([sx, sy], dtype=np.float32)
     key = hashlib.sha1(f"{Path(src_path).resolve()}|{w}x{h}".encode("utf-8", "ignore")).hexdigest()[:8]
-    stem = f"{re.sub(r'[^0-9A-Za-z_-]+', '_', Path(src_path).stem)[:40]}_{key}"
+    page_suffix = f"_p{page_number:03d}" if page_number else ""
+    stem = f"{re.sub(r'[^0-9A-Za-z_-]+', '_', Path(src_path).stem)[:40]}_{key}{page_suffix}"
     img_dir, lab_dir = dataset_dir / "images", dataset_dir / "labels"
     img_dir.mkdir(parents=True, exist_ok=True)
     lab_dir.mkdir(parents=True, exist_ok=True)
@@ -62,7 +63,7 @@ def log_training_sample(dataset_dir: Path, src_path: Path, img: np.ndarray, quad
         "schema_version": 2,
         "detector": (best.source or model_key) if best else model_key,
         "image": f"images/{stem}.jpg",
-        "source": Path(src_path).name,
+        "source": Path(src_path).name, "page_suffix": page_suffix,
         "width": int(small.shape[1]), "height": int(small.shape[0]),
         "orig_width": int(w), "orig_height": int(h), "scale": round(float(s), 6),
         "scale_xy": [sx, sy],

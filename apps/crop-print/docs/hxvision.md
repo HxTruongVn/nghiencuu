@@ -99,3 +99,50 @@ Mỗi lượt gồm 11 tình huống, 8 ảnh có nhãn. Kiểm tra quyết đ�
 ## Phạm vi tiếp theo
 
 Giữ nguyên đường hỗ trợ tùy chọn rembg trong detect/optional_models.py. Bản đồ toàn ảnh dùng chung, khoanh vùng có ngữ cảnh ngoài khung, học từ Delete, điều phối nhiều nguồn cùng vai trò, kho chung cho ứng dụng khác và tách thành gói độc lập là các phần chưa triển khai. Không thay đổi Photo Master hoặc NaChance trong giai đoạn này.
+
+## Bộ đọc trong tab Cắt ảnh
+
+Chọn **Mở ảnh**, mở thư mục, kéo thả vào Cắt ảnh hoặc truyền đường dẫn khi khởi động. Dùng **Original ratio** để giữ tỷ lệ. Chọn **Ảnh đã cắt sẵn** nếu muốn lấy trọn từng trang. Sau khi lưu, dùng **Sang Xếp phôi** để dàn các ảnh JPG kết quả. Tab Xếp phôi trực tiếp vẫn dùng danh sách định dạng ảnh ban đầu.
+
+| Nguồn | Cách đọc | Giới hạn |
+| --- | --- | --- |
+| JPEG, BMP, PNG, WebP | Áp dụng hướng EXIF, chuyển RGB | Vùng trong suốt ghép nền trắng, bộ đọc giữ riêng Alpha |
+| HEIC, HEIF, AVIF | Lấy ảnh chính qua bộ giải mã tương ứng | RGB 8 bit, không giữ HDR hoặc chuỗi ảnh |
+| GIF, WebP động | Dùng khung đầu | Không trích hoạt ảnh |
+| DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 | Tùy chọn rawpy, cân bằng trắng máy ảnh, RGB 8 bit | Tùy mẫu máy LibRaw hỗ trợ. Đã thử dữ liệu DNG mô phỏng |
+| PSD | Đọc bản tổng hợp tương thích Pillow | Không lấy từng lớp, không hỗ trợ PSB |
+| TIFF | Một dòng cho mỗi trang | Tối đa 500 trang mỗi tệp |
+| PDF | Dựng từng trang bằng PDFium ở 300 DPI | Tối đa 500 trang, không mở khóa PDF, không trích văn bản, không giữ vector |
+
+Để đọc RAW, chạy `python -m pip install -r requirements-raw.txt` bằng Python của môi trường đang chạy ứng dụng. Nếu dùng trình khởi chạy Windows, cần cài vào đúng môi trường .venv tương ứng. Gói nền không tự tải rawpy. Để chạy bài thử DNG, cài thêm tifffile ở môi trường kiểm thử.
+
+Với PDF, chế độ **Tự động** mặc định đề xuất cả trang để duyệt. Nếu trang có nhiều thẻ, dùng **Tìm sâu**, chọn bộ nhận diện cụ thể hoặc vẽ vùng rồi tìm bên trong. Tùy chọn **Luôn kiểm tra** chạy nhận diện trực tiếp. DPI dựng PDF độc lập với DPI xuất. Các tệp hỏng hiện dòng lỗi. Mỗi ảnh sau giải mã cần ít nhất 20 pixel mỗi cạnh và tối đa 120 megapixel.
+
+### Luồng xử lý
+
+1. Trong `studio/imaging/readers.py`, `pages()` liệt kê trang, mỗi `SourcePage` giữ đường dẫn, chỉ số từ 0 và tổng trang. Hàng đợi chỉ giữ tham chiếu. PDFium dùng khóa chung để tránh đọc đồng thời.
+2. `decode()` trả về `DecodedPage` gồm ảnh RGB, định dạng, DPI và Alpha nếu có. `read_image()` chuyển sang BGR cho OpenCV. DPI và Alpha chưa tham gia chấm điểm cạnh. Không đổi trọng số AI.
+3. Xem trước, nhận diện nền, xoay, tách nhiều tài liệu và lưu đều dùng cùng chỉ số trang. Ví dụ trang 2, tài liệu 1 tạo `hoso_p002_doc01_cropped.jpg`. Tệp một trang giữ cách đặt tên cũ. Nếu bật ghi dữ liệu huấn luyện, mỗi trang có hậu tố riêng để tránh ghi đè.
+4. Khi thêm định dạng, cập nhật `SUPPORTED_EXTENSIONS`, bộ đọc và bài thử. Giữ `OUTPUT_EXTENSIONS` riêng. Kiểm tra bằng `python -m pytest -q tests/test_readers.py` từ thư mục ứng dụng sau khi cài requirements-dev.txt.
+
+### Cài RAW cho bản Windows dùng Crop_print.exe
+
+Chạy ứng dụng một lần để tạo môi trường, đóng ứng dụng rồi mở PowerShell tại thư mục có Crop_print.exe. Đoạn sau xác định đúng môi trường theo hai tệp requirements như trình khởi chạy trong bootstrap/main.go.
+
+```powershell
+$first = (Get-FileHash -Algorithm SHA256 .\requirements-windows.txt).Hash
+$second = (Get-FileHash -Algorithm SHA256 .\requirements.txt).Hash
+$bytes = [Text.Encoding]::UTF8.GetBytes(($first + $second).ToLowerInvariant())
+$hash = [Security.Cryptography.SHA256]::Create()
+$id = [BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-', '').Substring(0,12).ToLowerInvariant()
+$hash.Dispose()
+$python = Join-Path $env:LOCALAPPDATA "HxTruong\Crop_print\.venv-$id\Scripts\python.exe"
+if (!(Test-Path $python)) { throw "Hãy mở Crop_print.exe một lần trong đúng thư mục bản mới." }
+& $python -I -m pip install --only-binary=:all: -r .\requirements-raw.txt
+```
+
+Sau khi cài thành công, mở lại Crop Print. Nếu bản cập nhật thay đổi các thư viện nền, trình khởi chạy sẽ tạo môi trường khác và có thể cần cài lại RAW.
+
+### Kiểm thử bộ đọc ngày 01/01/2027
+
+[GitHub Actions trên Windows và Ubuntu](https://github.com/HxTruongVn/nghiencuu/actions/runs/53156210294) dùng Python 3.12, Qt offscreen. Mỗi hệ điều hành đạt 149 bài, bỏ qua 24, tạo và kiểm tra ZIP thành công. Bộ thử mới gồm 15 bài với dữ liệu tạo tại chỗ, gồm PDF và TIFF hai trang khác màu, Alpha, HEIC, AVIF, PSD tổng hợp, DNG mô phỏng, tệp lỗi, số trang, ghi nhãn và xuất JPG. Đã kiểm tra bảng cài đặt Xếp phôi ở 1040 × 660. Chưa thử tệp RAW từ từng máy ảnh, PDF có biểu mẫu phức tạp hoặc máy in vật lý.

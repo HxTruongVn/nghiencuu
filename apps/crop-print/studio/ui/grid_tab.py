@@ -153,6 +153,23 @@ class SlotPreviewWidget(QWidget):
         painter.drawPixmap(ox, oy, self._pixmap)
 
 
+class SettingsScroll(QScrollArea):
+    """Reserve room for the form when Windows fonts or scroll bars change."""
+    def __init__(self):
+        super().__init__()
+        self.horizontalScrollBar().rangeChanged.connect(self._fit_form)
+
+    def _fit_form(self, minimum, maximum):
+        if maximum > minimum and self.isVisible():
+            needed = self.width() + maximum - minimum
+            self.setMinimumWidth(min(needed, self.maximumWidth()))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        bar = self.horizontalScrollBar()
+        self._fit_form(bar.minimum(), bar.maximum())
+
+
 class SlotGridTabWidget(QWidget):
     def __init__(self, get_cropped=None, parent=None):
         super().__init__(parent)
@@ -351,10 +368,10 @@ class SlotGridTabWidget(QWidget):
         splitter.addWidget(center)
 
         # RIGHT: paper/grid/output/print settings and primary actions.
-        settings_scroll = QScrollArea()
+        settings_scroll = SettingsScroll()
         settings_scroll.setWidgetResizable(True)
         settings_scroll.setMinimumWidth(300)
-        settings_scroll.setMaximumWidth(430)
+        settings_scroll.setMaximumWidth(460)
         settings_root = QWidget()
         settings_root.setObjectName("settings")
         settings_lay = QVBoxLayout(settings_root)

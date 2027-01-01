@@ -8,8 +8,8 @@ from typing import Optional
 import cv2
 import numpy as np
 from PIL import Image
-from PIL import ImageOps
-from studio.config import MAX_OUTPUT_DIMENSION, MAX_OUTPUT_PIXELS, MAX_SOURCE_PIXELS, SUPPORTED_EXTENSIONS, TEMPLATE_DIMENSIONS_MM
+from studio.imaging.readers import SourcePage, decode
+from studio.config import MAX_OUTPUT_DIMENSION, MAX_OUTPUT_PIXELS, OUTPUT_EXTENSIONS, TEMPLATE_DIMENSIONS_MM
 from studio.detect.geometry import Candidate, _ensure_image, order_points
 from studio.detect.types import DocumentScanError
 
@@ -132,30 +132,9 @@ def crop_and_warp(
     return result
 
 
-def read_image(path: str | Path) -> np.ndarray:
-    image_path = Path(path)
-    if not image_path.is_file():
-        raise DocumentScanError(f"Không tìm thấy file ảnh: {image_path}")
-    if image_path.suffix.lower() not in SUPPORTED_EXTENSIONS:
-        raise DocumentScanError("Định dạng ảnh chưa được hỗ trợ.")
-
-    try:
-        with Image.open(image_path) as pil:
-            width, height = pil.size
-            if width < 20 or height < 20:
-                raise DocumentScanError("Ảnh quá nhỏ để xử lý.")
-            if width * height > MAX_SOURCE_PIXELS:
-                raise DocumentScanError(
-                    f"Ảnh nguồn {width}×{height}px vượt giới hạn {MAX_SOURCE_PIXELS / 1_000_000:.0f} MP."
-                )
-            pil = ImageOps.exif_transpose(pil)
-            rgb = np.asarray(pil.convert("RGB"), dtype=np.uint8)
-        image = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-    except DocumentScanError:
-        raise
-    except Exception as exc:
-        raise DocumentScanError(f"Không thể đọc ảnh: {exc}") from exc
-
+def read_image(path: str | Path | SourcePage) -> np.ndarray:
+    page = decode(path)
+    image = cv2.cvtColor(np.asarray(page.image, dtype=np.uint8), cv2.COLOR_RGB2BGR)
     _ensure_image(image)
     return image
 
@@ -194,7 +173,7 @@ def write_image(path: str | Path, image: np.ndarray, dpi: int = 300) -> None:
     output_path = Path(path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     extension = output_path.suffix.lower() or ".jpg"
-    if extension not in SUPPORTED_EXTENSIONS:
+    if extension not in OUTPUT_EXTENSIONS:
         raise DocumentScanError("Định dạng file đầu ra chưa được hỗ trợ.")
 
     try:

@@ -42,7 +42,8 @@ from PySide6.QtWidgets import QWidget
 from PySide6.QtWidgets import QHeaderView
 from PySide6.QtWidgets import QAbstractItemView
 from studio.data.crop_history import remember_crop, split_reopened_crops
-from studio.config import DATASET_DIR, SUPPORTED_EXTENSIONS, TEMPLATE_DIMENSIONS_MM
+from studio.imaging.readers import SourcePage, pages
+from studio.config import CROP_FILTER, DATASET_DIR, SUPPORTED_EXTENSIONS, TEMPLATE_DIMENSIONS_MM
 from studio.data.storage import load_session, save_session
 from studio.data.training import log_training_sample
 from studio.detect.geometry import _expected_aspect, default_quad, quad_issues
@@ -86,6 +87,17 @@ class CropItem:
     group_id: str = ""
     group_size: int = 0
     frames: Optional[list] = None
+    page: int = 0
+    page_count: int = 1
+    source_error: str = ""
+
+    @property
+    def source(self):
+        return SourcePage(self.path, self.page, self.page_count)
+
+    @property
+    def display_name(self):
+        return self.source.label + self.path.name
 
 
 class _CropSignals(QObject):
@@ -554,7 +566,14 @@ class CropTabWidget(FrameTools, QWidget):
         self.auto_running = False
         self.refresh_model_state()
         self.btn_stop_auto.setEnabled(False)
-        self.items = [CropItem(Path(f)) for f in files]
+        self.items = []
+        for f in files:
+            try:
+                sources = pages(f)
+            except Exception as exc:
+                self.items.append(CropItem(Path(f), state="error", source_error=str(exc), cands=[]))
+                continue
+            self.items.extend(CropItem(s.path, page=s.index, page_count=s.count) for s in sources)
         self.idx = -1
         if not self.ed_out.text().strip():
             self.ed_out.setText(str(base / "cropped"))
@@ -572,7 +591,7 @@ class CropTabWidget(FrameTools, QWidget):
 
     def open_files(self, *, force_crop=False):
         fs, _ = QFileDialog.getOpenFileNames(
-            self, "Chọn ảnh", "", "Ảnh (*.jpg *.jpeg *.png *.bmp *.tif *.tiff *.webp)"
+            self, "Chọn ảnh hoặc tài liệu", "", CROP_FILTER
         )
         if fs:
             ordered = sorted((Path(f) for f in fs), key=lambda p: natural_key(p.name))
@@ -801,7 +820,7 @@ class CropTabWidget(FrameTools, QWidget):
         if not 0 <= i < len(self.items):
             return
         it = self.items[i]
-        if it.cands is not None or it.detecting:
+        if it.source_error or it.cands is not None or it.detecting:
             return
         if self._model_key()=="manual" and not self.chk_full.isChecked():
             it.cands = []
@@ -819,7 +838,7 @@ class CropTabWidget(FrameTools, QWidget):
 
         detector = 'isnet' if model=='auto' and self.chk_isnet.isChecked() else model
         depth = "always" if force else self.depth_mode.currentData()
-        fut = self.pool.submit(_detect_job, it.path, tmpl, detector, it.rot, self.chk_full.isChecked(),
+        fut = self.pool.submit(_detect_job, it.source, tmpl, detector, it.rot, self.chk_full.isChecked(),
                                custom, "off" if it.touched else depth)
         fut.deep_requested = force
         fut.rot = it.rot
@@ -908,15 +927,19 @@ class CropTabWidget(FrameTools, QWidget):
         self.split_documents.hide()
         it = self.items[i]
         self.deep_button.setEnabled(False)
-        self._emit_status(f"Đang mở {it.path.name}...")
+        self._emit_status(f"Đang mở {it.display_name}...")
         try:
-            self.cur_img = read_rotated(it.path, it.rot)
+            if it.source_error:
+                raise DocumentScanError(it.source_error)
+            self.cur_img = read_rotated(it.source, it.rot)
         except DocumentScanError as exc:
             it.state = "error"
             self.cur_img = None
             self.canvas.set_image_data(None, None, [], -1)
+            self.update_preview()
+            self.update_info()
             self.refresh_row(i)
-            self._emit_status(f"Không mở được {it.path.name}: {exc}")
+            self._emit_status(f"Không mở được {it.display_name}: {exc}")
             return
 
         if it.quad is None:
@@ -953,7 +976,7 @@ class CropTabWidget(FrameTools, QWidget):
                 return
             quads[matches[0]] = it.quad.copy()
         group_id = uuid4().hex
-        rows = [CropItem(it.path, group_id=group_id, group_size=len(quads), state="review", quad=q, cands=[], touched=True,
+        rows = [CropItem(it.path, page=it.page, page_count=it.page_count, group_id=group_id, group_size=len(quads), state="review", quad=q, cands=[], touched=True,
                          rot=it.rot, document=n, notes=[f"Tài liệu {n}/{len(quads)} · kiểm tra trước khi lưu"])
                 for n, q in enumerate(quads, 1)]
         # Pending jobs carry old row numbers. Invalidate them before moving the queue.
@@ -1011,8 +1034,8 @@ class CropTabWidget(FrameTools, QWidget):
                 n_item = QTableWidgetItem(str(i + 1))
                 n_item.setData(Qt.ItemDataRole.UserRole, i)
                 prefix = f"[{it.document}] " if it.document else ""
-                name_item = QTableWidgetItem(prefix + it.path.name)
-                name_item.setToolTip(prefix + str(it.path))
+                name_item = QTableWidgetItem(prefix + it.display_name)
+                name_item.setToolTip(prefix + it.source.label + str(it.path))
                 name_item.setData(Qt.ItemDataRole.UserRole, i)
                 st_item = QTableWidgetItem(STATE_TEXT[it.state])
                 st_item.setData(Qt.ItemDataRole.UserRole, i)
@@ -1111,7 +1134,7 @@ class CropTabWidget(FrameTools, QWidget):
             self.split_documents.setText(f"Tách {len(self.group_frames())} tài liệu để duyệt")
         H, W = self.cur_img.shape[:2]
         fm = self.lbl_info.fontMetrics()
-        short_name = fm.elidedText(it.path.name, Qt.TextElideMode.ElideMiddle, 220)
+        short_name = fm.elidedText(it.display_name, Qt.TextElideMode.ElideMiddle, 220)
         lines = [f"{self.idx + 1}/{len(self.items)}  {short_name}  ({W}x{H}px)"]
         frames = it.frames or it.cands or []
         if it.cands is None and not it.touched:
@@ -1244,7 +1267,7 @@ class CropTabWidget(FrameTools, QWidget):
         out_dir = Path(txt) if txt else it.path.parent / "cropped"
         out_dir.mkdir(parents=True, exist_ok=True)
         suffix = f"_doc{it.document:02d}" if it.document else ""
-        out = unique_output_path(out_dir / f"{it.path.stem}{suffix}_cropped.jpg")
+        out = unique_output_path(out_dir / f"{it.path.stem}{it.source.suffix}{suffix}_cropped.jpg")
         write_image(out, res, dpi=dpi)
         try:
             remember_crop(out, template=self.cb_tmpl.currentText(), dpi=dpi)
@@ -1296,7 +1319,7 @@ class CropTabWidget(FrameTools, QWidget):
                                     template=self.cb_tmpl.currentText(), touched=it.touched,
                                     cands=it.cands or [], model_key=self._model_key(),
                                     group_id=it.group_id, group_size=it.group_size,
-                                    document=it.document, rotation=it.rot)
+                                    document=it.document, rotation=it.rot, page_number=it.page + 1 if it.page_count > 1 else 0)
             except Exception as exc:  # lỗi ghi dữ liệu không được chặn việc cắt ảnh
                 log_note = f" (không ghi được dữ liệu huấn luyện: {exc})"
         self.last_quad = it.quad.copy()
@@ -1371,7 +1394,7 @@ class CropTabWidget(FrameTools, QWidget):
             best = it.cands[0] if it.cands else None
             if can_auto_save(best, self.threshold()):
                 try:
-                    self._save_item(it, read_rotated(it.path, it.rot), best.quad)
+                    self._save_item(it, read_rotated(it.source, it.rot), best.quad)
                     it.state = "auto"
                 except (DocumentScanError, cv2.error, OSError, ValueError):
                     it.state = "review"
