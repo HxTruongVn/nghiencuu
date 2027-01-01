@@ -82,6 +82,13 @@ class Settings:
     margin_top: float | None = None
     margin_right: float | None = None
     margin_bottom: float | None = None
+    # Optional distribution axes; manual gaps are retained while disabled.
+    spread_x: bool = False
+    spread_y: bool = False
+    odd_cols: bool = True
+    even_cols: bool = True
+    odd_rows: bool = True
+    even_rows: bool = True
 
     def margins(self) -> tuple[float, float, float, float]:
         return tuple(self.margin if v is None else v for v in (
@@ -89,6 +96,9 @@ class Settings:
 
 
 def validate_settings(s: Settings) -> None:
+    if not all(isinstance(getattr(s, field), bool) for field in
+               ("spread_x", "spread_y", "odd_cols", "even_cols", "odd_rows", "even_rows")):
+        raise ValueError("Chế độ giãn và bật/tắt hàng cột phải là giá trị bật/tắt.")
     numeric_values = (s.slot_w, s.slot_h, s.margin, *s.margins(), s.gap_x, s.gap_y, s.cv_w, s.cv_h)
     if not all(math.isfinite(float(value)) for value in numeric_values):
         raise ValueError("Các kích thước phải là số hữu hạn.")
@@ -148,6 +158,13 @@ class Grid:
     margin_top: int | None = None
     margin_right: int | None = None
     margin_bottom: int | None = None
+    # Actual canvas dimension on a distributed axis, otherwise None.
+    spread_width: int | None = None
+    spread_height: int | None = None
+    odd_cols: bool = True
+    even_cols: bool = True
+    odd_rows: bool = True
+    even_rows: bool = True
 
     def margins(self) -> tuple[int, int, int, int]:
         return tuple(self.margin if v is None else v for v in (
@@ -157,27 +174,56 @@ class Grid:
     def rows(self) -> int:
         return -(-self.count // self.cols)
 
+    @property
+    def used_cols(self) -> int:
+        return min(self.cols, self.count)
+
+    def active(self, i: int) -> bool:
+        """Masks physical positions, never changes numbering or assignment."""
+        if not 0 <= i < self.count:
+            return False
+        col, row = i % self.cols, i // self.cols
+        return (self.odd_cols if col % 2 == 0 else self.even_cols) and (
+            self.odd_rows if row % 2 == 0 else self.even_rows)
+
+    @property
+    def active_count(self) -> int:
+        return sum(self.active(i) for i in range(self.count))
+
+    @staticmethod
+    def _axis(index, count, size, before, after, gap, canvas):
+        if canvas is None:
+            return before + index * (size + gap)
+        free = max(0, canvas - before - after - count * size)
+        # Distribute remainder across all gaps instead of accumulating rounded
+        # steps. Single slot is centred between the two requested margins.
+        if count == 1:
+            return before + free // 2
+        return before + index * size + round(index * free / (count - 1))
+
     def rect(self, i: int):
         col, row = i % self.cols, i // self.cols
-        ml, mt, _, _ = self.margins()
-        left = ml + col * (self.slot_w + self.gap_x)
-        top = mt + row * (self.slot_h + self.gap_y)
+        ml, mt, mr, mb = self.margins()
+        left = self._axis(col, self.used_cols, self.slot_w, ml, mr, self.gap_x, self.spread_width)
+        top = self._axis(row, self.rows, self.slot_h, mt, mb, self.gap_y, self.spread_height)
         return left, top, left + self.slot_w, top + self.slot_h
 
+    def bounds(self):
+        # Bounds of the entire lattice, including disabled positions.
+        left, top, _, _ = self.rect(0)
+        _, _, right, _ = self.rect(self.used_cols - 1)
+        _, _, _, bottom = self.rect(self.count - 1)
+        return left, top, right, bottom
+
     def extent(self):
-        cols = min(self.cols, self.count)
-        ml, mt, mr, mb = self.margins()
-        w = ml + mr + cols * self.slot_w + (cols - 1) * self.gap_x
-        h = mt + mb + self.rows * self.slot_h + (self.rows - 1) * self.gap_y
-        return w, h
+        _, _, right, bottom = self.bounds()
+        _, _, mr, mb = self.margins()
+        return right + mr, bottom + mb
 
     def clearances(self, cw: int, ch: int, degrees: int = 0):
-        """Actual paper-to-grid clearances, including surplus space; L,T,R,B.
-        Whole-sheet rotation is clockwise and rotates the clearances with it.
-        """
-        ml, mt, mr, mb = self.margins()
-        w, h = self.extent()
-        left, top, right, bottom = ml, mt, cw - (w - mr), ch - (h - mb)
+        """Paper-to-full-lattice clearances; rotation follows the sheet."""
+        left, top, right, bottom = self.bounds()
+        right, bottom = cw - right, ch - bottom
         for _ in range((int(degrees) % 360) // 90):
             left, top, right, bottom = bottom, left, top, right
         return left, top, right, bottom
@@ -190,6 +236,7 @@ def make_grid(s: Settings) -> Grid:
     if min(sw, sh) < 1:
         raise ValueError("Kích thước phôi nhỏ hơn 1 pixel ở DPI hiện tại.")
     ml, mt, mr, mb = (to_px(v, u, d) for v in s.margins())
+    cw, ch = canvas_px(s) if s.spread_x or s.spread_y else (None, None)
     return Grid(
         sw,
         sh,
@@ -199,6 +246,10 @@ def make_grid(s: Settings) -> Grid:
         to_px(s.gap_x, u, d),
         to_px(s.gap_y, u, d),
         margin_left=ml, margin_top=mt, margin_right=mr, margin_bottom=mb,
+        spread_width=cw if s.spread_x else None,
+        spread_height=ch if s.spread_y else None,
+        odd_cols=s.odd_cols, even_cols=s.even_cols,
+        odd_rows=s.odd_rows, even_rows=s.even_rows,
     )
 
 
@@ -214,8 +265,10 @@ def canvas_px(s: Settings):
 
 def max_slots(cw: int, ch: int, g: Grid):
     ml, mt, mr, mb = g.margins()
-    cols = (cw - ml - mr + g.gap_x) // (g.slot_w + g.gap_x)
-    rows = (ch - mt - mb + g.gap_y) // (g.slot_h + g.gap_y)
+    gx = 0 if g.spread_width is not None else g.gap_x
+    gy = 0 if g.spread_height is not None else g.gap_y
+    cols = (cw - ml - mr + gx) // (g.slot_w + gx)
+    rows = (ch - mt - mb + gy) // (g.slot_h + gy)
     return max(0, int(cols)), max(0, int(rows))
 
 

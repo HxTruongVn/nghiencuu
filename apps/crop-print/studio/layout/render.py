@@ -175,7 +175,7 @@ def render_sheet(paths, g: Grid, cw: int, ch: int, bg: str, fit: str, cache=None
     cache_bytes = sum(_tile_memory_bytes(tile) for tile, _ in cache.values())
 
     for i, p in enumerate(paths):
-        if p is None:
+        if p is None or not g.active(i):
             continue
         left, top, _, _ = g.rect(i)
         path = Path(p)
@@ -251,6 +251,8 @@ def compose_preview(
         l, t, r, b = g.rect(i)
         x0, y0, x1, y1 = (round(v * sc) for v in (l, t, r, b))
         slot_boxes.append((x0, y0, x1, y1))
+        if not g.active(i):
+            continue
         w, h = max(1, x1 - x0), max(1, y1 - y0)
         label = str(i + 1)
         rot_deg = int(rot_fn(i, paths[i])) % 360 if (rot_fn and i < len(paths)) else 0
@@ -293,6 +295,8 @@ def render_template(g: Grid, cw: int, ch: int, layout_rot_deg=0):
     sheet = new_sheet(cw, ch, BG_WHITE)
     d = ImageDraw.Draw(sheet)
     for i in range(g.count):
+        if not g.active(i):
+            continue
         l, t, r, b = g.rect(i)
         d.rectangle([l, t, r - 1, b - 1], fill=(220, 38, 38))
     return rotate_layout(sheet, layout_rot_deg)
