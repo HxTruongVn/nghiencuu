@@ -651,7 +651,6 @@ class CropTabWidget(FrameTools, QWidget):
                 it.notes = []
                 if not it.touched:
                     it.quad = None
-                    it.sel = -1
         self.refresh_model_state()
         self.save_crop_session()
         if self.cur is not None:
@@ -864,6 +863,8 @@ class CropTabWidget(FrameTools, QWidget):
             self.canvas.quad = it.quad
             if self.canvas.graph and not it.touched:
                 self.canvas.refit()
+            if self.cur_img is None:
+                return
             if it.frames is None:
                 it.frames = choices(it.cands, self.cur_img.shape)
             if not cands and not it.touched and not it.document:
@@ -1110,7 +1111,7 @@ class CropTabWidget(FrameTools, QWidget):
         else:
             for k, cd in enumerate(frames):
                 mark = "►" if k == it.sel else "  "
-                warn = " ⚠" if cd.issues else ""
+                warn = " ⚠" if cd.issues and (cd.source != "whole" or it.sel == k) else ""
                 score = "" if cd.source in ("page", "whole", "draw", "region") else f" điểm {cd.adj:.2f}"
                 lines.append(f"{mark}{k + 1}. {cd.method}{score}{warn}")
             selected = frames[it.sel if 0 <= it.sel < len(frames) else 0]
@@ -1168,7 +1169,7 @@ class CropTabWidget(FrameTools, QWidget):
             self.lbl_res_preview.setPixmap(scaled)
 
     def undo(self):
-        if self.cur is None or not self.canvas.undo():
+        if self.cur is None or self.auto_running or not self.canvas.undo():
             self._emit_status("Không còn bước nào để hoàn tác.")
             return
         self.region_job = None

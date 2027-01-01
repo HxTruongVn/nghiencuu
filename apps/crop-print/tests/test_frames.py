@@ -84,3 +84,22 @@ def test_search_uses_only_region(monkeypatch):
     result = search_region(np.zeros((300,400,3),np.uint8), Q, "Original ratio", "auto", None)
     assert len(result) == 1 and result[0].issues
     assert np.allclose(result[0].quad, Q/2+Q[0])
+
+
+def test_canvas_keys(tab):
+    tab.activateWindow()
+    tab.canvas.setFocus()
+    QApplication.processEvents()
+    QTest.keyClick(tab.canvas, Qt.Key.Key_Tab)
+    assert tab.cur.sel == 1
+    QTest.keyClick(tab.canvas, Qt.Key.Key_Delete)
+    assert len(tab.cur.frames) == 2 and len(tab.cur.cands) == 2
+    QTest.keyClick(tab.canvas, Qt.Key.Key_V)
+    assert tab.canvas.drawing
+    QTest.mouseClick(tab.canvas, Qt.MouseButton.RightButton)
+    assert not tab.canvas.drawing
+    tab.ed_out.setText("abcdef")
+    tab.ed_out.setFocus()
+    tab.ed_out.setCursorPosition(0)
+    QTest.keyClick(tab.ed_out, Qt.Key.Key_Delete)
+    assert tab.ed_out.text() == "bcdef" and len(tab.cur.frames) == 2
