@@ -1,6 +1,8 @@
 # Crop Print · Windows 10/11 x64
 
-**F8** bật/tắt phím đơn trong phiên; ô nhập và danh sách thả xuống tự nhường bàn phím cho nhập liệu. **F6** đưa tiêu điểm về vùng ảnh hoặc tờ in. **F1** xem danh sách phím thực tế của tab; **Ctrl+K** tìm chức năng bằng tên có dấu/không dấu hoặc phím rồi Enter để thực hiện. Phím chức năng và tổ hợp Ctrl/Alt vẫn hoạt động theo ngữ cảnh, không thay đổi UniKey. Tab, Shift+Tab, mũi tên, Enter và Space ngoài vùng ảnh giữ tác dụng điều hướng/nhập liệu thông thường.
+**Phím tắt sử dụng một bộ điều phối chung trong cửa sổ**. **F8** bật/tắt phím đơn trong phiên; ô nhập và danh sách thả xuống tự nhường bàn phím cho nhập liệu. **F6** đưa tiêu điểm về vùng ảnh hoặc tờ in. **F1** xem danh sách phím thực tế của tab; **Ctrl+K** tìm chức năng bằng tên có dấu/không dấu hoặc phím rồi Enter để thực hiện. Phím chức năng và tổ hợp Ctrl/Alt vẫn hoạt động theo ngữ cảnh, không thay đổi UniKey. Tab, Shift+Tab, mũi tên, Enter và Space ngoài vùng ảnh giữ tác dụng điều hướng/nhập liệu thông thường. V/B là lệnh của tab Cắt ảnh, không cần chọn vùng ảnh trước; Delete và đổi/nhích khung chỉ nhận khi focus vùng ảnh.
+
+Nếu phím lúc được lúc không: chọn **Trợ giúp → Chẩn đoán phím bật/tắt** (F12), thử lại một số thao tác trên ảnh mẫu, rồi chọn **Trợ giúp → Sao chép chẩn đoán phím**. Báo cáo chỉ lưu tạm các phím lệnh đã nhận, tab, loại widget và kết quả điều phối (đã gọi lệnh / F8 chặn / sai ngữ cảnh / vô hiệu / trùng); chỉ đếm thao tác nhường nhập liệu, không ghi ký tự, tên tệp, ảnh hoặc nội dung người dùng nhập. Báo cáo cũng đánh dấu khi luồng giao diện phản hồi chậm từ 0,8 giây. Không gửi dữ liệu tự động. Nếu không có dòng khi thử phím, cần kiểm tra việc phím đến ứng dụng Windows; không kết luận ngay do UniKey.
 
 Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC, HEIF, AVIF, GIF, PSD và ảnh thông thường. Đọc RAW cần cài thêm gói tùy chọn. [Cách đọc từng định dạng và giới hạn](docs/hxvision.md#bộ-đọc-trong-tab-cắt-ảnh).
 

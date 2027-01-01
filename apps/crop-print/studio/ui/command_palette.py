@@ -48,9 +48,9 @@ def commands(window, *, include_buttons=True):
                 continue
             if action is window.palette_action:
                 continue
-            seq = " / ".join(key.toString(QKeySequence.SequenceFormat.NativeText)
-                             for key in action.shortcuts())
-            result.append(Command(title(menu.title()) + " › " + title(action.text()), seq,
+            seq = " / ".join(action.property("keyNames") or [])
+            label = action.property("commandTitle") or action.text()
+            result.append(Command(title(menu.title()) + " › " + title(label), seq,
                                   lambda a=action: a.isEnabled() and a.isVisible(),
                                   action.trigger))
     active = window.tabs.currentWidget()
@@ -64,8 +64,9 @@ def commands(window, *, include_buttons=True):
         if label in grouped:
             grouped[label].keys += " / " + key
         else:
-            command = Command("Vùng ảnh › " + str(label), key,
-                              lambda s=shortcut: s.isEnabled() and s.parent().isVisible(),
+            scope = "Vùng ảnh" if shortcut.context() == Qt.WidgetShortcut else "Cắt ảnh"
+            command = Command(scope + " › " + str(label), key,
+                              lambda s=shortcut: (s.property("managed") or s.isEnabled()) and s.parent().isVisible() and s.parent().isEnabled(),
                               shortcut.activated.emit)
             result.append(command)
             grouped[label] = command

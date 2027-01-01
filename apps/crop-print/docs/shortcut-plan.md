@@ -2,11 +2,18 @@
 
 Trạng thái: triển khai bước đầu (phân vùng bàn phím và tìm lệnh); các bảng bên dưới vẫn là **đề xuất mở rộng**, không phải toàn bộ phím đã có. Theo dõi bằng commit, không đánh dấu phiên bản phát hành.
 
+## Bộ điều phối chung và chẩn đoán
+
+- Khi chạy cửa sổ chính, mọi phím lệnh menu và canvas đi qua một bộ nhận Qt KeyPress; menu chỉ hiển thị tổ hợp, shortcut canvas native bị tắt khi đã được bộ điều phối quản lý. Không dựa vào thứ tự cạnh tranh giữa QAction và QShortcut. Không cài hook bàn phím hệ thống.
+- Theo ngữ cảnh: phím đơn V/B dùng ở tab Cắt ảnh khi không nhập liệu; Tab/Shift+Tab, Delete và phím nhích góc vẫn ở canvas. Lệnh không có dữ liệu hoặc đang bận hiển thị lý do thay vì im lặng.
+- F12 hoặc menu Trợ giúp bật/tắt chẩn đoán, sao chép kết quả bằng menu. Giới hạn 80 dòng lệnh đã nhận; không lưu nội dung gõ, đường dẫn, ảnh, không truyền mạng. Dòng dispatch xác minh gọi lệnh, không xác minh tác vụ thành công. Có số đếm nhường nhập liệu (không ghi phím) và đánh dấu UI delay từ 0,8 giây để phân biệt với không nhận được sự kiện.
+- Kiểm thử Qt lặp lại chuyển tab, focus và phím thật mô phỏng; dùng menu chẩn đoán trên Windows để xác nhận lỗi thực tế. Chưa có kiểm thử UniKey thật.
+
 ## Bước đã triển khai
 
 - F1 đọc menu và phím của vùng ảnh đang có thật; Ctrl+K tìm lệnh theo tên hoặc phím, gồm menu và nút đang hiển thị. Không gán một phím riêng vào mọi nút. Mở nhóm bị thu gọn trước khi tìm điều khiển bên trong. Lệnh vô hiệu hóa không được thực hiện.
 - F6 đưa focus đến vùng ảnh/tờ in. F8 chỉ quản lý phím đơn trong app. Tab/Shift+Tab và mũi tên nhích góc chỉ nhận ở canvas Cắt ảnh; Tab ngoài canvas đi theo thứ tự widget. Không dùng Space để xuất ảnh; Enter chỉ xuất từ canvas. F2/Ctrl+R/Ctrl+S thực hiện tác vụ chính của tab. F7 thanh trạng thái, F9 khôi phục bố cục, Ctrl+L chọn thư mục lưu.
-- Cắt ảnh: V/B/Delete và 1–6 thao tác khung khi ở canvas; Y tìm sâu hoặc quay lại kết quả ban đầu, N tách tài liệu nếu nút có sẵn, M ảnh đã cắt, H phân tích (đóng/mở); Ctrl+T sang Xếp phôi, Ctrl+Shift+R mở để cắt lại.
+- Cắt ảnh: V/B ở tab Cắt ảnh; Delete và 1–6 thao tác khung khi ở canvas; Y tìm sâu hoặc quay lại kết quả ban đầu, N tách tài liệu nếu nút có sẵn, M ảnh đã cắt, H phân tích (đóng/mở); Ctrl+T sang Xếp phôi, Ctrl+Shift+R mở để cắt lại.
 - Xếp phôi: A/D hoặc Page Up/Down chuyển **tờ** (giữ hành vi hiện có); Ctrl+I/Ctrl+Shift+I thêm nguồn, S/W lọc ảnh chọn/tất cả, Ctrl+Up/Down đổi thứ tự, Z/Ctrl+Z hoàn tác, Shift+X/C xoay cả tờ, Ctrl+Shift+G xuất lưới mẫu. Ctrl+P in tờ vừa xuất, Ctrl+Shift+P xuất và in; F2 chỉ xuất, không in.
 - Chưa gán các phím đề xuất cho chức năng chưa có, như redo, duyệt/chọn ô phôi bằng phím hoặc so sánh hình. F1 là nguồn thông tin thực tế.
 

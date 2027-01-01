@@ -10,7 +10,6 @@ from PySide6.QtWidgets import QButtonGroup, QComboBox, QStyle, QToolButton
 from studio.ui.design import style, THEMES
 from PySide6.QtGui import QDragEnterEvent
 from PySide6.QtGui import QDropEvent
-from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QMainWindow
 from PySide6.QtWidgets import QMessageBox
 from PySide6.QtWidgets import QStatusBar
@@ -56,6 +55,7 @@ class HxTruongMainWindow(QMainWindow):
 
         self._build_workspace()
         self._setup_menubar()
+        self.shortcut_mode.attach_local()
         self.change_theme(load_session().get("theme", "light"))
 
     def _build_workspace(self):
@@ -159,14 +159,11 @@ class HxTruongMainWindow(QMainWindow):
 
         def add(menu, label, fn, seq=None, tab=None):
             act = QAction(label, self)
-            if seq:
-                keys = (seq,) if isinstance(seq, str) else seq
-                act.setShortcuts([QKeySequence(key) for key in keys])
-                act.setAutoRepeat(False)
-            act.triggered.connect(fn)
-            menu.addAction(act)
             if tab is None and menu in self._tab_menus[0]:
                 tab = 0
+            self.shortcut_mode.bind_action(act, label, seq, tab)
+            act.triggered.connect(fn)
+            menu.addAction(act)
             if tab is not None:
                 self._tab_actions[tab].append(act)
             return act
@@ -176,7 +173,7 @@ class HxTruongMainWindow(QMainWindow):
         add(m_file, "Mở ảnh lẻ...", self._shortcut_open_files, "Ctrl+O")
         add(m_file, "Mở thư mục...", self._shortcut_open_folder, "Ctrl+Shift+O")
         add(m_file, "Chọn thư mục lưu...", self._pick_output, "Ctrl+L")
-        self.export_action = add(m_file, "Cắt và lưu", lambda: self.primary.currentWidget().click())
+        self.export_action = add(m_file, "Cắt và lưu", lambda: self.primary.currentWidget().click(), ("F2", "Ctrl+R", "Ctrl+S"))
         add(m_file, "Mở để cắt lại...", lambda: self.crop_tab.open_files(force_crop=True), "Ctrl+Shift+R", tab=0)
         m_file.addSeparator()
         add(m_file, "Chuyển ảnh đã cắt sang Xếp phôi", self._send_cropped_to_grid, "Ctrl+T", tab=0)
@@ -258,13 +255,15 @@ class HxTruongMainWindow(QMainWindow):
         settings = mb.addMenu("Cài đặt")
         add(settings, "Quản lý mô hình…", self.crop_tab.manage_models)
         add(settings, "Khôi phục bố cục", self._reset_layout, "F9")
-        add(settings, "Bật/tắt phím đơn (F8)", self.shortcut_mode.toggle)
+        add(settings, "Bật/tắt phím đơn", self.shortcut_mode.toggle, "F8")
         self.external_apps = ExternalApps(self)
         add(settings, "Ứng dụng ngoài…", self.external_apps.manage)
         mb.addMenu(self.external_apps)
         help_menu = mb.addMenu("Trợ giúp")
         add(help_menu, "Hướng dẫn nhanh", self._show_help, "F1")
         self.palette_action = add(help_menu, "Tìm chức năng…", self._show_commands, "Ctrl+K")
+        add(help_menu, "Chẩn đoán phím bật/tắt", self.shortcut_mode.toggle_trace, "F12")
+        add(help_menu, "Sao chép chẩn đoán phím", self.shortcut_mode.copy_trace)
         add(help_menu, "Giới thiệu Crop Print", self.show_about_dialog)
 
         self.tabs.currentChanged.connect(self._update_menu_for_tab)
@@ -276,10 +275,8 @@ class HxTruongMainWindow(QMainWindow):
         self.destinations.setCurrentIndex(index)
         self.primary.setCurrentIndex(index)
         self.send_button.setVisible(index == 0)
-        shortcuts = ["F2", "Ctrl+R", "Ctrl+S"]
-        self.export_action.setAutoRepeat(False)
-        self.export_action.setShortcuts([QKeySequence(seq) for seq in shortcuts])
-        self.export_action.setText("Cắt và lưu" if index == 0 else "Xuất phôi ra tệp")
+        self.shortcut_mode.set_action_title(
+            self.export_action, "Cắt và lưu" if index == 0 else "Xuất phôi ra tệp")
         for tab, acts in self._tab_actions.items():
             for act in acts:
                 act.setVisible(tab == index)

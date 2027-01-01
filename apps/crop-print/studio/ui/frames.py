@@ -70,12 +70,24 @@ class FrameTools:
             ("B", "Tìm trong khung", self.find_inside),
             ("Shift+Tab", "Khung trước", lambda: self.cycle_candidate(-1)),
         ):
-            bind_local(self.canvas, key, label, action)
+            # V and B are task commands (their own handlers focus the canvas);
+            # Delete and reverse Tab keep their strict canvas-only scope.
+            workspace = key in ("V", "B")
+            bind_local(self if workspace else self.canvas, key, label, action,
+                       workspace=workspace)
 
     def toggle_draw(self):
         self.canvas.setFocus()
-        self.canvas.set_drawing(not self.canvas.drawing and not self.auto_running
-                                and not self.chk_full.isChecked())
+        if self.canvas.cur_img is None:
+            self._emit_status("Chưa có ảnh để vẽ khung.")
+            return
+        if self.auto_running:
+            self._emit_status("Đang xử lý loạt. Nhấn Esc để dừng trước khi vẽ khung.")
+            return
+        if self.chk_full.isChecked():
+            self._emit_status("Đang dùng ảnh đã cắt sẵn. Tắt lựa chọn này trước khi vẽ khung.")
+            return
+        self.canvas.set_drawing(not self.canvas.drawing)
         if self.canvas.drawing:
             self._emit_status("Kéo để vẽ khung. Esc hoặc chuột phải để hủy.")
 
@@ -127,6 +139,7 @@ class FrameTools:
     def delete_frame(self):
         it = self.cur
         if not it or self.auto_running or not it.frames or self.cur_img is None:
+            self._emit_status("Chưa có khung để loại hoặc đang xử lý loạt.")
             return
         if self.canvas.drawing:
             self.canvas.set_drawing(False)
@@ -143,7 +156,11 @@ class FrameTools:
 
     def pick_candidate(self, k):
         it = self.cur
-        if not it or self.auto_running or not it.frames or not 0 <= k < len(it.frames):
+        if not it or self.auto_running or not it.frames:
+            self._emit_status("Chưa có khung để chọn hoặc đang xử lý loạt.")
+            return
+        if not 0 <= k < len(it.frames):
+            self._emit_status(f"Không có khung số {k+1}.")
             return
         self.canvas.push_history()
         self._select_frame(k)
@@ -152,6 +169,8 @@ class FrameTools:
         it = self.cur
         if it and it.frames:
             self.pick_candidate((it.sel+d) % len(it.frames) if it.sel >= 0 else (0 if d > 0 else len(it.frames)-1))
+        else:
+            self._emit_status("Chưa có khung để chuyển.")
 
     def draw_selected(self, drawn):
         it = self.cur
@@ -187,9 +206,16 @@ class FrameTools:
 
     def find_inside(self):
         it = self.cur
-        if (not it or self.cur_img is None or it.quad is None or self.auto_running
-                or self.chk_full.isChecked() or self.region_job is not None):
+        if not it or self.cur_img is None or it.quad is None:
+            self._emit_status("Chưa có ảnh và khung để tìm trong vùng.")
             return
+        if self.auto_running or self.region_job is not None:
+            self._emit_status("Đang xử lý. Chờ hoàn tất hoặc nhấn Esc để hủy.")
+            return
+        if self.chk_full.isChecked():
+            self._emit_status("Đang dùng ảnh đã cắt sẵn. Tắt lựa chọn này trước khi tìm trong vùng.")
+            return
+        self.canvas.setFocus()
         self.canvas.set_drawing(False)
         mode = self._model_key()
         if mode == "manual":
