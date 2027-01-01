@@ -14,6 +14,13 @@ Mở **Xếp phôi → Thiết kế phôi** bằng Ctrl+G. Xem [hướng dẫn v
 - Đổi số ô có thể xếp lại ảnh theo thứ tự nguồn. Khi đã gán tay hoặc xoay riêng, app chặn đổi danh sách đường dẫn. Không gộp khi còn ô ẩn. Bật lại các ô của lưới đều trước khi chia. Chưa có ID bất biến khi sửa cấu trúc, nhóm/tách nhóm tùy ý, căn chỉnh nâng cao hoặc nhập công thức CAF cũ.
 - Kiểm tra bằng `python -m pytest tests/test_nested_layout.py tests/test_visual_layout.py`. Trên Windows cần đối chiếu kích thước bản in thật ở 100%.
 
+### Lặp nguyên cụm trên một tờ
+
+- `Settings.repeat_design` mặc định tắt với preset cũ. Khi bật, `studio/layout/repeat.py` tính số cụm vừa vùng giấy sau bốn lề, không đổi kích thước ảnh, không tự xoay cụm hoặc lấp phần thừa bằng cụm thiếu ô. Giới hạn 10.000 vị trí mỗi tờ, bao gồm ô ẩn.
+- Khe giữa các cụm lấy từ bảng tổng. Trên trục giãn đều của mẫu trực quan, tính lại các khoảng trống xuyên suốt giữa các dải ô, không cắt vào ảnh. Với công thức nhập tay, giữ khoảng cách và đệm đã khai báo trong cụm. Giữ vị trí dự trữ của ô ẩn.
+- Trình thiết kế chỉnh một cụm. Xem trước, xuất và in dùng cùng tọa độ đã nhân. Địa chỉ có tiền tố P1, P2… khi có nhiều cụm. Gán tay và xoay riêng gắn với vị trí trên từng tờ, không tự nhân sang các cụm khác. Khi thu số cụm, các gán ngoài phạm vi được giữ trong phiên và chỉ xuất hiện lại khi đủ ô.
+- Kiểm tra bằng `python -m pytest tests/test_repeat_design.py`.
+
 Các phần dưới đây là đề xuất nghiên cứu đầy đủ, bao gồm tính năng chưa triển khai.
 
 ## Mô hình

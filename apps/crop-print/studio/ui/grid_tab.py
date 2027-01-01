@@ -174,6 +174,7 @@ class SlotGridTabWidget(QWidget):
         super().__init__(parent)
         self.formula = ""
         self.edits = ()
+        self.repeat_design = False
         self._addresses = ()
         self._preview_grid = None
         self.get_cropped = get_cropped
@@ -478,7 +479,7 @@ class SlotGridTabWidget(QWidget):
         self.chk_auto_rotate.toggled.connect(lambda _c: self._redraw_timer.start())
         gs.addWidget(self.chk_auto_rotate, 6, 0, 1, 4)
         btn_max = QPushButton("Xếp tối đa theo khổ giấy")
-        set_icon(btn_max, "layout-grid", "Xếp tối đa theo khổ giấy", refs="Xếp tối đa theo khổ giấy", description="Tính sức chứa sau bốn lề; trục giãn đều cho phép khe bằng 0.")
+        set_icon(btn_max, "layout-grid", "Xếp tối đa theo khổ giấy", refs="Xếp tối đa / bật tắt lặp cụm", description="Lưới đều xếp tối đa. Phôi thiết kế lặp cả cụm theo lề và khe. Nhấn M lần nữa để về một cụm.")
         self.btn_max = btn_max
         self.btn_formula = QPushButton("Thiết kế phôi…  Ctrl+G")
         self.btn_formula.setToolTip("Chia, gộp bằng chuột hoặc nhập công thức (Ctrl+G)")
@@ -611,8 +612,8 @@ class SlotGridTabWidget(QWidget):
         splitter.setSizes([300, 800, 380])
 
     def _layout_flags_changed(self, _checked=None):
-        self.inputs["gap_x"].setEnabled((not self.formula or bool(self.edits)) and not self.layout_flags["spread_x"].isChecked())
-        self.inputs["gap_y"].setEnabled((not self.formula or bool(self.edits)) and not self.layout_flags["spread_y"].isChecked())
+        self.inputs["gap_x"].setEnabled((not self.formula or bool(self.edits) or self.repeat_design) and not self.layout_flags["spread_x"].isChecked())
+        self.inputs["gap_y"].setEnabled((not self.formula or bool(self.edits) or self.repeat_design) and not self.layout_flags["spread_y"].isChecked())
         self._redraw_timer.start()
 
     def _get_val(self, key: str) -> str:
@@ -653,7 +654,7 @@ class SlotGridTabWidget(QWidget):
 
     def settings(self) -> Settings:
         s = Settings(
-            formula=self.formula, edits=self.edits,
+            formula=self.formula, edits=self.edits, repeat_design=self.repeat_design,
             slot_w=num(self._get_val("slot_w")),
             slot_h=num(self._get_val("slot_h")),
             slot_unit=self._get_val("slot_unit"),
@@ -705,24 +706,35 @@ class SlotGridTabWidget(QWidget):
             self.fill_paper()
 
     def _check_links(self, grid):
-        addresses = grid.nested.addresses if grid.nested else ()
+        addresses = grid.base_addresses
         if addresses != self._addresses and (self.custom_slots or self.slot_rotations):
             raise ValueError("Địa chỉ ô sẽ thay đổi. Hãy lưu kết quả rồi bỏ gán tay và đặt lại xoay trước khi đổi cấu trúc.")
 
-    def _set_formula(self, text, grid, edits=()):
+    def _set_formula(self, text, grid, edits=(), repeat=False):
         self._check_links(grid)
         self.formula = text
         self.edits = tuple(edits)
         designed = bool(text or edits)
-        self._addresses = grid.nested.addresses if grid.nested else ()
+        self._addresses = grid.base_addresses
         self.btn_formula.setText("Sửa thiết kế phôi…  Ctrl+G" if designed else "Thiết kế phôi…  Ctrl+G")
         for key in ("slot_w", "slot_h", "count", "cols"):
             self.inputs[key].setEnabled(not designed)
         for key, flag in self.layout_flags.items():
             flag.setEnabled(not designed or (key.startswith("spread_") and not text))
-        self.btn_max.setEnabled(not designed)
+        self.repeat_design = bool(designed and repeat)
+        self._repeat_controls()
         self._layout_flags_changed()
         self.pv_widget.select_slot(-1)
+
+    def _repeat_controls(self):
+        designed = bool(self.formula or self.edits)
+        caption = ("Về một cụm phôi" if self.repeat_design else
+                   "Lặp cụm vừa giấy" if designed else "Xếp tối đa theo khổ giấy")
+        self.btn_max.setText(caption + ("   M" if designed else ""))
+        self.btn_max.setProperty("uiIconCaption", caption)
+        self.btn_max.setToolTip(caption + " (M) · Giữ kích thước ô và bốn lề.")
+        for key in ("spread_x", "spread_y"):
+            self.layout_flags[key].setEnabled(not self.formula or self.repeat_design)
 
     def edit_formula(self):
         if self.working:
@@ -731,8 +743,9 @@ class SlotGridTabWidget(QWidget):
         try:
             dialog = FormulaDialog(self, self.settings(), self._check_links)
             if dialog.exec():
-                settings = replace(self.settings(), formula=dialog.formula, edits=dialog.edits)
-                self._set_formula(dialog.formula, checked_grid(settings), dialog.edits)
+                settings = replace(self.settings(), formula=dialog.formula, edits=dialog.edits,
+                                   repeat_design=dialog.repeat_design)
+                self._set_formula(dialog.formula, checked_grid(settings), dialog.edits, settings.repeat_design)
                 self.redraw()
                 self.pv_widget.setFocus()
             dialog.deleteLater()
@@ -741,7 +754,27 @@ class SlotGridTabWidget(QWidget):
 
     def fill_max(self):
         if self.formula or self.edits:
-            self._emit_status("Ctrl+G để trở về lưới đều trước khi xếp tối đa.")
+            if self.working:
+                self._emit_status("Chờ xuất xong trước khi đổi số cụm.")
+                return
+            enable = not self.repeat_design
+            if enable:
+                try:
+                    grid = checked_grid(replace(self.settings(), repeat_design=True))
+                except ValueError as exc:
+                    self._emit_status(str(exc))
+                    return
+            self.repeat_design = enable
+            self._repeat_controls()
+            self._layout_flags_changed()
+            self.redraw()
+            if not enable:
+                self._emit_status("Đã trở về một cụm. Thiết kế gốc được giữ nguyên.")
+            elif grid.copies == (1,1):
+                self._emit_status("Chỉ vừa một cụm. Đổi giấy, lề hoặc khe để tự tính lại.")
+            else:
+                cols, rows = grid.copies
+                self._emit_status(f"{cols} cột × {rows} hàng = {cols*rows} cụm · {grid.active_count} ô hiện · M về một cụm")
             return
         try:
             s = self.settings()
@@ -1051,7 +1084,7 @@ class SlotGridTabWidget(QWidget):
         pm = pil_to_qpixmap(prev)
         has_flags = [i < len(paths) and paths[i] is not None for i in range(g.count)]
         self._preview_grid = g
-        self._addresses = g.nested.addresses if g.nested else ()
+        self._addresses = g.base_addresses
         self.pv_widget.set_preview(pm, slot_boxes, has_flags, [g.active(i) for i in range(g.count)])
         self._update_preview_tools()
 
@@ -1069,6 +1102,9 @@ class SlotGridTabWidget(QWidget):
         mul = {"cm": 2.54 / s.dpi, "mm": 25.4 / s.dpi, "px": 1}[s.slot_unit]
         left, top, right, bottom = [round(v * mul, 2) for v in g.clearances(cw, ch, layout_deg)]
         description = "Phôi thiết kế" if g.nested else f"lưới {cols}x{rows}"
+        if self.repeat_design:
+            nx,ny = reversed(g.copies) if sideways else g.copies
+            description = f"Lặp {nx}×{ny} cụm"
         self.lbl_grid_info.setText(
             f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · {description} · bật {g.active_count}/{g.count} ô · cần {gw}x{gh}px{warn}{note}{err}\n"
             f"Lề tới khung ({s.slot_unit}): Trái {left:g} · Phải {right:g} · Trên {top:g} · Dưới {bottom:g}")
@@ -1287,8 +1323,9 @@ class SlotGridTabWidget(QWidget):
                 if not isinstance(value, bool):
                     raise ValueError(f"Giá trị bật/tắt không hợp lệ: {key}")
                 flag.setChecked(value)
-            candidate = replace(self.settings(), formula=data.get("formula", ""), edits=data.get("edits", ()))
-            self._set_formula(candidate.formula, checked_grid(candidate), candidate.edits)
+            candidate = replace(self.settings(), formula=data.get("formula", ""), edits=data.get("edits", ()),
+                                repeat_design=data.get("repeat_design", False))
+            self._set_formula(candidate.formula, checked_grid(candidate), candidate.edits, candidate.repeat_design)
         except Exception as exc:
             for k, v in old.items():
                 self._set_val(k, v)

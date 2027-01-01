@@ -14,7 +14,7 @@ Nhấn **F1** để tra phím theo tab và lọc theo nhóm. **Ctrl+K** tìm ch�
 | Chuyển ảnh đã cắt | Ctrl+T sang Xếp phôi | Ctrl+T lấy ảnh đã cắt |
 | Xoay trái / phải | X / C xoay ảnh | X / C xoay ô chọn |
 | Hoàn tác | Ctrl+Z chỉnh khung | Ctrl+Z đổi thứ tự |
-| Công cụ | V vẽ, B tìm trong khung | Ctrl+N thêm tờ, Ctrl+Shift+N bớt tờ thêm tay, M xếp tối đa |
+| Công cụ | V vẽ, B tìm trong khung | Ctrl+N thêm tờ, Ctrl+Shift+N bớt tờ thêm tay, M xếp tối đa hoặc bật/tắt lặp cụm |
 | Trong vùng xem | Tab đổi khung, Delete loại khung, Enter hoặc Space lưu | Tab đổi ô, Delete bỏ gán tay |
 
 **F8** bật/tắt phím đơn cho cả hai tab trong phiên, giữ nguyên UniKey. Khi nhập chữ, số hoặc mở danh sách thả xuống, thao tác nhập được ưu tiên. Khi hộp chọn không cho nhập chữ và đã đóng, A/D vẫn điều hướng. **F6** đưa tiêu điểm về vùng xem để dùng Tab, Shift+Tab, Delete và các phím chỉnh khung. Ngoài vùng xem, các phím này giữ chức năng của điều khiển đang dùng.
@@ -34,6 +34,14 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 5. Dùng **Q/E** chọn ô trước/sau. **Tuần tự mỗi ô 1 ảnh** dùng nguồn khác nhau, **1 ảnh cho tất cả ô** lặp ảnh trên nhiều kích thước. Mẫu hai mặt thẻ cần hai ảnh riêng theo thứ tự trước, sau.
 
 **Ví dụ bằng chuột.** Đặt đơn vị cm, khe ngang 0,3 và khe dọc 0 (tắt giãn đều). Chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Hoặc bắt đầu từ hai ô rộng 12,6 cm, cao 4 cm, một cột. Trong **Thiết kế phôi**, chọn hết rồi **Chia cột 2:1:1**. Hai hàng chiếm 12,6 × 8 cm chưa tính lề. Gộp hai ô nhỏ hàng đầu được một ô 6,3 × 4 cm.
+
+### Lặp cụm khi tờ còn chỗ
+
+Sau khi chia hoặc gộp, bật **Lặp cụm vừa giấy** trong **Thiết kế phôi** rồi **Áp dụng**. Cũng có thể nhấn **M** tại vùng xem trước tờ in. Nhấn **M** lần nữa để trở về một cụm. Trên lưới đều chưa thiết kế, M vẫn xếp tối đa như trước.
+
+- Ứng dụng đặt các cụm nguyên vẹn từ trái qua phải, từ trên xuống dưới. Tờ A4 dọc với bốn lề 1 cm có vùng dùng được 19 × 27,7 cm. Mẫu 12,6 × 8 cm ở trên, khe dọc 0, xếp được 1 cột × 3 hàng, tổng 18 ô.
+- **Ctrl+G** luôn sửa cụm gốc. Chọn ô trên bản sao rồi mở thiết kế để chỉnh ô tương ứng trong cụm gốc. Áp dụng sẽ cập nhật mọi cụm. Lưu preset để ghi nhớ chế độ lặp. Khi đổi giấy, lề hoặc khe, ứng dụng tính lại số cụm.
+- **Lặp cụm** chỉ nhân bố cục. Dùng **Tuần tự mỗi ô 1 ảnh** và **Chia nhiều tờ** để xếp tiếp ảnh khác. Nếu chỉ có 6 ảnh và muốn in cùng bộ ảnh 3 lần trên 18 ô, chọn **Cách xếp ảnh → Ảnh thừa → Lặp ảnh cho đủ phôi**. Kiểm tra thứ tự nguồn và ảnh gán tay trước khi in.
 
 **Khe và giãn đều** lấy từ bảng tổng. Khi chia, phần khe được trừ trước khi tính kích thước con. Khi bật giãn đều, ứng dụng dùng khoảng cách phân bổ của lưới gốc trên trục tương ứng (một hàng hoặc một cột có khe phân bổ bằng 0). Nếu khe không đủ chỗ cho ô con, hãy điều chỉnh ở bảng tổng. Mẫu có kích thước ảnh cố định giữ nguyên kích thước khi đổi khe.
 

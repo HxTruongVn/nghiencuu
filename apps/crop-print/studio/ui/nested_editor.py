@@ -5,6 +5,7 @@ from dataclasses import replace
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -141,7 +142,7 @@ class SheetView(QWidget):
 class FormulaDialog(QDialog):
     def __init__(self, parent, settings, check_links):
         super().__init__(parent)
-        self.settings, self.check_links = settings, check_links
+        self.settings, self.check_links = replace(settings, repeat_design=False), check_links
         self.formula, self.edits = settings.formula, tuple(settings.edits)
         self.history, self.future = [], []
         self.setWindowTitle("Thiết kế phôi")
@@ -214,6 +215,10 @@ class FormulaDialog(QDialog):
             "Chia mỗi ô thành ba cột. Cột đầu rộng gấp đôi mỗi cột sau."
         )
         self.join = button(row, "Gộp ô", lambda: self.edit("merge"))
+        self.repeat = QCheckBox("Lặp cụm vừa giấy · Chỉnh một cụm ở đây, áp dụng cho cả tờ")
+        self.repeat.setChecked(settings.repeat_design)
+        self.repeat.clicked.connect(self.render)
+        form.addWidget(self.repeat)
         self.summary = QLabel()
         self.summary.setTextFormat(Qt.PlainText)
         self.summary.setWordWrap(True)
@@ -230,6 +235,8 @@ class FormulaDialog(QDialog):
         self.editor.textChanged.connect(self.pending)
         self.render()
         initial = getattr(getattr(parent, "pv_widget", None), "selected_slot", -1)
+        if settings.repeat_design and self.preview.grid and initial >= 0:
+            initial %= self.preview.grid.count
         if self.preview.grid and self.preview.grid.active(initial):
             self.preview.selected = {initial}
             self.selection()
@@ -296,7 +303,12 @@ class FormulaDialog(QDialog):
         self.formula, self.edits = stack.pop()
         self.render()
 
+    @property
+    def repeat_design(self):
+        return bool(self.formula or self.edits) and self.repeat.isChecked()
+
     def pending(self):
+        self.repeat.setEnabled(False)
         self.apply.setEnabled(False)
         self.preview.set_grid(None, None)
         self.note = "Đang kiểm tra công thức…"
@@ -315,6 +327,7 @@ class FormulaDialog(QDialog):
         if self.edits:
             index = self.edits[0][1][0] + 1 if self.edits[0][0] == "template" else 1
         self.samples.setCurrentIndex(index)
+        self.repeat.setEnabled(bool(self.formula or self.edits))
         self.undo.setEnabled(bool(self.history))
         self.redo.setEnabled(bool(self.future))
         self.apply.setEnabled(False)
@@ -334,6 +347,10 @@ class FormulaDialog(QDialog):
                 self.note += " · Ô ẩn vẫn giữ thứ tự ảnh"
             if grid.extent()[0] > cw or grid.extent()[1] > ch:
                 self.note += " · Lưới vượt khổ giấy"
+            if self.repeat_design:
+                sheet = checked_grid(replace(draft, repeat_design=True))
+                nx, ny = sheet.copies
+                self.note = f"{nx} cột × {ny} hàng · {nx*ny} cụm · {sheet.active_count} ô hiện trên tờ"
             self.apply.setEnabled(True)
         except ValueError as exc:
             self.preview.set_grid(None, None)

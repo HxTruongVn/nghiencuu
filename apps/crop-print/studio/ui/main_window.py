@@ -242,7 +242,7 @@ class HxTruongMainWindow(QMainWindow):
         add(m_grid, "Hoàn tác thứ tự", self.grid_tab.undo_order, ("Z", "Ctrl+Z"), tab=1)
         add(m_grid, "Thêm tờ", self.grid_tab.add_blank_sheet, "Ctrl+N", tab=1)
         add(m_grid, "Bớt tờ", lambda: self.grid_tab.btn_del_sheet.click(), "Ctrl+Shift+N", tab=1)
-        add(m_grid, "Xếp tối đa theo khổ giấy", self.grid_tab.fill_max, "M", tab=1)
+        add(m_grid, "Xếp tối đa / bật tắt lặp cụm", self.grid_tab.fill_max, "M", tab=1)
         add(m_grid, "Gán ảnh vào ô chọn", self.grid_tab.assign_selected_slot, "T", tab=1)
         add(m_grid, "Bỏ gán tay ô chọn", self.grid_tab.unassign_selected_slot, tab=1)
         add(m_grid, "Xoay ô chọn trái", lambda: self.grid_tab.rotate_selected_slot(-90), "X", tab=1)

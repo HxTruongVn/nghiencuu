@@ -93,6 +93,7 @@ class Settings:
 
     formula: str = ""
     edits: tuple = ()
+    repeat_design: bool = False
 
     def margins(self) -> tuple[float, float, float, float]:
         return tuple(self.margin if v is None else v for v in (
@@ -101,7 +102,7 @@ class Settings:
 
 def validate_settings(s: Settings) -> None:
     if not all(isinstance(getattr(s, field), bool) for field in
-               ("spread_x", "spread_y", "odd_cols", "even_cols", "odd_rows", "even_rows")):
+               ("repeat_design", "spread_x", "spread_y", "odd_cols", "even_cols", "odd_rows", "even_rows")):
         raise ValueError("Chế độ giãn và bật/tắt hàng cột phải là giá trị bật/tắt.")
     numeric_values = (s.slot_w, s.slot_h, s.margin, *s.margins(), s.gap_x, s.gap_y, s.cv_w, s.cv_h)
     if not all(math.isfinite(float(value)) for value in numeric_values):
@@ -171,6 +172,16 @@ class Grid:
     even_rows: bool = True
 
     nested: Layout | None = None
+    copies: tuple[int,int] = (1,1)
+
+    @property
+    def base_addresses(self):
+        if not self.nested:
+            return ()
+        if self.copies == (1,1):
+            return self.nested.addresses
+        count = self.count // (self.copies[0]*self.copies[1])
+        return tuple(a.split("/",1)[1] for a in self.nested.addresses[:count])
 
     def margins(self) -> tuple[int, int, int, int]:
         return tuple(self.margin if v is None else v for v in (
@@ -263,7 +274,15 @@ def make_grid(s: Settings) -> Grid:
         if s.arrange_mode in (MODE_COL_ASSIGN, MODE_ROW_ASSIGN):
             raise ValueError("Phôi lồng cần xếp tuần tự, mỗi ảnh một tờ hoặc một ảnh cho mọi ô.")
         tree = layout(source, u, d)
-        return Grid(sw, sh, 1, len(tree.addresses), ml, 0, 0, ml, mt, mr, mb, nested=tree)
+        copies = (1,1)
+        if s.repeat_design:
+            from studio.layout.repeat import repeat_layout
+            cw,ch = canvas_px(s)
+            tree,copies = repeat_layout(tree, cw-ml-mr, ch-mt-mb,
+                                        to_px(s.gap_x,u,d), to_px(s.gap_y,u,d),
+                                        s.spread_x, s.spread_y, not s.formula)
+        return Grid(sw, sh, 1, len(tree.addresses), ml, 0, 0, ml, mt, mr, mb,
+                    nested=tree, copies=copies)
     cw, ch = canvas_px(s) if s.spread_x or s.spread_y else (None, None)
     return Grid(
         sw,
