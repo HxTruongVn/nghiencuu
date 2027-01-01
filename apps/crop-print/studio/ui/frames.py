@@ -1,0 +1,195 @@
+"""Review-only frame choices. Keep detector results separate for learning and batch."""
+import numpy as np
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import QPushButton
+
+from studio.detect.documents import document_group
+from studio.detect.geometry import Candidate
+from studio.detect.pipeline import gather_candidates
+from studio.detect.types import DocumentScanError
+from studio.imaging.files import full_quad
+
+
+def _manual(q, name, source):
+    return Candidate(q.copy(), 0., name, source=source,
+                     issues=[("review", "Kiểm tra khung trước khi lưu.")])
+
+
+def choices(cands, shape):
+    frames = list(cands or [])
+    whole = full_quad(shape)
+    if not any(np.allclose(c.quad, whole, atol=.5) for c in frames):
+        frames.append(_manual(whole, "Cả ảnh · đã cắt sẵn", "whole"))
+    return frames
+
+
+def search_region(image, quad, template, mode, custom):
+    h, w = image.shape[:2]
+    x, y = np.maximum(0, np.floor(quad.min(axis=0)).astype(int))
+    r, b = np.minimum([w,h], np.ceil(quad.max(axis=0)).astype(int)+1)
+    if min(r-x, b-y) < 64:
+        return []
+    roi = image[y:b, x:r].copy()
+    found, _ = gather_candidates(roi, template, mode, custom, depth="weak")
+    result = []
+    for c in found:
+        if (c.quad < 0).any() or (c.quad > [r-x-1, b-y-1]).any():
+            continue
+        points = c.quad + np.float32([x,y])
+        if not np.allclose(points, quad, atol=2):
+            result.append(_manual(points, "Trong vùng · " + c.method, "region"))
+    return result[:6]
+
+
+class FrameTools:
+    def setup_frames(self, toolbar):
+        self.region_job = None
+        self._sig.region.connect(self.region_ready)
+        self.draw_button = QPushButton("Vẽ")
+        self.draw_button.setCheckable(True)
+        self.draw_button.clicked.connect(self.toggle_draw)
+        self.search_button = QPushButton("Tìm")
+        self.search_button.clicked.connect(self.find_inside)
+        self.delete_button = QPushButton("Xóa")
+        self.delete_button.clicked.connect(self.delete_frame)
+        for button, tip in (
+            (self.draw_button, "Vẽ khung mới (V) · kéo từ góc này sang góc đối diện"),
+            (self.search_button, "Tìm tài liệu bên trong khung đang chọn"),
+            (self.delete_button, "Loại khung đang chọn (Delete) · giữ nguyên tệp ảnh"),
+        ):
+            button.setToolTip(tip)
+            button.setFixedSize(44,36)
+            toolbar.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.canvas.drawingChanged.connect(self.draw_button.setChecked)
+        self.canvas.rectangleReady.connect(self.add_rectangle)
+        for key, action in (("Delete", self.delete_frame), ("V", self.toggle_draw),
+                            ("Shift+Tab", lambda: self.cycle_candidate(-1))):
+            shortcut = QShortcut(QKeySequence(key), self.canvas)
+            shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+            shortcut.setAutoRepeat(False)
+            shortcut.activated.connect(action)
+
+    def toggle_draw(self):
+        self.canvas.setFocus()
+        self.canvas.set_drawing(not self.canvas.drawing and not self.auto_running
+                                and not self.chk_full.isChecked())
+        if self.canvas.drawing:
+            self._emit_status("Kéo để vẽ khung. Esc hoặc chuột phải để hủy.")
+
+    def _select_frame(self, index):
+        it = self.cur
+        self.canvas.set_drawing(False)
+        self.region_job = None
+        it.sel = index
+        it.quad = it.frames[index].quad.copy()
+        it.touched = True
+        if it.state == "new":
+            it.state = "review"
+            self.refresh_row(self.idx)
+        self.canvas.cands = it.frames
+        self.canvas.set_quad_state(it.quad, index)
+        self.canvas.setFocus()
+
+    def record_adjustment(self):
+        it = self.cur
+        self.region_job = None
+        if not it.frames or it.quad is None:
+            it.sel = self.canvas.sel = -1
+            return
+        adjusted = _manual(it.quad, "Khung đã chỉnh", "draw")
+        if 0 <= it.sel < len(it.frames) and it.frames[it.sel].source == "draw":
+            it.frames[it.sel] = adjusted
+        else:
+            it.frames.append(adjusted)
+            it.sel = len(it.frames)-1
+        self.canvas.sel = it.sel
+        self.canvas.cands = it.frames
+
+    def add_rectangle(self, points):
+        it = self.cur
+        if not it or self.auto_running or self.chk_full.isChecked():
+            return
+        self.canvas.push_history()
+        it.frames.append(_manual(points, "Khung tự vẽ", "draw"))
+        self._select_frame(len(it.frames)-1)
+        self._emit_status("Đã vẽ khung. F2 để lưu hoặc bấm Tìm để nhận diện trong vùng.")
+
+    def delete_frame(self):
+        it = self.cur
+        if not it or self.auto_running or not it.frames or self.cur_img is None:
+            return
+        if self.canvas.drawing:
+            self.canvas.set_drawing(False)
+            return
+        index = it.sel
+        if index >= 0 and np.allclose(it.frames[index].quad, full_quad(self.cur_img.shape), atol=.5):
+            self._emit_status("Giữ Cả ảnh để có thể chọn lại bằng Tab.")
+            return
+        self.canvas.push_history()
+        if index >= 0:
+            it.frames.pop(index)
+        self._select_frame(max(0, min(index, len(it.frames)-1)))
+        self._emit_status("Đã loại khung trên ảnh này. Z để hoàn tác.")
+
+    def pick_candidate(self, k):
+        it = self.cur
+        if not it or self.auto_running or not it.frames or not 0 <= k < len(it.frames):
+            return
+        self.canvas.push_history()
+        self._select_frame(k)
+
+    def cycle_candidate(self, d):
+        it = self.cur
+        if it and it.frames:
+            self.pick_candidate((it.sel+d) % len(it.frames) if it.sel >= 0 else (0 if d > 0 else len(it.frames)-1))
+
+    def group_frames(self):
+        it = self.cur
+        if not it or not document_group(it.cands):
+            return []
+        return [f for f in it.frames or [] if any(f is c for c in it.cands)]
+
+    def find_inside(self):
+        it = self.cur
+        if (not it or self.cur_img is None or it.quad is None or self.auto_running
+                or self.chk_full.isChecked() or self.region_job is not None):
+            return
+        self.canvas.set_drawing(False)
+        mode = self._model_key()
+        if mode == "manual":
+            mode = "opencv"
+        if self.chk_isnet.isChecked():
+            mode = "isnet"
+        try:
+            custom = self.read_options()[2]
+        except (DocumentScanError, ValueError):
+            custom = None
+        self._emit_status("Đang tìm tài liệu trong vùng đã chọn…")
+        future = self.pool.submit(search_region, self.cur_img, it.quad.copy(),
+                                  self.cb_tmpl.currentText(), mode, custom)
+        self.region_job = (future, it, it.quad.copy())
+        future.add_done_callback(self._sig.region.emit)
+
+    def region_ready(self, future):
+        if not self.region_job or self.region_job[0] is not future:
+            return
+        _, it, q = self.region_job
+        self.region_job = None
+        if (it is not self.cur or self.auto_running or self.canvas.drawing
+                or it.quad is None or not np.array_equal(q,it.quad)):
+            return
+        try:
+            found = future.result()
+        except Exception as exc:
+            self._emit_status(f"Giữ khung hiện tại. Lỗi tìm trong vùng: {exc}")
+            return
+        fresh = [f for f in found if not any(np.allclose(f.quad,c.quad,atol=2) for c in it.frames)]
+        if not fresh:
+            self._emit_status("Không có khung mới trong vùng. Giữ khung hiện tại.")
+            return
+        self.canvas.push_history()
+        index = len(it.frames)
+        it.frames.extend(fresh)
+        self._select_frame(index)
+        self._emit_status("Đã thêm khung trong vùng. Tab để chọn, Z để quay lại.")

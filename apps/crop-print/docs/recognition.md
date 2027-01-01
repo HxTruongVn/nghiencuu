@@ -84,6 +84,13 @@ Các ngưỡng trên là giá trị thực nghiệm. Giấy cùng màu với bà
 3. Đo chuyển màu ở hai khoảng cách dọc theo 64 vị trí trên mỗi đường thử. Đường kẻ mảnh thường có màu giấy giống nhau ở hai phía. Kiểm tra độ đồng đều của tám dải trong trang, bề rộng giấy và tín hiệu ở cả mép trên lẫn mép dưới.
 4. Giữ kết quả cũ nếu thiếu bằng chứng hoặc khung gần trùng. Đề xuất **Mép trang** luôn cần duyệt, kể cả khi có AI. Chỉ lấy điểm ảnh trong tệp gốc. Nếu mép giấy đã lọt khỏi ảnh, chụp lại có khoảng trống quanh bốn cạnh để lấy đủ trang.
 
+## Duyệt, loại và vẽ khung
+
+- Bấm vào ảnh để dùng phím tắt. Tab chuyển tiếp, Shift+Tab đi lùi, R chọn cả ảnh. Khi ảnh đã được cắt, dùng R cho riêng ảnh hiện tại. Tùy chọn **Ảnh đã cắt sẵn** áp dụng cho danh sách.
+- **Xóa** hoặc Delete loại một lựa chọn trên ảnh hiện tại. Khung toàn ảnh luôn có sẵn. Z hoặc Ctrl+Z hoàn tác trước khi chuyển ảnh. Đổi chế độ nhận diện hoặc xoay ảnh có thể tạo lại các lựa chọn. Ảnh gốc và các tệp đã lưu không thay đổi.
+- **Vẽ** hoặc V, sau đó kéo từ một góc tới góc đối diện. Có thể chỉnh lại bốn góc và cạnh. F2 lưu khung đang chọn. Bấm **Tìm** để tìm thêm khung trong hình chữ nhật bao quanh vùng đã chọn, tối thiểu 64 px mỗi chiều. Chế độ thủ công dùng OpenCV cho thao tác này. Kết quả được đưa về tọa độ ảnh gốc. Tab để xem từng khung. Esc hủy, khung trước vẫn còn.
+- Khung toàn ảnh bổ sung, khung tự vẽ và khung tìm trong vùng là lựa chọn để duyệt. Chúng không tự lưu hàng loạt, không tạo thêm tài liệu khi bấm tách và không làm tăng số phiếu của mô hình.
+
 ## Học từ khung đã lưu
 
 Chọn **Nhận diện → Bỏ phiếu · học khi lưu**. Đây là chế độ tùy chọn, áp dụng chung cho danh sách. Ảnh đã tính sẵn giữ kết quả cũ cho tới lần nhận diện lại. Để ngừng học, chọn **Tổng hợp · bỏ phiếu** hoặc **Tự động**.
