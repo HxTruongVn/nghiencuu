@@ -177,20 +177,21 @@ def render_sheet(paths, g: Grid, cw: int, ch: int, bg: str, fit: str, cache=None
     for i, p in enumerate(paths):
         if p is None or not g.active(i):
             continue
-        left, top, _, _ = g.rect(i)
+        left, top, right, bottom = g.rect(i)
+        width, height = right-left, bottom-top
         path = Path(p)
         rot_deg = int(rot_fn(i, path)) % 360 if rot_fn else 0
         try:
             stat = path.stat()
-            key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size, g.slot_w, g.slot_h, fit, rot_deg, bool(auto_rotate))
+            key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size, width, height, fit, rot_deg, bool(auto_rotate))
         except OSError:
-            key = (str(path), None, None, g.slot_w, g.slot_h, fit, rot_deg, bool(auto_rotate))
+            key = (str(path), None, None, width, height, fit, rot_deg, bool(auto_rotate))
 
         if key in cache:
             tile, offset = cache.pop(key)
             cache[key] = (tile, offset)
         else:
-            tile, offset = prepare_tile(path, g.slot_w, g.slot_h, fit, rot_deg=rot_deg, auto_rotate=auto_rotate)
+            tile, offset = prepare_tile(path, width, height, fit, rot_deg=rot_deg, auto_rotate=auto_rotate)
             tile_bytes = _tile_memory_bytes(tile)
             while cache and (cache_bytes + tile_bytes) > TILE_CACHE_MAX_BYTES:
                 oldest_key = next(iter(cache))
@@ -254,7 +255,9 @@ def compose_preview(
         if not g.active(i):
             continue
         w, h = max(1, x1 - x0), max(1, y1 - y0)
-        label = str(i + 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        label = g.nested.addresses[i] if g.nested else str(i + 1)
         rot_deg = int(rot_fn(i, paths[i])) % 360 if (rot_fn and i < len(paths)) else 0
         p_item = paths[i] if i < len(paths) else None
         if p_item is not None:
@@ -269,10 +272,11 @@ def compose_preview(
             else:
                 d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(120, 120, 120))
             rot_tag = f" ↻{rot_deg}°" if rot_deg else ""
-            label = f"{i + 1}:T{page_of.get(p_item, '?')}{rot_tag}"
+            label = f"{label}:T{page_of.get(p_item, '?')}{rot_tag}"
         elif paths:
             d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(226, 232, 240))
-            label = ""
+            if not g.nested:
+                label = ""
         else:
             d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(216, 230, 243))
         outline_col = (250, 204, 21) if (i == hovered_slot and p_item is not None) else ((56, 189, 248) if i == hovered_slot else (112, 144, 172))

@@ -25,6 +25,23 @@ Nếu phím lúc được lúc không: chọn **Trợ giúp → Chẩn đoán ph
 
 Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC, HEIF, AVIF, GIF, PSD và ảnh thông thường. Đọc RAW cần cài thêm gói tùy chọn. [Cách đọc từng định dạng và giới hạn](docs/hxvision.md#bộ-đọc-trong-tab-cắt-ảnh).
 
+## Xếp nhiều kích thước trên cùng tờ
+
+1. Trong **Xếp phôi**, chọn giấy, DPI và bốn lề. Chọn **Tuần tự mỗi ô 1 ảnh** nếu mỗi ô nhận một ảnh khác nhau. Chọn **1 ảnh cho tất cả ô** để in một chân dung ở nhiều kích cỡ.
+2. Nhấn **Ctrl+G** hoặc chọn **Phôi theo công thức**. Chọn mẫu **Hai 3×4 + hai 4×6** hoặc **Hai mặt thẻ**. Kiểm tra sơ đồ rồi nhấn **Áp dụng**. Mẫu hai mặt cần hai ảnh riêng, theo thứ tự trước rồi sau.
+3. Dùng **Q/E** chọn ô trước/sau. Đường dẫn như `A1/A2/B1` cho biết ô trong nhóm. Kiểm tra ảnh và cách đặt **Vừa khung** hoặc **Lấp đầy**. F2 xuất tệp. Lưu preset để dùng lại cả công thức.
+4. Nhấn **Ctrl+G → Trở về lưới đều → Áp dụng** để dùng lại thông số lưới cũ.
+
+Ví dụ dưới đây tạo một nhóm rộng 9,3 cm và cao 11,5 cm, chưa gồm lề giấy. Hai ô 3×4 ở hàng trên và hai ô 4×6 ở hàng dưới.
+
+```text
+A1(A1(A1=(3*4);B1=(3*4))[colGap=0.2];
+   A2(A1=(4*6);B1=(4*6))[colGap=0.3])
+[rowGap=0.5;padding=0.5;unit=cm]
+```
+
+Công thức quyết định kích thước, khe, vị trí và ẩn ô. Lưới đều vẫn giữ các giá trị riêng. Nếu vượt giấy, chỉnh lại lề, khổ hoặc công thức. Ứng dụng giữ nguyên kích thước phôi. **Ô ẩn vẫn giữ thứ tự ảnh và không xuất ảnh tại ô đó**. Xem [quy tắc phôi lồng và giới hạn](docs/nested-layout-plan.md).
+
 ## Không gian làm việc
 
 Chọn **Cắt ảnh** hoặc **Xếp phôi** ở đầu cửa sổ. Bên trái là danh sách nguồn, giữa là ảnh hoặc tờ in, bên phải là các nhóm thông số. Bấm tiêu đề để mở hoặc thu gọn từng nhóm. Thu gọn vẫn giữ hiệu lực các thông số đã nhập. Nếu có cảnh báo, mở **Phân tích khung** để đọc trước khi lưu.

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
 from studio.config import MAX_OUTPUT_PIXELS
+from studio.layout.nested import Layout, layout
 
 
 def natural_key(name: str):
@@ -90,6 +91,8 @@ class Settings:
     odd_rows: bool = True
     even_rows: bool = True
 
+    formula: str = ""
+
     def margins(self) -> tuple[float, float, float, float]:
         return tuple(self.margin if v is None else v for v in (
             self.margin_left, self.margin_top, self.margin_right, self.margin_bottom))
@@ -166,6 +169,8 @@ class Grid:
     odd_rows: bool = True
     even_rows: bool = True
 
+    nested: Layout | None = None
+
     def margins(self) -> tuple[int, int, int, int]:
         return tuple(self.margin if v is None else v for v in (
             self.margin_left, self.margin_top, self.margin_right, self.margin_bottom))
@@ -182,6 +187,8 @@ class Grid:
         """Masks physical positions, never changes numbering or assignment."""
         if not 0 <= i < self.count:
             return False
+        if self.nested:
+            return self.nested.enabled[i]
         col, row = i % self.cols, i // self.cols
         return (self.odd_cols if col % 2 == 0 else self.even_cols) and (
             self.odd_rows if row % 2 == 0 else self.even_rows)
@@ -202,6 +209,10 @@ class Grid:
         return before + index * size + round(index * free / (count - 1))
 
     def rect(self, i: int):
+        if self.nested:
+            x, y, r, b = self.nested.rects[i]
+            ml, mt, _, _ = self.margins()
+            return ml+x, mt+y, ml+r, mt+b
         col, row = i % self.cols, i // self.cols
         ml, mt, mr, mb = self.margins()
         left = self._axis(col, self.used_cols, self.slot_w, ml, mr, self.gap_x, self.spread_width)
@@ -209,6 +220,9 @@ class Grid:
         return left, top, left + self.slot_w, top + self.slot_h
 
     def bounds(self):
+        if self.nested:
+            ml, mt, _, _ = self.margins()
+            return ml, mt, ml+self.nested.width, mt+self.nested.height
         # Bounds of the entire lattice, including disabled positions.
         left, top, _, _ = self.rect(0)
         _, _, right, _ = self.rect(self.used_cols - 1)
@@ -236,6 +250,13 @@ def make_grid(s: Settings) -> Grid:
     if min(sw, sh) < 1:
         raise ValueError("Kích thước phôi nhỏ hơn 1 pixel ở DPI hiện tại.")
     ml, mt, mr, mb = (to_px(v, u, d) for v in s.margins())
+    if not isinstance(s.formula, str):
+        raise ValueError("Công thức phải là văn bản.")
+    if s.formula:
+        if s.arrange_mode in (MODE_COL_ASSIGN, MODE_ROW_ASSIGN):
+            raise ValueError("Phôi lồng cần xếp tuần tự, mỗi ảnh một tờ hoặc một ảnh cho mọi ô.")
+        tree = layout(s.formula, u, d)
+        return Grid(sw, sh, 1, len(tree.addresses), ml, 0, 0, ml, mt, mr, mb, nested=tree)
     cw, ch = canvas_px(s) if s.spread_x or s.spread_y else (None, None)
     return Grid(
         sw,

@@ -1,5 +1,7 @@
 # Nghiên cứu hệ tọa độ phân cấp: HxLayout, HxCodeMap và Excel
-Ngày tổng hợp: 2027-01-02. Trạng thái: ý tưởng nghiên cứu, chưa triển khai; theo dõi bằng commit, không gắn phiên bản phát hành.
+Ngày tổng hợp: 2027-01-02. Theo dõi bằng commit, không gắn phiên bản phát hành.
+
+Crop Print đã áp dụng một phần HxLayout trong **Xếp phôi → Phôi theo công thức** (Ctrl+G). Xem [phạm vi triển khai và giới hạn](../apps/crop-print/docs/nested-layout-plan.md). HxCodeMap và Excel vẫn là hướng nghiên cứu.
 
 ## 1. Mục tiêu chung
 Xây dựng bộ máy tọa độ động, phân cấp đệ quy, kết hợp bảng tính và container tự thích ứng. Ứng dụng cho bố trí ảnh in (HxLayout, tên tạm), quan sát và phân tích mã nguồn (HxCodeMap, tên tạm), cuối cùng thử nghiệm soạn thảo mã nguồn bằng Excel. Không khẳng định tính mới hay hiệu quả khi chưa đối chiếu và đo đạc.
@@ -57,4 +59,4 @@ Các module đề xuất: core/coordinate.py, container.py, identity.py, port.py
 Song song: HxLayout thử parser legacy/nested, geometry, split/merge/group/visibility, parity preview/export/print, migration preset không phá tương thích.
 
 ## 9. Vấn đề chưa chốt
-Quy tắc node biểu thức và port; địa chỉ logic ổn định tương đối qua diff; scope/dataflow động; span và merge layout; thuật toán routing và virtualize; Excel round-trip và metadata khi người dùng copy/paste; mức độ dùng chung core; giới hạn tài nguyên; đánh giá so với IDE/AST explorer/visual programming. Không coi các mô phỏng trong chat là code sản phẩm. Chưa tạo repo HxCodeMap/HxLayout, chưa sửa mã ứng dụng, chưa chạy kiểm thử.
+Quy tắc node biểu thức và port; địa chỉ logic ổn định tương đối qua diff; scope/dataflow động; span và merge layout; thuật toán routing và virtualize; Excel round-trip và metadata khi người dùng copy/paste; mức độ dùng chung core; giới hạn tài nguyên; đánh giá so với IDE/AST explorer/visual programming. Không coi các mô phỏng trong chat là code sản phẩm. Phần phôi lồng được thử trực tiếp trong Crop Print. Các hướng còn lại cần kiểm chứng riêng.

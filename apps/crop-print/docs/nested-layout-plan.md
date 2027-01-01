@@ -1,6 +1,17 @@
 # Adaptive Nested Layout — đặc tả đề xuất
 
-Trạng thái: thiết kế, chưa triển khai. Theo dõi bằng commit, không đánh dấu phiên bản phát hành.
+## Phần đang dùng trong Crop Print
+
+Mở **Xếp phôi → Phôi theo công thức** bằng Ctrl+G. Xem [hướng dẫn và mẫu](../README.md#xếp-nhiều-kích-thước-trên-cùng-tờ) và [nghiên cứu tọa độ phân cấp](../../../docs/hierarchical-coordinate-research.md). Theo dõi thay đổi bằng commit.
+
+- `studio/layout/nested.py` đọc biểu thức và tính hình học bằng phân số theo mm, sau đó làm tròn các mép sang pixel theo DPI. Đơn vị kế thừa từ nhóm cha hoặc đơn vị phôi. Nếu dùng px thì kích thước vật lý thay đổi theo DPI. Giới hạn 32 cấp, 1.000 nút, 32.000 ký tự. Dùng dấu chấm thập phân.
+- Sắp xếp theo hàng rồi cột trong từng nhóm. Chỉ tính những hàng và cột có phần tử. Căn trên trái. Hỗ trợ gap, rowGap, colGap, padding đều, unit, hideRows, hideCols, hideSlots và hideMode. Vùng ẩn tham chiếu con trực tiếp. Ví dụ `A1(A1=(3*4);B1=(4*6))[hideCols=A;hideMode=reserve;unit=cm]` giữ khoảng trống bên trái. Đổi sang collapse để thu lại. Xóa thuộc tính hideCols để hiện lại. Không lọc lại danh sách nguồn khi ẩn.
+- `studio/ui/nested_editor.py` kiểm tra bản nháp và vẽ sơ đồ. Chỉ áp dụng khi hợp lệ và còn ô hiện. `Grid.rect` và `Grid.active` cấp tọa độ cho chọn ô, xem trước, lưới mẫu và tệp dùng để in. Ô cùng ảnh khác kích thước dùng bộ nhớ đệm riêng.
+- Mỗi tờ lặp cùng bố cục. Chọn tuần tự, một ảnh mỗi tờ hoặc một ảnh cho tất cả ô. Chế độ ấn định theo hàng/cột chỉ dành cho lưới đều. Preset cũ không có formula mở bằng lưới đều. Công thức sai giữ bố cục đã áp dụng.
+- Đường dẫn giữ liên kết khi đổi kích thước hoặc ẩn/hiện. Khi đang có gán tay hoặc xoay riêng, ứng dụng chặn đổi danh sách đường dẫn để tránh chuyển nhầm ảnh. Chưa có ID bất biến khi sửa cấu trúc, trình chia/gộp bằng chuột, undo/redo cấu trúc, căn chỉnh nâng cao hay nhập công thức CAF cũ.
+- Kiểm tra bằng `python -m pytest tests/test_nested_layout.py`. Trên Windows cần đối chiếu kích thước bản in thật ở 100%.
+
+Các phần dưới đây là đề xuất nghiên cứu đầy đủ, bao gồm tính năng chưa triển khai.
 
 ## Mô hình
 - Tọa độ Excel: cột A..Z, AA..., hàng 1..n; mỗi container có hệ tọa độ riêng.
@@ -52,4 +63,4 @@ A1(A1=(10*10);B1=(10*10);A2=(10*10);B2=(10*10))[hideCols=B;hideRows=2;hideMode=c
 5. Kiểm thử nhiều cấp, kích thước không đồng đều, gap/padding, split/merge/group/ungroup, hide/show, xoay, khôi phục ảnh, round-trip biểu thức, khổ giấy và preset cũ.
 6. Kiểm kê phím tắt theo shortcut-plan.md; không gán trùng, tuân thủ F8 và ưu tiên nhập văn bản/IME. Chưa chốt tổ hợp phím mới.
 
-Không thay đổi mã nguồn trong commit tài liệu này. Các mặc định và trường hợp biên nêu trên là đề xuất cần kiểm chứng khi triển khai.
+Đối chiếu phần đang dùng ở đầu tài liệu trước khi mở rộng đặc tả.
