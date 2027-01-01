@@ -50,6 +50,7 @@ def style(key):
     QMenu {background:%(input_bg)s; border:1px solid %(border)s; padding:5px;}
     QMenu::item {padding:6px 20px;}
     QMenu::separator {height:1px;background:%(border)s;margin:4px;}
+    QToolTip {background:%(input_bg)s;color:%(text)s;border:1px solid %(border)s;padding:5px;}
     QWidget#bar,QWidget#sources,QWidget#card {background:%(input_bg)s;border-radius:7px;}
     QLabel#heading {font-size:14px;font-weight:600;}
     QLabel#brand {font-size:18px;font-weight:700;}

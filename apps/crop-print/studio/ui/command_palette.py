@@ -74,9 +74,10 @@ def commands(window, *, include_buttons=True):
         # Include actual controls, even those without a dedicated shortcut.
         # Hidden/collapsed controls are accessed by opening their section first.
         for button in active.findChildren(QAbstractButton):
-            if not button.isVisible() or not button.text():
+            caption = button.property("uiIconCaption") or button.text()
+            if not button.isVisible() or not caption:
                 continue
-            label = title(button.text())
+            label = title(caption)
             tip = button.toolTip()
             if len(label) <= 2 and tip:
                 label = tip

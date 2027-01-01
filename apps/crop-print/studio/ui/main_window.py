@@ -6,8 +6,9 @@ from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 from studio.data.storage import load_session, save_session
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QButtonGroup, QComboBox, QStyle, QToolButton
+from PySide6.QtWidgets import QButtonGroup, QComboBox, QToolButton
 from studio.ui.design import style, THEMES
+from studio.ui.icon_set import set_icon, refresh_icons
 from PySide6.QtGui import QDragEnterEvent
 from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QMainWindow
@@ -75,7 +76,9 @@ class HxTruongMainWindow(QMainWindow):
             mode = QPushButton(label)
             mode.setCheckable(True)
             mode.setObjectName("mode")
-            mode.setToolTip(f"{label} (Alt+{index + 1})")
+            set_icon(mode, "crop" if index == 0 else "layout-grid", label,
+                     refs="Tab 1: Cắt ảnh" if index == 0 else "Tab 2: Xếp phôi",
+                     fallback_keys=(f"Alt+{index+1}",))
             self.modes.addButton(mode, index)
             header.addWidget(mode)
         self.modes.idClicked.connect(self.tabs.setCurrentIndex)
@@ -101,9 +104,9 @@ class HxTruongMainWindow(QMainWindow):
             ("Mở thư mục", "Ctrl+Shift+O", self._shortcut_open_folder),
         ):
             button = QPushButton(label)
-            icon = QStyle.StandardPixmap.SP_FileIcon if shortcut == "Ctrl+O" else QStyle.StandardPixmap.SP_DirOpenIcon
-            button.setIcon(self.style().standardIcon(icon))
-            button.setToolTip(f"{label} vào tab hiện tại ({shortcut}) · thay danh sách")
+            set_icon(button, "file-image" if shortcut == "Ctrl+O" else "folder-open",
+                     label, refs="Mở ảnh lẻ..." if shortcut == "Ctrl+O" else "Mở thư mục...",
+                     fallback_keys=(shortcut,), description="Mở vào tab hiện tại, thay danh sách.")
             button.clicked.connect(callback)
             row.addWidget(button)
 
@@ -122,12 +125,12 @@ class HxTruongMainWindow(QMainWindow):
         row.addWidget(self.destinations, 1)
         browse = QPushButton("…")
         browse.setFixedWidth(36)
-        browse.setToolTip("Chọn thư mục lưu cho tab hiện tại (Ctrl+L)")
+        set_icon(browse, "folder-open", "Chọn thư mục lưu", refs="Chọn thư mục lưu...", fallback_keys=("Ctrl+L",), only=True)
         browse.clicked.connect(self._pick_output)
         row.addWidget(browse)
         row.addWidget(self.primary)
-        self.send_button = QPushButton("Sang Xếp phôi →")
-        self.send_button.setToolTip("Lấy ảnh đã lưu trong phiên này (Ctrl+T)")
+        self.send_button = QPushButton("Sang Xếp phôi")
+        set_icon(self.send_button, "images", "Sang Xếp phôi", refs="Chuyển ảnh đã cắt sang Xếp phôi", fallback_keys=("Ctrl+T",), description="Lấy ảnh đã lưu trong phiên này.")
         self.send_button.clicked.connect(self._send_cropped_to_grid)
         row.addWidget(self.send_button)
 
@@ -135,6 +138,7 @@ class HxTruongMainWindow(QMainWindow):
         key = key if key in THEMES else "light"
         self.theme_picker.setCurrentIndex(self.theme_picker.findData(key))
         self.setStyleSheet(style(key))
+        refresh_icons(self, key)
         self.crop_tab.table.viewport().update()
         for tab in (self.crop_tab, self.grid_tab):
             tab.updateGeometry()

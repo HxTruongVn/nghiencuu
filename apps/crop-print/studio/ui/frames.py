@@ -3,6 +3,7 @@ import cv2
 import numpy as np
 from PySide6.QtCore import Qt
 from studio.ui.shortcut_mode import bind_local
+from studio.ui.icon_set import set_icon
 from PySide6.QtWidgets import QPushButton
 
 from studio.detect.documents import document_group
@@ -54,13 +55,15 @@ class FrameTools:
         self.search_button.clicked.connect(self.find_inside)
         self.delete_button = QPushButton("Xóa")
         self.delete_button.clicked.connect(self.delete_frame)
-        for button, tip in (
-            (self.draw_button, "Vẽ khung mới (V) · kéo từ góc này sang góc đối diện"),
-            (self.search_button, "Tìm tài liệu bên trong khung đang chọn (B)"),
-            (self.delete_button, "Loại khung đang chọn (Delete) · giữ nguyên tệp ảnh"),
+        for button, icon, caption, key, description in (
+            (self.draw_button, "square-dashed", "Vẽ khung mới", "V", "Kéo từ góc này sang góc đối diện."),
+            (self.search_button, "scan-search", "Tìm trong khung", "B", "Tìm tài liệu bên trong khung đang chọn."),
+            (self.delete_button, "square-x", "Loại khung đang chọn", "Delete", "Giữ nguyên tệp ảnh."),
         ):
-            button.setToolTip(tip)
-            button.setFixedSize(44,36)
+            set_icon(button, icon, caption, refs=caption, fallback_keys=(key,),
+                     description=description, only=True)
+            button.setFixedSize(44, 36)
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
             toolbar.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.canvas.drawingChanged.connect(self.draw_button.setChecked)
         self.canvas.rectangleReady.connect(self.add_rectangle)

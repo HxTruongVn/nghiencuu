@@ -23,6 +23,7 @@ from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QGridLayout
 from studio.ui.design import section
 from studio.ui.shortcut_mode import bind_local
+from studio.ui.icon_set import set_icon
 from PySide6.QtWidgets import QGroupBox
 from PySide6.QtWidgets import QHBoxLayout
 from PySide6.QtWidgets import QLabel
@@ -222,15 +223,19 @@ class CropTabWidget(FrameTools, QWidget):
         btn_rot_r.clicked.connect(lambda: self.rotate_image(90))
         for w in (btn_z_out, self.lbl_zoom, btn_z_in, btn_fit, btn_rot_l, btn_rot_r):
             toolbar.addWidget(w, alignment=Qt.AlignmentFlag.AlignHCenter)
-        for button in (btn_fit, btn_rot_l, btn_rot_r):
-            button.setToolTip(button.text())
-        btn_z_in.setToolTip("Phóng to (+)")
-        btn_z_out.setToolTip("Thu nhỏ (-)")
         btn_fit.setText("Vừa")
         btn_rot_l.setText("↶")
         btn_rot_r.setText("↷")
-        for button in (btn_fit, btn_rot_l, btn_rot_r, btn_z_in, btn_z_out):
+        for button, icon, caption, ref, key in (
+            (btn_z_out, "zoom-out", "Thu nhỏ", "Thu nhỏ", "-"),
+            (btn_z_in, "zoom-in", "Phóng to", "Phóng to", "+"),
+            (btn_fit, "maximize", "Vừa khung nhìn", "Vừa khung nhìn", "G"),
+            (btn_rot_l, "rotate-ccw", "Xoay ảnh trái 90°", "Xoay trái 90°", "X"),
+            (btn_rot_r, "rotate-cw", "Xoay ảnh phải 90°", "Xoay phải 90°", "C"),
+        ):
+            set_icon(button, icon, caption, refs=ref, fallback_keys=(key,), only=True)
             button.setFixedSize(44, 36)
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.canvas = CropCanvasWidget()
         self.setup_frames(toolbar)
         toolbar.addStretch(1)
@@ -301,7 +306,9 @@ class CropTabWidget(FrameTools, QWidget):
         self.document_status.setWordWrap(True)
         g1.addWidget(self.document_status, 4, 0, 1, 3)
         self.deep_button = QPushButton("Tìm sâu")
-        self.deep_button.setToolTip("Y · Kiểm tra mép trang ở Original ratio hoặc tìm khung theo khổ đã chọn.")
+        set_icon(self.deep_button, "scan-search", "Tìm sâu / trở lại kết quả ban đầu",
+                 refs="Tìm sâu / kết quả ban đầu", fallback_keys=("Y",),
+                 description="Kiểm tra mép trang hoặc tìm khung theo khổ đã chọn.")
         self.deep_button.clicked.connect(self.deep_or_restore)
         self.deep_button.setEnabled(False)
         g1.addWidget(self.deep_button, 5, 0, 1, 3)
@@ -315,7 +322,8 @@ class CropTabWidget(FrameTools, QWidget):
         self.chk_edges.toggled.connect(self.toggle_edges)
         self.split_documents = QPushButton()
         self.split_documents.setObjectName("run")
-        self.split_documents.setToolTip("N · Mỗi tài liệu thành một dòng để duyệt. Chưa ghi tệp.")
+        set_icon(self.split_documents, "scan", "Tách tài liệu để duyệt", refs="Tách tài liệu để duyệt",
+                 fallback_keys=("N",), description="Mỗi tài liệu thành một dòng; chưa ghi tệp.", primary=True)
         self.split_documents.hide()
         self.split_documents.clicked.connect(self.split_current)
         right_lay.addWidget(self.split_documents)
@@ -358,6 +366,7 @@ class CropTabWidget(FrameTools, QWidget):
         self.chk_auto_adj = QCheckBox("Tự cân sáng")
         self.chk_auto_adj.toggled.connect(self.on_adjust_changed)
         btn_reset_adj = QPushButton("Đặt lại")
+        set_icon(btn_reset_adj, "refresh-ccw", "Đặt lại độ sáng và tương phản", size=16)
         btn_reset_adj.clicked.connect(self.reset_adjust)
         g2.addWidget(self.chk_auto_adj, 8, 0, 1, 2)
         g2.addWidget(btn_reset_adj, 8, 2)
@@ -383,6 +392,7 @@ class CropTabWidget(FrameTools, QWidget):
         g2.addWidget(QLabel("Tìm sâu"), 12, 0)
         g2.addWidget(self.depth_mode, 12, 1, 1, 2)
         self.reset_votes = QPushButton("Đặt lại trọng số đã học")
+        set_icon(self.reset_votes, "refresh-ccw", "Đặt lại trọng số đã học", description="Có hộp xác nhận trước khi xóa dữ liệu trọng số.")
         self.reset_votes.clicked.connect(self.clear_votes)
         g2.addWidget(self.reset_votes, 13, 0, 1, 3)
         NumberSpin(self.cb_dpi, 50, 10, 2400)
@@ -406,46 +416,51 @@ class CropTabWidget(FrameTools, QWidget):
         section(right_lay, "result", "Kết quả sau khi cắt", preview_group)
 
         self.btn_crop_save = QPushButton("Cắt && lưu   F2")
-        self.btn_crop_save.setToolTip("Cắt và lưu (F2 / Ctrl+R / Ctrl+S; Enter trên vùng ảnh)")
+        set_icon(self.btn_crop_save, "save", "Cắt và lưu", refs=("Cắt và lưu", "Xuất phôi ra tệp"),
+                 fallback_keys=("F2", "Ctrl+R", "Ctrl+S", "Return"),
+                 description="Enter trên vùng ảnh. Xuất tệp, không in.", primary=True, tab=0)
         self.btn_crop_save.clicked.connect(self.crop_save)
         nav = QHBoxLayout()
         btn_prev = QPushButton("◀ Trước")
-        btn_prev.setToolTip("Ảnh trước (A)")
+        set_icon(btn_prev, "arrow-left", "Ảnh trước", refs="Ảnh trước", fallback_keys=("A",), only=True)
         btn_prev.clicked.connect(lambda: self.goto(self.idx - 1))
         btn_skip = QPushButton("Bỏ qua")
-        btn_skip.setToolTip("Bỏ qua ảnh này (W)")
+        set_icon(btn_skip, "skip-forward", "Bỏ qua ảnh này", refs="Bỏ qua ảnh hiện tại", fallback_keys=("W",), description="Đánh dấu bỏ qua; không xóa ảnh.")
         btn_skip.clicked.connect(self.skip)
         btn_next = QPushButton("Sau ▶")
-        btn_next.setToolTip("Ảnh tiếp theo (D)")
+        set_icon(btn_next, "arrow-right", "Ảnh sau", refs="Ảnh sau", fallback_keys=("D",), only=True)
         btn_next.clicked.connect(lambda: self.goto(self.idx + 1))
         for w in (btn_prev, btn_skip, btn_next): nav.addWidget(w)
         left_lay.addLayout(nav)
         edits = QHBoxLayout()
         btn_reuse = QPushButton("Khung trước")
-        btn_reuse.setToolTip("Dùng lại khung của ảnh vừa cắt (Q)")
+        set_icon(btn_reuse, "refresh-ccw", "Dùng lại khung của ảnh vừa cắt", refs="Dùng lại khung trước", fallback_keys=("Q",))
         btn_reuse.clicked.connect(self.reuse_last)
         btn_def = QPushButton("Mặc định")
-        btn_def.setToolTip("Khôi phục khung mặc định (E)")
+        set_icon(btn_def, "scan", "Khôi phục khung mặc định", refs="Khung mặc định", fallback_keys=("E",))
         btn_def.clicked.connect(self.reset_default)
         btn_undo = QPushButton("Hoàn tác")
-        btn_undo.setToolTip("Hoàn tác chỉnh khung (Z / Ctrl+Z)")
+        set_icon(btn_undo, "undo-2", "Hoàn tác chỉnh khung", refs="Hoàn tác chỉnh khung", fallback_keys=("Z", "Ctrl+Z"))
         btn_undo.clicked.connect(self.undo)
         for w in (btn_reuse, btn_def, btn_undo): edits.addWidget(w)
         right_lay.addLayout(edits)
-        btn_full = QPushButton("Lấy cả ảnh (R)")
+        btn_full = QPushButton("Lấy cả ảnh")
+        set_icon(btn_full, "maximize", "Lấy cả ảnh", refs="Lấy cả ảnh", fallback_keys=("R",))
         btn_full.clicked.connect(self.use_full_image)
         right_lay.addWidget(btn_full)
         auto_row = QHBoxLayout()
         self.btn_auto = QPushButton("Tự động xử lý loạt…")
-        self.btn_auto.setToolTip("Tự nhận diện và lưu hàng loạt (Ctrl+B)")
+        set_icon(self.btn_auto, "play", "Tự động xử lý loạt", refs="Chạy tự động hàng loạt", fallback_keys=("Ctrl+B",))
         self.btn_auto.clicked.connect(self.start_auto)
         self.btn_stop_auto = QPushButton("Dừng")
+        set_icon(self.btn_stop_auto, "square", "Dừng xử lý loạt", refs="Dừng tự động", fallback_keys=("Esc",))
         self.btn_stop_auto.setEnabled(False)
         self.btn_stop_auto.clicked.connect(self.stop_auto)
         auto_row.addWidget(self.btn_auto, 1)
         auto_row.addWidget(self.btn_stop_auto)
         left_lay.addLayout(auto_row)
-        btn_jump = QPushButton("Tới ảnh cần duyệt (F)")
+        btn_jump = QPushButton("Tới ảnh cần duyệt")
+        set_icon(btn_jump, "search", "Tới ảnh cần duyệt", refs="Tới ảnh cần duyệt", fallback_keys=("F",))
         btn_jump.clicked.connect(self.jump_review)
         left_lay.addWidget(btn_jump)
         if self.on_send_to_grid:

@@ -1,5 +1,7 @@
 # Crop Print · Windows 10/11 x64
 
+Thanh công cụ dùng bộ SVG [Lucide](https://lucide.dev/) (ISC/Feather MIT, kèm giấy phép gốc trong app), có sẵn trong gói, không tải qua mạng khi chạy. Rê chuột lên biểu tượng để xem tên công cụ, phím tắt hiện hành và mô tả ngắn. Phím chú thích lấy từ bộ điều phối đang đăng ký lệnh. Icon tự đổi màu theo theme, có trạng thái bật/tắt; các thao tác chính như Mở ảnh, Cắt & lưu, Xuất phôi vẫn giữ chữ để dễ nhận biết.
+
 **Phím tắt sử dụng một bộ điều phối chung trong cửa sổ**. **F8** bật/tắt phím đơn trong phiên; ô nhập và danh sách thả xuống tự nhường bàn phím cho nhập liệu. **F6** đưa tiêu điểm về vùng ảnh hoặc tờ in. **F1** xem danh sách phím thực tế của tab; **Ctrl+K** tìm chức năng bằng tên có dấu/không dấu hoặc phím rồi Enter để thực hiện. Phím chức năng và tổ hợp Ctrl/Alt vẫn hoạt động theo ngữ cảnh, không thay đổi UniKey. Tab, Shift+Tab, mũi tên, Enter và Space ngoài vùng ảnh giữ tác dụng điều hướng/nhập liệu thông thường. V/B là lệnh của tab Cắt ảnh, không cần chọn vùng ảnh trước; Delete và đổi/nhích khung chỉ nhận khi focus vùng ảnh.
 
 Trong Cắt ảnh, A/D chuyển ảnh ngay cả khi nhận diện ảnh khác đang chạy nền. Nếu ở đầu/cuối danh sách, thanh trạng thái báo lý do. Xem trước chỉ dựng raster tối đa 420 px/cạnh và chờ ngắn để gộp các lần chuyển ảnh liên tục; không dùng raster xem trước để xuất ảnh. Tệp xuất vẫn áp dụng kích thước, DPI và xử lý đầy đủ tương ứng.

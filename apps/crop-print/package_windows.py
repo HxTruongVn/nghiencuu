@@ -13,7 +13,9 @@ FILES = ("Crop_print.exe", "RUN_WINDOWS.bat", "HxTruong_Studio.pyw",
          "weights/U-2-Net-LICENSE.txt", "requirements-ai.txt", "bootstrap/LICENSE-Go.txt", "bootstrap/LICENSE-uv.txt")
 REQUIRED = FILES + ("studio/imaging/readers.py", "studio/vision/registry.py", "studio/vision/runtime.py", "studio/vision/adapters.py",
                     "studio/detect/trial.py", "studio/app.py", "studio/detect/refinement.py", "studio/ui/main_window.py", "studio/ui/external_apps.py",
-                    "studio/ui/design.py", "studio/ui/theme.py", "studio/data/crop_history.py", "studio/resources/catalog.json")
+                    "studio/ui/design.py", "studio/ui/theme.py", "studio/data/crop_history.py", "studio/resources/catalog.json",
+                    "studio/ui/icon_set.py", "studio/ui/assets/lucide/LICENSE",
+                    "studio/ui/assets/lucide/NOTICE.md", "studio/ui/assets/lucide/rotate-ccw.svg")
 
 
 def package(version):
