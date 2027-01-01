@@ -50,6 +50,9 @@ class HxTruongMainWindow(QMainWindow):
 
         sb = QStatusBar()
         self.setStatusBar(sb)
+        from studio.ui.shortcut_mode import ShortcutMode
+        self.shortcut_mode = ShortcutMode(self)
+        sb.addPermanentWidget(self.shortcut_mode.label)
         sb.showMessage("Sẵn sàng    ·    F1  Hướng dẫn    ·    F3  Danh sách ảnh    ·    Alt+1 / Alt+2  Chuyển chế độ")
 
         self._build_workspace()

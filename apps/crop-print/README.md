@@ -1,5 +1,7 @@
 # Crop Print · Windows 10/11 x64
 
+**F8** bật hoặc tắt phím tắt đơn trong phiên hiện tại. Ô nhập văn bản và số tự tạm ngưng phím đơn. Phím chức năng và tổ hợp Ctrl, Alt vẫn hoạt động. Ứng dụng không đổi trạng thái UniKey.
+
 Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC, HEIF, AVIF, GIF, PSD và ảnh thông thường. Đọc RAW cần cài thêm gói tùy chọn. [Cách đọc từng định dạng và giới hạn](docs/hxvision.md#bộ-đọc-trong-tab-cắt-ảnh).
 
 ## Không gian làm việc

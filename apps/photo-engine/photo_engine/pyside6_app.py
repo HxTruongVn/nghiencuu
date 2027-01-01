@@ -207,6 +207,9 @@ def main() -> int:
             super().__init__()
             self.setWindowTitle("Nghiencuu — Standalone Photo Engine")
             self.resize(760, 620)
+            from .shortcut_mode import ShortcutMode
+            self.shortcut_mode = ShortcutMode(self)
+            self.statusBar().addPermanentWidget(self.shortcut_mode.label)
             self.pool = QThreadPool.globalInstance()
             status = QLabel("Sẵn sàng — không cần Photoshop")
             tabs = QTabWidget()

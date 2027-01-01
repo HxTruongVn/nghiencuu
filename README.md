@@ -1,5 +1,7 @@
 # Công cụ ảnh và in ấn
 
+**F8** bật hoặc tắt phím tắt đơn trong phiên hiện tại. Ô nhập văn bản và số tự tạm ngưng phím đơn. Phím chức năng và tổ hợp Ctrl, Alt vẫn hoạt động. Ứng dụng không đổi trạng thái UniKey.
+
 | Nhu cầu | Mở ở đâu |
 |---|---|
 | Cắt ảnh tài liệu, nắn phối cảnh, xếp phôi và in | [Crop_print](apps/crop-print/README.md) · mở `Crop_print.exe` trên Windows x64 |

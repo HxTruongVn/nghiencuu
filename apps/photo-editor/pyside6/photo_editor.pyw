@@ -955,7 +955,12 @@ class PhotoApp(QWidget):
         main_layout.addWidget(self.btn)
         self.status = QLabel("Sẵn sàng")
         self.status.setStyleSheet("color: #aaaaaa;")
-        main_layout.addWidget(self.status)
+        from shortcut_mode import ShortcutMode
+        self.shortcut_mode = ShortcutMode(self)
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.status, 1)
+        status_row.addWidget(self.shortcut_mode.label)
+        main_layout.addLayout(status_row)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
