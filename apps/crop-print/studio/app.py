@@ -6,7 +6,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 from studio.config import SUPPORTED_EXTENSIONS
-from studio.layout.settings import IMAGE_EXTS, list_images
+from studio.layout.settings import IMAGE_EXTS, natural_key
 from studio.ui.main_window import HxTruongMainWindow
 from studio.ui.widgets import ComboWheelGuard
 
@@ -25,7 +25,9 @@ def open_inputs(window, args):
     skipped = 0
     for source in options.paths:
         try:
-            for path in list_images(str(source)) if source.is_dir() else [source]:
+            entries = (sorted((p for p in source.iterdir() if p.suffix.lower() in extensions),
+                              key=lambda p: natural_key(p.name)) if source.is_dir() else [source])
+            for path in entries:
                 if path.is_file() and path.suffix.lower() in extensions:
                     files[path.resolve()] = None
                 else:
