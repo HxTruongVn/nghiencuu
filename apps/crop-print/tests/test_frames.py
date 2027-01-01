@@ -103,3 +103,35 @@ def test_canvas_keys(tab):
     tab.ed_out.setCursorPosition(0)
     QTest.keyClick(tab.ed_out, Qt.Key.Key_Delete)
     assert tab.ed_out.text() == "bcdef" and len(tab.cur.frames) == 2
+
+
+def test_draw_pair_and_export(tab, tmp_path):
+    from studio.imaging.files import read_image, write_image
+    tab.cur_img[:150] = (0, 0, 255)
+    tab.cur_img[150:] = (255, 0, 0)
+    write_image(tab.cur.path, tab.cur_img)
+    tab.ed_out.setText(str(tmp_path))
+    top = np.float32([[40,10],[250,10],[250,140],[40,140]])
+    tab.add_rectangle(top)
+    tab.add_rectangle(top + np.float32([0,145]))
+    assert tab.split_documents.isVisible()
+    assert "2 ảnh" in tab.btn_crop_save.text()
+    tab.delete_frame()
+    assert not tab.drawn_group()
+    tab.undo()
+    assert len(tab.drawn_group()) == 2
+    tab.cur.quad[1,0] -= 5
+    tab._mark_touched()
+    assert len(tab.drawn_group()) == 2
+    tab.crop_save()
+    assert [row.document for row in tab.items] == [1, 2]
+    assert all(row.state == "done" for row in tab.items)
+    assert read_image(tab.items[0].out)[30,30,2] > 200
+    assert read_image(tab.items[1].out)[30,30,0] > 200
+
+
+def test_overlapping_draws_not_split(tab):
+    tab.add_rectangle(Q)
+    tab.add_rectangle(Q+5)
+    assert not tab.group_frames()
+    assert not tab.split_documents.isVisible()

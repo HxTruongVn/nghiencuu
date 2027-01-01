@@ -103,7 +103,9 @@ Báo cáo ghép từng khung với tối đa một nhãn theo độ chồng lấ
 
 Đặt các thẻ hoặc tờ giấy cách nhau, chừa nền quanh cả bốn cạnh. Chọn OpenCV, Tự động hoặc Tổng hợp. Bỏ chọn **Ảnh đã cắt sẵn**. Phần mềm tìm vùng hình tứ giác rời nhau theo màu nền, hoặc theo mặt nạ của mô hình ở chế độ phân vùng. Các khung chỉ là đề xuất, không xác minh loại giấy tờ hay đọc nội dung.
 
-Khi thấy **Tách N tài liệu để duyệt**, bấm nút trước khi lưu. Mỗi vùng thành một dòng trong hàng đợi. Kiểm tra góc, nhấn **F2** lưu từng ảnh hoặc **W** bỏ qua. Tệp mang số thứ tự như `anh_doc01_cropped.jpg`. Chọn **Sang Xếp phôi** để lấy kết quả. Nếu chỉ cần khung đang chọn thì bấm F2 trực tiếp trên ảnh nguồn.
+**Ảnh có hai mặt thẻ**. Khi ứng dụng gợi ý hai vùng, bấm **Tách 2 tài liệu để duyệt**. Nếu chưa đúng, nhấn **V** để vẽ mặt trước, nhấn **V** lần nữa để vẽ mặt sau. Giữ hai khung riêng biệt. Khi nút hiện **Lưu 2 ảnh**, bấm **F2** một lần để xuất hai JPG theo thứ tự vẽ.
+
+Khi thấy **Tách N tài liệu để duyệt**, bấm nút trước khi lưu. Mỗi vùng thành một dòng trong hàng đợi. Kiểm tra góc, nhấn **F2** lưu từng ảnh hoặc **W** bỏ qua. Tệp mang số thứ tự như `anh_doc01_cropped.jpg`. Chọn **Sang Xếp phôi** để lấy kết quả. Với nhóm tự nhận diện, F2 trực tiếp trên ảnh nguồn chỉ lưu khung đang chọn.
 
 Nhiều phương án bao quanh cùng một tờ không được xem là nhiều tài liệu. Ảnh nhiều vùng luôn cần duyệt khi xử lý loạt. Các vùng chồng lấn, dính nhau, bị cắt mép, nền nhiều hoa văn hoặc thẻ quá nhỏ có thể bị bỏ sót. Khi đó có thể chỉnh khung bằng tay.
 
