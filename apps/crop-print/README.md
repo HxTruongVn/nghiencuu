@@ -27,10 +27,17 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 
 ## Xếp nhiều kích thước trên cùng tờ
 
-1. Trong **Xếp phôi**, chọn giấy, DPI và bốn lề. Chọn **Tuần tự mỗi ô 1 ảnh** nếu mỗi ô nhận một ảnh khác nhau. Chọn **1 ảnh cho tất cả ô** để in một chân dung ở nhiều kích cỡ.
-2. Nhấn **Ctrl+G** hoặc chọn **Phôi theo công thức**. Chọn mẫu **Hai 3×4 + hai 4×6** hoặc **Hai mặt thẻ**. Kiểm tra sơ đồ rồi nhấn **Áp dụng**. Mẫu hai mặt cần hai ảnh riêng, theo thứ tự trước rồi sau.
-3. Dùng **Q/E** chọn ô trước/sau. Đường dẫn như `A1/A2/B1` cho biết ô trong nhóm. Kiểm tra ảnh và cách đặt **Vừa khung** hoặc **Lấp đầy**. F2 xuất tệp. Lưu preset để dùng lại cả công thức.
-4. Nhấn **Ctrl+G → Trở về lưới đều → Áp dụng** để dùng lại thông số lưới cũ.
+1. Trong **Xếp phôi**, mở **Mẫu đã lưu** để chọn preset, hoặc đặt khổ giấy, lề, kích thước ô, số ô và số cột. Ô trống có tọa độ ở giữa. Tọa độ chỉ hiện khi xem trước.
+2. Nhấp ô cần sửa, mở **Thiết kế phôi** cạnh tiêu đề xem trước hoặc nhấn **Ctrl+G**. Có thể bắt đầu bằng một mẫu trong hộp **Phôi cơ bản**. Nhấp để chọn một ô, kéo khoanh nhiều ô, giữ Ctrl và nhấp để thêm hoặc bỏ ô.
+3. **Chia đều** theo số hàng và cột đã chọn. **Chia cột 2:1:1** tạo ba cột với cột đầu rộng gấp đôi. Chọn các ô liền nhau thành hình chữ nhật rồi nhấn **Gộp ô** để lấy cả phần khe trong vùng. Có thể hoàn tác hoặc làm lại trong cửa sổ thiết kế.
+4. **Áp dụng** đưa bản nháp về tờ in. **Hủy** giữ bố cục trước khi sửa. Đặt tên mới rồi **Lưu preset** nếu muốn giữ cả mẫu cũ. Để dùng lại lưới cơ bản, chọn **Lưới đang cấu hình** trong trình thiết kế. Kiểm tra lại thứ tự ảnh trước khi xuất bằng F2.
+5. Dùng **Q/E** chọn ô trước/sau. **Tuần tự mỗi ô 1 ảnh** dùng nguồn khác nhau, **1 ảnh cho tất cả ô** lặp ảnh trên nhiều kích thước. Mẫu hai mặt thẻ cần hai ảnh riêng theo thứ tự trước, sau.
+
+**Ví dụ bằng chuột.** Đặt đơn vị cm, khe ngang 0,3 và khe dọc 0 (tắt giãn đều). Chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Hoặc bắt đầu từ hai ô rộng 12,6 cm, cao 4 cm, một cột. Trong **Thiết kế phôi**, chọn hết rồi **Chia cột 2:1:1**. Hai hàng chiếm 12,6 × 8 cm chưa tính lề. Gộp hai ô nhỏ hàng đầu được một ô 6,3 × 4 cm.
+
+**Khe và giãn đều** lấy từ bảng tổng. Khi chia, phần khe được trừ trước khi tính kích thước con. Khi bật giãn đều, ứng dụng dùng khoảng cách phân bổ của lưới gốc trên trục tương ứng (một hàng hoặc một cột có khe phân bổ bằng 0). Nếu khe không đủ chỗ cho ô con, hãy điều chỉnh ở bảng tổng. Mẫu có kích thước ảnh cố định giữ nguyên kích thước khi đổi khe.
+
+**Công thức** là tùy chọn. Mở nút này để xem hoặc sửa biểu thức. Sửa trực tiếp biến bản nháp thành công thức độc lập với các khoảng cách đã ghi trong biểu thức. Lưu preset để giữ thao tác chia gộp theo bảng tổng khi chưa sửa công thức bằng tay.
 
 Ví dụ dưới đây tạo một nhóm rộng 9,3 cm và cao 11,5 cm, chưa gồm lề giấy. Hai ô 3×4 ở hàng trên và hai ô 4×6 ở hàng dưới.
 

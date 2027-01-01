@@ -173,7 +173,9 @@ class SlotGridTabWidget(QWidget):
     def __init__(self, get_cropped=None, parent=None):
         super().__init__(parent)
         self.formula = ""
+        self.edits = ()
         self._addresses = ()
+        self._preview_grid = None
         self.get_cropped = get_cropped
         self.images: list[Path] = []
         self._thumbs: dict[tuple, Optional[Image.Image]] = {}
@@ -214,6 +216,8 @@ class SlotGridTabWidget(QWidget):
         preset_bar.addWidget(QLabel("Preset:"), 0, 0)
         self.cb_preset = QComboBox()
         self.cb_preset.addItems(sorted(self.presets.keys()))
+        self.cb_preset.setPlaceholderText("Chọn preset…")
+        self.cb_preset.setCurrentIndex(-1)
         self.cb_preset.currentTextChanged.connect(self.apply_preset)
         preset_bar.addWidget(self.cb_preset, 0, 1)
         self.ed_preset_name = QLineEdit()
@@ -336,7 +340,9 @@ class SlotGridTabWidget(QWidget):
         preview_title = QLabel("Xem trước tờ in")
         preview_title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
         preview_title.setObjectName("heading")
-        center_lay.addWidget(preview_title)
+        preview_header = QHBoxLayout()
+        preview_header.addWidget(preview_title, 1)
+        center_lay.addLayout(preview_header)
         self.pv_widget = SlotPreviewWidget()
         self.pv_widget.selectionChanged.connect(self._update_preview_tools)
         workspace = QHBoxLayout()
@@ -474,10 +480,10 @@ class SlotGridTabWidget(QWidget):
         btn_max = QPushButton("Xếp tối đa theo khổ giấy")
         set_icon(btn_max, "layout-grid", "Xếp tối đa theo khổ giấy", refs="Xếp tối đa theo khổ giấy", description="Tính sức chứa sau bốn lề; trục giãn đều cho phép khe bằng 0.")
         self.btn_max = btn_max
-        self.btn_formula = QPushButton("Phôi theo công thức…  Ctrl+G")
-        self.btn_formula.setToolTip("Ghép nhiều kích thước trên một tờ hoặc trở về lưới đều (Ctrl+G)")
+        self.btn_formula = QPushButton("Thiết kế phôi…  Ctrl+G")
+        self.btn_formula.setToolTip("Chia, gộp bằng chuột hoặc nhập công thức (Ctrl+G)")
         self.btn_formula.clicked.connect(self.edit_formula)
-        gs.addWidget(self.btn_formula, 7, 0, 1, 4)
+        preview_header.addWidget(self.btn_formula)
         btn_max.clicked.connect(self.fill_max)
         gs.addWidget(btn_max, 5, 0, 1, 4)
         # Separate the four paper edges from the gaps between photo slots.
@@ -605,8 +611,8 @@ class SlotGridTabWidget(QWidget):
         splitter.setSizes([300, 800, 380])
 
     def _layout_flags_changed(self, _checked=None):
-        self.inputs["gap_x"].setEnabled(not self.formula and not self.layout_flags["spread_x"].isChecked())
-        self.inputs["gap_y"].setEnabled(not self.formula and not self.layout_flags["spread_y"].isChecked())
+        self.inputs["gap_x"].setEnabled((not self.formula or bool(self.edits)) and not self.layout_flags["spread_x"].isChecked())
+        self.inputs["gap_y"].setEnabled((not self.formula or bool(self.edits)) and not self.layout_flags["spread_y"].isChecked())
         self._redraw_timer.start()
 
     def _get_val(self, key: str) -> str:
@@ -647,7 +653,7 @@ class SlotGridTabWidget(QWidget):
 
     def settings(self) -> Settings:
         s = Settings(
-            formula=self.formula,
+            formula=self.formula, edits=self.edits,
             slot_w=num(self._get_val("slot_w")),
             slot_h=num(self._get_val("slot_h")),
             slot_unit=self._get_val("slot_unit"),
@@ -703,16 +709,18 @@ class SlotGridTabWidget(QWidget):
         if addresses != self._addresses and (self.custom_slots or self.slot_rotations):
             raise ValueError("Địa chỉ ô sẽ thay đổi. Hãy lưu kết quả rồi bỏ gán tay và đặt lại xoay trước khi đổi cấu trúc.")
 
-    def _set_formula(self, text, grid):
+    def _set_formula(self, text, grid, edits=()):
         self._check_links(grid)
         self.formula = text
+        self.edits = tuple(edits)
+        designed = bool(text or edits)
         self._addresses = grid.nested.addresses if grid.nested else ()
-        self.btn_formula.setText("Sửa phôi theo công thức…  Ctrl+G" if text else "Phôi theo công thức…  Ctrl+G")
+        self.btn_formula.setText("Sửa thiết kế phôi…  Ctrl+G" if designed else "Thiết kế phôi…  Ctrl+G")
         for key in ("slot_w", "slot_h", "count", "cols"):
-            self.inputs[key].setEnabled(not text)
-        for flag in self.layout_flags.values():
-            flag.setEnabled(not text)
-        self.btn_max.setEnabled(not text)
+            self.inputs[key].setEnabled(not designed)
+        for key, flag in self.layout_flags.items():
+            flag.setEnabled(not designed or (key.startswith("spread_") and not text))
+        self.btn_max.setEnabled(not designed)
         self._layout_flags_changed()
         self.pv_widget.select_slot(-1)
 
@@ -723,8 +731,8 @@ class SlotGridTabWidget(QWidget):
         try:
             dialog = FormulaDialog(self, self.settings(), self._check_links)
             if dialog.exec():
-                settings = replace(self.settings(), formula=dialog.formula)
-                self._set_formula(dialog.formula, checked_grid(settings))
+                settings = replace(self.settings(), formula=dialog.formula, edits=dialog.edits)
+                self._set_formula(dialog.formula, checked_grid(settings), dialog.edits)
                 self.redraw()
                 self.pv_widget.setFocus()
             dialog.deleteLater()
@@ -732,7 +740,7 @@ class SlotGridTabWidget(QWidget):
             self._emit_status(str(exc))
 
     def fill_max(self):
-        if self.formula:
+        if self.formula or self.edits:
             self._emit_status("Ctrl+G để trở về lưới đều trước khi xếp tối đa.")
             return
         try:
@@ -801,7 +809,7 @@ class SlotGridTabWidget(QWidget):
         if hasattr(self, "center_hint"):
             self.center_hint.setText(
                 "Đang xuất phôi · chờ hoặc Esc để hủy" if self.working else
-                f"Ô {self._addresses[index] if self._addresses else index+1} đã chọn · thao tác bằng công cụ bên trái" if selected
+                f"Ô {self._preview_grid.address(index) if self._preview_grid else index+1} đã chọn · thao tác bằng công cụ bên trái" if selected
                 else "Nhấp ô để chọn · dùng thanh công cụ để thao tác · Tab đổi ô")
 
     def cycle_slot(self, delta):
@@ -1042,6 +1050,8 @@ class SlotGridTabWidget(QWidget):
         )
         pm = pil_to_qpixmap(prev)
         has_flags = [i < len(paths) and paths[i] is not None for i in range(g.count)]
+        self._preview_grid = g
+        self._addresses = g.nested.addresses if g.nested else ()
         self.pv_widget.set_preview(pm, slot_boxes, has_flags, [g.active(i) for i in range(g.count)])
         self._update_preview_tools()
 
@@ -1058,7 +1068,7 @@ class SlotGridTabWidget(QWidget):
         # This includes unused room on right/bottom, and follows sheet rotation.
         mul = {"cm": 2.54 / s.dpi, "mm": 25.4 / s.dpi, "px": 1}[s.slot_unit]
         left, top, right, bottom = [round(v * mul, 2) for v in g.clearances(cw, ch, layout_deg)]
-        description = "Phôi theo công thức" if g.nested else f"lưới {cols}x{rows}"
+        description = "Phôi thiết kế" if g.nested else f"lưới {cols}x{rows}"
         self.lbl_grid_info.setText(
             f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · {description} · bật {g.active_count}/{g.count} ô · cần {gw}x{gh}px{warn}{note}{err}\n"
             f"Lề tới khung ({s.slot_unit}): Trái {left:g} · Phải {right:g} · Trên {top:g} · Dưới {bottom:g}")
@@ -1234,7 +1244,7 @@ class SlotGridTabWidget(QWidget):
             return
         try:
             settings = self.settings()
-            if settings.formula:
+            if settings.formula or settings.edits:
                 checked_grid(settings)
             self.presets[name] = asdict(settings)
         except ValueError as e:
@@ -1277,8 +1287,8 @@ class SlotGridTabWidget(QWidget):
                 if not isinstance(value, bool):
                     raise ValueError(f"Giá trị bật/tắt không hợp lệ: {key}")
                 flag.setChecked(value)
-            candidate = replace(self.settings(), formula=data.get("formula", ""))
-            self._set_formula(candidate.formula, checked_grid(candidate))
+            candidate = replace(self.settings(), formula=data.get("formula", ""), edits=data.get("edits", ()))
+            self._set_formula(candidate.formula, checked_grid(candidate), candidate.edits)
         except Exception as exc:
             for k, v in old.items():
                 self._set_val(k, v)

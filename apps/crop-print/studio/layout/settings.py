@@ -92,6 +92,7 @@ class Settings:
     even_rows: bool = True
 
     formula: str = ""
+    edits: tuple = ()
 
     def margins(self) -> tuple[float, float, float, float]:
         return tuple(self.margin if v is None else v for v in (
@@ -208,6 +209,10 @@ class Grid:
             return before + free // 2
         return before + index * size + round(index * free / (count - 1))
 
+    def address(self, i: int):
+        from studio.layout.visual import name
+        return self.nested.addresses[i] if self.nested else name(i//self.cols+1, i%self.cols+1)
+
     def rect(self, i: int):
         if self.nested:
             x, y, r, b = self.nested.rects[i]
@@ -252,10 +257,12 @@ def make_grid(s: Settings) -> Grid:
     ml, mt, mr, mb = (to_px(v, u, d) for v in s.margins())
     if not isinstance(s.formula, str):
         raise ValueError("Công thức phải là văn bản.")
-    if s.formula:
+    from studio.layout.visual import resolve
+    source = resolve(s)
+    if source:
         if s.arrange_mode in (MODE_COL_ASSIGN, MODE_ROW_ASSIGN):
             raise ValueError("Phôi lồng cần xếp tuần tự, mỗi ảnh một tờ hoặc một ảnh cho mọi ô.")
-        tree = layout(s.formula, u, d)
+        tree = layout(source, u, d)
         return Grid(sw, sh, 1, len(tree.addresses), ml, 0, 0, ml, mt, mr, mb, nested=tree)
     cw, ch = canvas_px(s) if s.spread_x or s.spread_y else (None, None)
     return Grid(

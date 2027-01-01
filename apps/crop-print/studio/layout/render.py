@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 from PIL import Image
-from PIL import ImageDraw
+from PIL import ImageDraw, ImageFont
 from PIL import ImageOps
 from studio.imaging.files import atomic_pil_save
 from studio.layout.settings import BG_TRANSPARENT, BG_WHITE, FIT_COVER, Grid, MODE_COL_ASSIGN, MODE_ONE_FOR_ALL, MODE_ONE_PER_SHEET, MODE_ROW_ASSIGN, MODE_SEQUENCE, OV_CYCLE, OV_LOOP_SHEETS, OV_SINGLE, TILE_CACHE_MAX_BYTES
@@ -281,7 +281,7 @@ def compose_preview(
             d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(216, 230, 243))
         outline_col = (250, 204, 21) if (i == hovered_slot and p_item is not None) else ((56, 189, 248) if i == hovered_slot else (112, 144, 172))
         d.rectangle([x0, y0, x1 - 1, y1 - 1], outline=outline_col, width=2 if i == hovered_slot else 1)
-        if label:
+        if label and p_item is not None:
             # Annotation must stay inside its slot, never spill into the
             # paper margins or adjacent gap when the preview is small.
             tx0, ty0, tx1, ty1 = d.textbbox((0, 0), label)
@@ -292,6 +292,21 @@ def compose_preview(
 
     prev = rotate_layout(prev, layout_rot_deg)
     slot_boxes = [rotate_box(box, pw, ph, layout_rot_deg) for box in slot_boxes]
+    # Coordinates are a screen overlay, upright even on a rotated sheet.
+    draw = ImageDraw.Draw(prev)
+    fonts = {}
+    for i,(l,t,r,b) in enumerate(slot_boxes):
+        if not g.active(i) or (i < len(paths) and paths[i] is not None):
+            continue
+        label = g.address(i)
+        for size in (17,13,10):
+            if size not in fonts:
+                fonts[size] = ImageFont.load_default(size=size)
+            font = fonts[size]
+            x0,y0,x1,y1 = draw.textbbox((0,0),label,font=font)
+            if x1-x0+4 <= r-l and y1-y0+4 <= b-t:
+                draw.text(((l+r-x0-x1)//2,(t+b-y0-y1)//2),label,font=font,fill=(42,75,104))
+                break
     return prev, slot_boxes
 
 

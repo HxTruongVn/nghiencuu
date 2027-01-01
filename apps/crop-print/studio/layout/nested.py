@@ -67,13 +67,13 @@ class Parser:
             if self.take(r"\[", True):
                 while True:
                     key = self.take("[a-zA-Z]+")
-                    if key in attrs or (leaf and key != "unit"):
+                    if key in attrs or (leaf and key not in ("unit", "x", "y")):
                         raise ValueError(f"Thuộc tính không hợp lệ hoặc bị lặp ở {name}: {key}")
                     self.take("=")
                     patterns = {"unit": "mm|cm|px", "hideMode": "collapse|reserve",
                                 "hideCols": "[A-Za-z]{1,4}", "hideRows": "[1-9][0-9]{0,4}",
                                 "hideSlots": ADDRESS}
-                    if key in ("padding", "gap", "colGap", "rowGap"):
+                    if key in ("padding", "gap", "colGap", "rowGap", "x", "y"):
                         attrs[key] = Fraction(self.take(NUMBER))
                     elif key in patterns:
                         attrs[key] = self.take(r"[^;\]]+").strip()
@@ -146,14 +146,29 @@ def measure(node, prefix, unit, factors):
         if (visible or mode == "reserve") and w and h:
             widths[col] = max(w, widths.get(col, 0))
             heights[row] = max(h, heights.get(row, 0))
-        boxes.append((row, col, visible, leaves))
+        boxes.append((row, col, visible, w, h, leaves))
+    if any("x" in child.attrs or "y" in child.attrs for child in node.children):
+        if node.name:
+            raise ValueError("Tọa độ x,y chỉ dùng ở cấp ngoài cùng.")
+        placed, slots = [], []
+        for child, (_,_,_,w,h,leaves) in zip(node.children, boxes):
+            if not {"x", "y"} <= child.attrs.keys():
+                raise ValueError("Mỗi nhóm cùng cấp cần cả x và y.")
+            scale = factors[child.attrs.get("unit", unit)]
+            left, top = child.attrs["x"]*scale, child.attrs["y"]*scale
+            for x,y,r,b in placed:
+                if left < r and top < b and left+w > x and top+h > y:
+                    raise ValueError("Các phôi chồng lấn. Hãy kiểm tra tọa độ.")
+            placed.append((left,top,left+w,top+h))
+            slots.extend((n,x+left,y+top,sw,sh,on) for n,x,y,sw,sh,on in leaves)
+        return max(r for _,_,r,_ in placed), max(b for _,_,_,b in placed), slots
     pad = a.get("padding", 0)*factor
     gap = a.get("gap", 0)
     xs, width = starts(widths, a.get("colGap", gap)*factor, pad)
     ys, height = starts(heights, a.get("rowGap", gap)*factor, pad)
     # Keep every hidden leaf in source order to preserve page assignments.
     slots = [(name, x+xs.get(c, 0), y+ys.get(r, 0), w, h, enabled and visible)
-             for r,c,visible,leaves in boxes for name,x,y,w,h,enabled in leaves]
+             for r,c,visible,_,_,leaves in boxes for name,x,y,w,h,enabled in leaves]
     return width, height, slots
 
 

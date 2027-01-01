@@ -229,7 +229,7 @@ class HxTruongMainWindow(QMainWindow):
 
         m_grid = mb.addMenu("Xếp &phôi")
         self._tab_menus[1].append(m_grid)
-        add(m_grid, "Phôi theo công thức…", self.grid_tab.edit_formula, "Ctrl+G", tab=1)
+        add(m_grid, "Thiết kế phôi…", self.grid_tab.edit_formula, "Ctrl+G", tab=1)
         add(m_grid, "Ô phôi trước", lambda: self.grid_tab.cycle_slot(-1), "Q", tab=1)
         add(m_grid, "Ô phôi sau", lambda: self.grid_tab.cycle_slot(1), "E", tab=1)
         add(m_grid, "Thêm ảnh", lambda: self.grid_tab.pick_files(append=True), "Ctrl+I", tab=1)
