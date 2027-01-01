@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Optional
 import cv2
 import numpy as np
-from studio.config import DOCALIGNER_INPUT
+from studio.vision.adapters import detect_corners as _docaligner_corners
 from studio.detect.geometry import _expected_aspect, _odd, _polygon_area, _quad_from_contour, _quad_quality_score, _resize_for_detection, _snap_quad_to_edges, order_points
 from .optional_models import _get_docaligner_session
 from studio.detect.types import DocumentScanError
@@ -66,37 +66,6 @@ def _extract_quad_from_ai_mask(
         pass
 
     return best_quad, float(min(0.99, score))
-
-
-def _docaligner_corners(session, bgr: np.ndarray, threshold: float = 0.3) -> Optional[np.ndarray]:
-    """Chạy mô hình heatmap 4 góc của DocAligner. Trả về 4 điểm (px của `bgr`) hoặc None nếu không thấy đủ 4 góc."""
-    h, w = bgr.shape[:2]
-    x = cv2.resize(bgr, (DOCALIGNER_INPUT, DOCALIGNER_INPUT), interpolation=cv2.INTER_LINEAR)
-    x = np.transpose(x, (2, 0, 1)).astype(np.float32)[None] / 255.0
-    heat = np.asarray(session.run(None, {session.get_inputs()[0].name: x})[0])[0]
-    if heat.ndim != 3 or heat.shape[0] < 4:
-        return None
-    pts = []
-    for ch in range(4):
-        hm = cv2.resize(heat[ch].astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
-        peak = float(hm.max())
-        if not np.isfinite(hm).all() or peak < threshold:
-            return None
-        binary = (hm >= max(threshold, 0.5 * peak)).astype(np.uint8)
-        cnts, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if not cnts:
-            return None
-        cnts = sorted(cnts, key=cv2.contourArea, reverse=True)
-        c = cnts[0]
-        if (cv2.contourArea(c) > .20 * w * h or
-                (len(cnts) > 1 and cv2.contourArea(cnts[1]) >= .5 * cv2.contourArea(c))):
-            return None
-        m = cv2.moments(c)
-        if m["m00"] > 1e-6:
-            pts.append((m["m10"] / m["m00"], m["m01"] / m["m00"]))
-        else:
-            pts.append((float(c[:, 0, 0].mean()), float(c[:, 0, 1].mean())))
-    return np.asarray(pts, np.float32)
 
 
 def _detect_with_docaligner(

@@ -36,6 +36,9 @@ def _primary(image,template_name,model_key='auto',custom=None):
             raise DocumentScanError("Cần ảnh xám, BGR hoặc BGRA.")
     except (DocumentScanError,cv2.error) as exc:
         return [],[str(exc)]
+    if model_key == "trial":
+        from .trial import run_trial
+        return run_trial(image, template_name, custom)
     available = models.document_models() if model_key in ("auto", "document") else {}
     if model_key == "document" or available:
         from .document_ai import recognize

@@ -146,7 +146,7 @@ def install(model,report,stop,local=None):
         report(-1,'Đang chạy thử mô hình…')
         try:
             if model.adapter in ("boxes", "corners"):
-                from studio.detect.document_ai import validate
+                from studio.vision.adapters import validate
                 validate(models.session(target), model.adapter)
             else:
                 models.segment(np.full((320,320,3),127,np.uint8),replace(model,path=target))

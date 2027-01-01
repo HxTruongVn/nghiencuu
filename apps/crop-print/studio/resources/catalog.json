@@ -1,5 +1,8 @@
 {
   "doc_yolo": {
+    "file": "yolo_doc_v1.onnx",
+    "adapter": "boxes",
+    "review_only": false,
     "name": "YOLO11 · Vùng tài liệu",
     "url": "https://huggingface.co/7rplus/pagescan-weights/resolve/main/yolo_doc_v1.onnx",
     "bytes": 12000000,
@@ -8,6 +11,9 @@
     "model_sha256": "ff0764cfadd1b69c9eabb9a60b99e0e78532e73299b220ae10b7f5f1fcee5083"
   },
   "doc_corners": {
+    "file": "lcnet100_h_e_bifpn_256_fp32.onnx",
+    "adapter": "corners",
+    "review_only": false,
     "name": "DocAligner · Bốn góc",
     "url": "https://huggingface.co/7rplus/pagescan-weights/resolve/main/lcnet100_h_e_bifpn_256_fp32.onnx",
     "bytes": 5500000,
@@ -16,6 +22,9 @@
     "model_sha256": "f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e"
   },
   "silueta": {
+    "file": "silueta.onnx",
+    "adapter": "u2net320",
+    "review_only": false,
     "name": "Silueta",
     "url": "https://registry.npmjs.org/@rmbg/model-silueta/-/model-silueta-0.0.1.tgz",
     "bytes": 26968388,
@@ -31,6 +40,9 @@
     "size": 44173029
   },
   "u2netp": {
+    "file": "u2netp.onnx",
+    "adapter": "u2net320",
+    "review_only": false,
     "name": "U²-NetP",
     "url": "https://registry.npmjs.org/@rmbg/model-u2netp/-/model-u2netp-0.0.1.tgz",
     "bytes": 4238695,
@@ -42,6 +54,9 @@
     "size": 4574861
   },
   "isnet": {
+    "file": "isnet-fp16.onnx",
+    "adapter": "isnet1024",
+    "review_only": true,
     "name": "IS-Net · thử nghiệm",
     "url": "https://registry.npmjs.org/@imgly/background-removal-data/-/background-removal-data-1.4.5.tgz",
     "bytes": 136455985,

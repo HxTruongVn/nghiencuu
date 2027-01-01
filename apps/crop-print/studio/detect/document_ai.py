@@ -9,40 +9,7 @@ from .geometry import (Candidate, _expected_aspect, _resize_for_detection, _safe
                        _snap_quad_to_edges, quad_iou, quad_issues)
 
 
-def validate(session, adapter):
-    side = 960 if adapter == "boxes" else 256
-    x = np.zeros((1, 3, side, side), np.float32)
-    y = session.run(None, {session.get_inputs()[0].name: x})[0]
-    good = (y.ndim == 3 and y.shape[:2] == (1, 5) if adapter == "boxes"
-            else y.ndim == 4 and y.shape[0] == 1 and y.shape[1] >= 4)
-    if not good or not y.size or not np.isfinite(y).all():
-        raise ValueError("Đầu ra mô hình tài liệu không hợp lệ")
-
-
-def detect_boxes(session, image):
-    h, w = image.shape[:2]
-    size = 960
-    ratio = size / max(h, w)
-    nw, nh = max(1, round(w * ratio)), max(1, round(h * ratio))
-    dx, dy = (size - nw) // 2, (size - nh) // 2
-    canvas = np.full((size, size, 3), 114, np.uint8)
-    canvas[dy:dy+nh, dx:dx+nw] = cv2.resize(image, (nw, nh))
-    x = cv2.dnn.blobFromImage(canvas, 1/255., swapRB=True)
-    raw = session.run(None, {session.get_inputs()[0].name: x})[0]
-    if raw.ndim != 3 or raw.shape[:2] != (1, 5):
-        raise ValueError("Cần đầu ra YOLO11 một lớp [1,5,N]")
-    rows = raw[0].T
-    rows = rows[np.isfinite(rows).all(axis=1) & (rows[:, 4] >= .30)]
-    boxes, scores = [], []
-    for cx, cy, width, height, score in rows[rows[:, 4].argsort()[::-1][:500]]:
-        x1, x2 = np.clip((np.array([cx-width/2, cx+width/2])-dx)*w/nw, 0, w)
-        y1, y2 = np.clip((np.array([cy-height/2, cy+height/2])-dy)*h/nh, 0, h)
-        if min(x2-x1, y2-y1) < 24 or score > 1:
-            continue
-        boxes.append([float(x1), float(y1), float(x2-x1), float(y2-y1)])
-        scores.append(float(score))
-    indices = np.asarray(cv2.dnn.NMSBoxes(boxes, scores, .29, .55)).reshape(-1)
-    return [(boxes[i], scores[i]) for i in indices]
+from studio.vision.adapters import detect_boxes, validate
 
 
 def _region(image, box, confidence, corner_net, mask_model, template):

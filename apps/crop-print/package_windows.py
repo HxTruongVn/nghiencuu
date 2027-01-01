@@ -8,10 +8,11 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 FILES = ("Crop_print.exe", "RUN_WINDOWS.bat", "HxTruong_Studio.pyw",
-         "requirements.txt", "requirements-windows.txt", "README.md", "docs/recognition.md",
+         "requirements.txt", "requirements-windows.txt", "README.md", "docs/recognition.md", "docs/hxvision.md",
          "weights/IMG-LY-LICENSE.md", "weights/IMG-LY-ThirdPartyLicenses.json",
          "weights/U-2-Net-LICENSE.txt", "requirements-ai.txt", "bootstrap/LICENSE-Go.txt", "bootstrap/LICENSE-uv.txt")
-REQUIRED = FILES + ("studio/app.py", "studio/detect/refinement.py", "studio/ui/main_window.py", "studio/ui/external_apps.py",
+REQUIRED = FILES + ("studio/vision/registry.py", "studio/vision/runtime.py", "studio/vision/adapters.py",
+                    "studio/detect/trial.py", "studio/app.py", "studio/detect/refinement.py", "studio/ui/main_window.py", "studio/ui/external_apps.py",
                     "studio/ui/design.py", "studio/ui/theme.py", "studio/data/crop_history.py", "studio/resources/catalog.json")
 
 

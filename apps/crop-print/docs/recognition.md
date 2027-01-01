@@ -1,5 +1,7 @@
 # Crop Print · Quy trình nhận diện tài liệu
 
+Để xem hợp đồng đầu vào, đầu ra và cách thử một mô hình ONNX độc lập, đọc [HxVision](hxvision.md).
+
 [Quay lại hướng dẫn Crop Print](../README.md)
 
 Khi mở ảnh, hãy xác định **muốn in vật nào**. Một tờ A4 có hai hình căn cước có thể cần in cả trang, hoặc cần tách thành hai ảnh thẻ. Khổ đã chọn giúp phần mềm quyết định nên giữ khung ngoài hay tìm vùng con. Luôn soát phần xem trước trước khi in.

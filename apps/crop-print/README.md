@@ -70,6 +70,8 @@ Silueta và U²-NetP từ @rmbg/model-silueta và @rmbg/model-u2netp 0.0.1. IS-N
 
 ## Nhận diện tài liệu
 
+[HxVision · kiến trúc và cách thử mô hình ngoài](docs/hxvision.md) hướng dẫn chọn **Nhận diện → Thêm mô hình… → manifest.json**. Gói thử hoạt động riêng trong phiên, cần duyệt trước khi lưu.
+
 Xem [Quy trình nhận diện từ toàn ảnh đến từng tài liệu](docs/recognition.md) để chọn khổ, xử lý ảnh chụp màn hình, ảnh đã cắt, góc bo và góc gấp.
 
 **Kiểm tra nền** chạy trong Tìm sâu với khung yếu. Ứng dụng đo tỷ lệ màu nền trong khung, so sánh hai phía từng cạnh và thử thu vào hoặc mở rộng. Xem tỷ lệ trước và sau ở **Phân tích khung**. Đề xuất mới luôn cần duyệt và có thể quay lại khung cũ trước khi sửa tay.

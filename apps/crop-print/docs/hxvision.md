@@ -1,0 +1,90 @@
+# HxVision trong Crop Print
+
+Giai đoạn 1 tách việc đăng ký và chạy mô hình khỏi việc chọn khung tài liệu. Mã nằm trong `studio/vision/` của Crop Print. Khi chỉ cần cắt ảnh, giữ **Tự động**. Xem [quy trình nhận diện](recognition.md) để xử lý ảnh đã cắt sẵn, thẻ nằm trong màn hình và trang sát biên.
+
+## Thử mô hình ngoài
+
+1. Chỉ dùng tệp ONNX độc lập từ nguồn tin cậy, đã kiểm tra quyền sử dụng. Đặt `manifest.json` và tệp ONNX cạnh nhau. Một gói có một mô hình.
+2. Trong **Cài đặt → Quản lý mô hình**, kiểm tra ONNX Runtime. Mở **Nhận diện → Thêm mô hình…** và chọn **manifest.json**. Đọc cảnh báo rồi xác nhận. Ứng dụng kiểm tra hồ sơ, băm tệp và chạy đầu vào mẫu trước khi chuyển sang **Thử riêng**.
+3. Mở ảnh thử, so sánh mép và bốn góc. Mô hình phát hiện vùng chỉ cho hình chữ nhật tạm. Kiểm tra trước khi nhấn F2. Có thể dùng Tab, V, Delete, R và Tìm trong vùng. Chế độ nhận diện vẫn áp dụng chung cho danh sách.
+4. Chọn **Gỡ gói thử** để giải phóng gói khỏi phiên. Tệp gốc vẫn còn. Đóng ứng dụng cũng kết thúc phiên thử. Gói thử không có quyền bỏ phiếu, học trọng số hoặc tự lưu hàng loạt.
+
+Nếu chọn trực tiếp tệp `.onnx` thay vì hồ sơ, ứng dụng dùng đường nạp cũ cho mặt nạ U²-Net 320 × 320. Trong chế độ Tự động, đường này chỉ là nguồn dự phòng cần duyệt. Chọn hồ sơ để thử riêng ngay cả khi đã có AI tài liệu.
+
+### Hồ sơ phiên bản 1
+
+Ví dụ cho tệp Silueta đúng bản tích hợp. Khi thay tệp, thay cả mã, phiên bản, adapter phù hợp và mã băm. Có thể tính bằng `(Get-FileHash .\silueta.onnx -Algorithm SHA256).Hash` trong PowerShell.
+
+```json
+{
+  "schema": 1,
+  "id": "demo-silueta",
+  "version": "0.0.1",
+  "runtime": "onnx",
+  "adapter": "u2net320",
+  "capability": "segmentation",
+  "file": "silueta.onnx",
+  "sha256": "75da6c8d2f8096ec743d071951be73b4a8bc7b3e51d9a6625d63644f90ffeedb"
+}
+```
+
+Hồ sơ UTF-8 tối đa 16 KiB, đủ tám trường trên, không trùng khóa. Mã bắt đầu bằng chữ thường ASCII, dài tối đa 63 ký tự, có thể thêm số, dấu gạch ngang hoặc gạch dưới. Tránh mã có sẵn. Tên tệp chỉ chứa chữ và số ASCII, dấu chấm, gạch ngang và gạch dưới, kết thúc bằng .onnx. Không dùng đường dẫn thư mục, liên kết tượng trưng, URL, điểm vào Python hay cờ tự phê duyệt. SHA-256 giúp phát hiện tệp sai so với hồ sơ, không chứng minh nguồn phát hành. Mô hình chạy trong tiến trình ứng dụng, không có môi trường cách ly.
+
+| Adapter | capability | Dữ liệu đầu vào của mạng | Kết quả trong tọa độ ảnh nguồn |
+|---|---|---|---|
+| boxes | detection | RGB 960 × 960, bù viền, một lớp, đầu ra [1,5,N] | Danh sách (x, y, rộng, cao) kèm điểm |
+| corners | corners | BGR 256 × 256, ít nhất 4 bản đồ nhiệt | 4 điểm hoặc không đủ góc |
+| u2net320 | segmentation | RGB float32 [1,3,320,320] chuẩn hóa theo U²-Net | Mặt nạ uint8 H × W |
+| isnet1024 | segmentation | RGB 1024 × 1024 theo IMG.LY medium, đầu ra output | Mặt nạ uint8 H × W |
+
+Tất cả dùng quy ước NCHW. Tệp ONNX có cùng kích thước vẫn có thể khác cách chuẩn hóa hoặc thứ tự kênh. Khi mô hình trả kết quả sai, kiểm tra các quy ước này trước khi sửa trọng số.
+
+## Sơ đồ và ranh giới mã nguồn
+
+```mermaid
+flowchart TD
+    A[Danh mục tích hợp] --> B[Registry]
+    C[Hồ sơ được chọn] --> D[Kiểm tra hồ sơ và SHA-256]
+    D --> E[Chạy thử adapter]
+    E --> F[Thử riêng và duyệt]
+    B --> G[Kiểm tra đã cài và đang bật]
+    G --> H[Nhận diện chính]
+    H --> I[Adapter và phiên suy luận]
+    E --> I
+    I --> J[Vùng, góc hoặc mặt nạ]
+    J --> K[Crop Print chọn khung]
+    K --> L[Phân tích nền và kiểm chứng]
+```
+
+| Thành phần | Trách nhiệm | Ranh giới |
+|---|---|---|
+| studio/resources/catalog.json | Nguồn tải, tên tệp, mã băm, adapter, cờ duyệt | Giữ thứ tự ưu tiên khi duyệt các mô hình |
+| studio/resources/manager.py | Cài, kiểm tra, bật, tắt và gỡ | Chỉ tải khi được yêu cầu |
+| studio/vision/registry.py | Model, Registry và kiểm tra manifest | Không phụ thuộc Qt, không quét hay chạy script |
+| studio/vision/runtime.py | ONNX Runtime CPU, bộ nhớ đệm 3 phiên và 1 mạng OpenCV DNN | Chưa có điều phối GPU |
+| studio/vision/adapters.py | Chuyển đổi kênh, chuẩn hóa, suy luận, đổi tọa độ | infer nhận BGR uint8, segment cũ nhận RGB |
+| studio/detect/models.py | Cầu nối cho mã cũ và gói đang thử | Tách danh sách đã bật khỏi gói thử riêng |
+| studio/detect/pipeline.py và trial.py | Chọn luồng, đổi kết quả thành Candidate và cảnh báo | Thử riêng không gọi dự phòng tự động |
+| studio/detect/document_ai.py, segmentation.py, paper.py, refinement.py | Ghép vùng, tìm cạnh, góc, kiểm tra nền và đề xuất khung | Thuộc nghiệp vụ tài liệu |
+| studio/detect/voting.py và feedback.py | Bỏ phiếu và học từ khung đã lưu | Giữ nguyên dữ liệu học hiện có |
+| studio/ui/crop_tab.py, frames.py, model_manager.py | Tương tác, chọn gói và xử lý danh sách | Không định nghĩa tensor đầu vào |
+| studio/imaging, studio/layout, studio/data | Nắn ảnh, xuất, xếp phôi và lưu phiên | Không thay quy cách in hay dữ liệu cá nhân |
+
+### Mở rộng và kiểm tra
+
+- Với tệp tương thích, chỉ cần hồ sơ thử. Muốn tích hợp chính thức, kiểm tra giấy phép, nguồn tải, mã băm và độ chính xác. Bổ sung vào danh mục sau khi duyệt. Hiện bộ nhận diện tài liệu dùng một nguồn boxes và một nguồn corners. Nhiều nguồn cùng vai trò cần thêm quy tắc điều phối.
+- Với định dạng mới, thêm quan hệ adapter và capability trong registry, triển khai chuyển đổi và kiểm tra trong adapters, cập nhật luồng tiêu thụ nếu sinh loại đầu ra mới. Viết kiểm thử cho đầu ra đúng, sai kích thước, không hữu hạn và lỗi khi chạy. Không đọc mã thực thi từ hồ sơ.
+- Chạy từ apps/crop-print trong môi trường thử nghiệm. Dùng thư mục dữ liệu riêng và cùng mô hình khi đối chiếu với [mốc 5643def](https://github.com/HxTruongVn/nghiencuu/commit/5643def2efcf1bb0325c0fb48ea5b138e3d5178c).
+
+```shell
+python -m pip install -r requirements-dev.txt onnx
+python -m pytest -q
+python -m tools.benchmark --model opencv --output opencv.json
+python -m tools.benchmark --model document --output document.json
+```
+
+Lệnh cuối cần YOLO11 và DocAligner đã bật. Đối chiếu IoU từng ảnh, số vùng thiếu, thừa, ảnh tự lưu sai và thời gian. Bộ mẫu mô phỏng không đại diện mọi ảnh khách hàng. Ghi nhận thêm thời gian khởi động, RAM và thao tác chỉnh tay trên máy đích trước khi phát hành.
+
+## Phạm vi tiếp theo
+
+Giữ nguyên đường hỗ trợ tùy chọn rembg trong detect/optional_models.py. Bản đồ toàn ảnh dùng chung, khoanh vùng có ngữ cảnh ngoài khung, học từ Delete, điều phối nhiều nguồn cùng vai trò, kho chung cho ứng dụng khác và tách thành gói độc lập là các phần chưa triển khai. Không thay đổi Photo Master hoặc NaChance trong giai đoạn này.
