@@ -45,8 +45,12 @@ def _read(archive, entries, row, dpi):
         return _rgb(ImageOps.exif_transpose(im), row["size"])
 
 
-def samples(path):
+def samples(path=None):
     """Yield RGB uint8, pair flag and approximate reference quads (None if unlabeled)."""
+    if path is None:
+        from tools.card_synthetic import samples as synthetic
+        yield from synthetic()
+        return
     manifest = json.loads(DATA.read_text(encoding="utf-8"))
     with zipfile.ZipFile(path) as archive:
         entries = [item for item in archive.infolist() if not item.is_dir()]
@@ -61,8 +65,9 @@ def samples(path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path)
+    parser.add_argument("archive", nargs="?", type=Path)
     args = parser.parse_args()
+    print("Mẫu mô phỏng" if args.archive is None else "Đối chiếu nguồn cục bộ")
     pages = pairs = boxes = 0
     for image, pair, quads in samples(args.archive):
         pages += 1

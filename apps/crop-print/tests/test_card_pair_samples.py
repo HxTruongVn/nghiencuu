@@ -28,3 +28,22 @@ def test_unrelated_archive(tmp_path):
         z.writestr("other.jpg", b"")
     with pytest.raises(ValueError, match="ZIP"):
         next(samples(archive))
+
+
+def test_synthetic_without_archive(monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("Synthetic data must never open a ZIP or source photo")
+
+    from PIL import Image
+    import cv2
+    monkeypatch.setattr(zipfile, "ZipFile", forbidden)
+    monkeypatch.setattr(Image, "open", forbidden)
+    counts = []
+    for rgb, pair, qs in samples():
+        h, w, channels = rgb.shape
+        assert rgb.dtype == np.uint8 and channels == 3
+        assert qs.shape == (2 if pair else 1, 4, 2)
+        assert (qs >= 0).all() and (qs < [w, h]).all()
+        assert all(cv2.isContourConvex(q) and cv2.contourArea(q) > 0 for q in qs)
+        counts.append(len(qs))
+    assert counts.count(2) == 2 and counts.count(1) == 29

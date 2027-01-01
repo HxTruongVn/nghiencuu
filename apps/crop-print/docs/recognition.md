@@ -122,4 +122,4 @@ Mã điều phối nằm ở studio/detect/pipeline.py, kiểm tra bổ sung ở
 
 ## Dữ liệu phục vụ huấn luyện
 
-Xem [nhãn hai vùng thẻ, kết quả đối chiếu và cách ghép với ZIP cục bộ](../research/card-pairs/README.md). Dữ liệu này dùng nghiên cứu. Ứng dụng không tự gửi ảnh hoặc nhật ký học lên GitHub.
+Xem [bộ 31 cảnh mô phỏng có nhãn, dùng độc lập với ảnh gốc, và số liệu đối chiếu](../research/card-pairs/README.md). Dữ liệu này dùng nghiên cứu. Ứng dụng không tự gửi ảnh hoặc nhật ký học lên GitHub.

@@ -1,5 +1,23 @@
 # HxVision · Nhãn hai vùng thẻ trên cùng trang
 
+## Bộ mô phỏng độc lập
+
+Dùng [layouts.json](layouts.json) và [bộ tạo mẫu](../../tools/card_synthetic.py) để huấn luyện thử mà không cần ZIP gốc. Từ thư mục apps/crop-print, cài requirements.txt và chọn một thư mục đầu ra mới.
+
+```powershell
+python -m tools.card_synthetic ./card-scenes --seed 0
+```
+
+Có 31 ảnh PNG và labels.jsonl gồm 33 khung. Hai cảnh có hai thẻ, 29 cảnh có một thẻ. Mỗi dòng JSON ghi tên ảnh, kích thước rộng/cao, cờ pair và quads theo pixel, lần lượt trên trái, trên phải, dưới phải, dưới trái. Trình tạo chỉ sử dụng số liệu bố cục, hình học, màu và nhiễu. Ảnh được dựng mới hoàn toàn. Không có điểm ảnh nguồn, chữ, khuôn mặt, sinh trắc học, nội dung mã hay EXIF của ảnh thật.
+
+Bố cục hai mặt dựa vào bốn khung tham chiếu v1. Với 29 ảnh/trang còn lại, khung đơn được phác theo vị trí nhìn thấy, gồm hai trang PDF mô phỏng toàn trang. Tọa độ chỉ dùng làm nhãn cho hình được dựng. Các góc là giao điểm cạnh thẳng trước khi bo góc. Đổi seed để thay màu, họa tiết và nhiễu. Khi chia tập, giữ các biến thể cùng layout trong cùng một tập. Đây là tập phát triển nhỏ, chưa thể đánh giá độ chính xác trên khách hàng mới.
+
+Để đọc trong bộ nhớ, dùng `from tools.card_pair_samples import samples` và gọi `samples()` không truyền tham số. Chế độ mô phỏng trả tọa độ cho cả ảnh đơn. Chạy `python -m tools.card_pair_samples` để đếm nhãn.
+
+Khi thử riêng hàm separate_documents với OpenCV và seed 0, bộ dò gợi ý đúng cặp ở cảnh 000, bỏ sót cảnh 012 và không tách nhầm trong 29 cảnh đơn. Giữ cảnh 012 để kiểm tra cải tiến. Kết quả trên ảnh mô phỏng được ghi riêng với phép đo ảnh thật.
+
+## Kết quả ban đầu trên ảnh thật
+
 [v1.json](v1.json) lưu mốc phát triển cho Crop Print. Bộ này đã dùng để điều chỉnh bộ dò, nên cần tập kiểm thử độc lập khi đánh giá mô hình mới. Chưa có trọng số mạng được huấn luyện từ các mẫu này.
 
 | Chỉ số | [91e89b9](https://github.com/HxTruongVn/nghiencuu/commit/91e89b9ac29899a11cf86ab6752a08c045e8f6df) | [f8cb3f6](https://github.com/HxTruongVn/nghiencuu/commit/f8cb3f640a41e8292d0e9395888d2e9a8655e2a5) |
@@ -9,9 +27,9 @@
 
 Chế độ Tự động, Original ratio, OpenCV, không nạp trọng số AI. Thử thêm bốn hướng xoay của bản gốc, JPEG chất lượng 85 và bản giảm một nửa. Đủ 24/24 biến thể có hai khung, tất cả bắt nguồn từ hai ảnh. Giữ các biến thể của một ảnh cùng tập dữ liệu.
 
-## Ghép lại trên máy
+## Đối chiếu v1 với ảnh thật nếu còn bản gốc
 
-Giữ ZIP gốc ở nơi riêng tư ngoài Git. Từ thư mục apps/crop-print với thư viện nền đã cài, chạy lệnh sau.
+Bước tùy chọn này chỉ nhằm tái hiện lần đo ban đầu. Nếu còn ZIP, giữ ở nơi riêng tư ngoài Git. Từ thư mục apps/crop-print với thư viện nền đã cài, chạy lệnh sau.
 
 ```powershell
 python -m tools.card_pair_samples "D:\DuLieuRieng\mau.zip"
@@ -30,7 +48,7 @@ for rgb, has_pair, quads in samples(archive_path):
         normalized = quads / [width, height]
 ```
 
-## Quy ước nhãn
+## Quy ước nhãn v1
 
 - entry và page đếm từ 0. entry theo thứ tự gốc trong ZIP, bỏ thư mục. Trang PDF được dựng ở 300 DPI. size theo thứ tự rộng, cao sau khi áp dụng hướng ảnh.
 - pair ghi có hai vùng thẻ trên cùng trang. Giá trị false **không có nghĩa là không có tài liệu**. 29 mẫu này chưa gán tọa độ, công cụ trả về None. Không dùng chúng làm ảnh nền âm cho bài toán tìm tài liệu.
