@@ -105,6 +105,8 @@ Nhiều phương án bao quanh cùng một tờ không được xem là nhiều 
 
 ## Cắt ảnh
 
+Nhấn **Tab** để duyệt các khung, kể cả **Cả ảnh** khi tệp đã cắt sẵn. Nhấn **R** để chọn ngay toàn ảnh. Trên vùng xem ảnh, dùng **Delete** để loại khung sai, **Z** để hoàn tác. Nút **Vẽ** hoặc phím **V** cho phép kéo một hình chữ nhật. Nhấn **F2** để cắt theo khung, hoặc bấm **Tìm** để nhận diện bên trong vùng đó. **Esc** hoặc chuột phải hủy vẽ.
+
 - **OpenCV · không cần AI** dùng đường biên, giao điểm, màu nền và HoughLinesP. Nhấn Tab để chuyển giữa các khung ứng viên. Chỉnh góc nếu cần rồi nhấn Enter để lưu.
 - **Tổng hợp · bỏ phiếu** kết hợp hình học với các mô hình đang bật, trừ mô hình chỉ dùng thử. Cần duyệt trước khi lưu.
 - **Bỏ phiếu · học khi lưu** là lựa chọn riêng cho ảnh cần kiểm tra kỹ. Sau khi bạn chỉnh góc và lưu thành công, ứng dụng so sánh khung cuối với từng nguồn có đề xuất. Từ ba lượt trở lên cho cùng khổ, điểm tích lũy bắt đầu ảnh hưởng đến lượt nhận diện mới. Chế độ này có thể chậm hơn bỏ phiếu thường. Xem [cách học và đặt lại trọng số](docs/recognition.md#học-từ-khung-đã-lưu). Chọn **Tự động** để xử lý loạt.

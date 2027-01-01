@@ -54,6 +54,7 @@ from studio.detect.pipeline import _detect_job, can_auto_save
 from studio.imaging.files import crop_and_warp, expand_quad, full_quad, read_rotated, unique_output_path, write_image
 from studio.layout.settings import natural_key, to_px
 from studio.ui.canvas import CropCanvasWidget
+from studio.ui.frames import FrameTools, choices
 from studio.ui.widgets import NumberSpin, bgr_to_qpixmap
 
 
@@ -84,13 +85,15 @@ class CropItem:
     document: int = 0
     group_id: str = ""
     group_size: int = 0
+    frames: Optional[list] = None
 
 
 class _CropSignals(QObject):
+    region = Signal(object)
     detected = Signal(int, int, int, str, str, object)
 
 
-class CropTabWidget(QWidget):
+class CropTabWidget(FrameTools, QWidget):
     def __init__(self, initial_path: Optional[str] = None, on_saved=None, on_send_to_grid=None, parent=None,
                  on_reopen_crops=None):
         super().__init__(parent)
@@ -216,10 +219,11 @@ class CropTabWidget(QWidget):
         btn_rot_r.setText("↷")
         for button in (btn_fit, btn_rot_l, btn_rot_r, btn_z_in, btn_z_out):
             button.setFixedSize(44, 36)
+        self.canvas = CropCanvasWidget()
+        self.setup_frames(toolbar)
         toolbar.addStretch(1)
         workspace.addLayout(toolbar)
         center_lay.addLayout(workspace, 1)
-        self.canvas = CropCanvasWidget()
         self.canvas.set_touched_callback(self._mark_touched)
         self.canvas.quadChanged.connect(self._on_canvas_changed)
         self.canvas.statusRequested.connect(self._emit_status)
@@ -227,7 +231,7 @@ class CropTabWidget(QWidget):
         btn_z_out.clicked.connect(lambda: self.canvas.zoom_center(0.8))
         btn_z_in.clicked.connect(lambda: self.canvas.zoom_center(1.25))
         btn_fit.clicked.connect(self.canvas.refit)
-        hint = QLabel("Kéo góc để chỉnh khung   ·   Lăn chuột để thu phóng")
+        hint = QLabel("V vẽ khung  ·  Tìm trong vùng  ·  Tab đổi khung  ·  Delete loại khung  ·  Z hoàn tác")
         hint.setWordWrap(True)
         hint.setStyleSheet("font-size: 11px;")
         center_lay.addWidget(hint)
@@ -511,8 +515,7 @@ class CropTabWidget(QWidget):
     def _mark_touched(self):
         if self.cur is not None:
             self.cur.touched = True
-            self.cur.sel = -1
-            self.canvas.sel = -1
+            self.record_adjustment()
 
     def _on_canvas_changed(self):
         self.lbl_zoom.setText(f"{self.canvas.scale * 100:.0f}%")
@@ -643,6 +646,8 @@ class CropTabWidget(QWidget):
                 self.refresh_row(i)
             if it.state in ("new", "review", "error", "skip"):
                 it.cands = None
+                it.frames = None
+                it.sel = -1
                 it.notes = []
                 if not it.touched:
                     it.quad = None
@@ -769,6 +774,7 @@ class CropTabWidget(QWidget):
             self._emit_status("Giữ khung đã chỉnh tay.")
             return
         if hasattr(it.notes, "previous"):
+            it.frames = None
             it.cands, it.notes = it.notes.previous
             it.quad = None
             it.sel = -1
@@ -839,6 +845,12 @@ class CropTabWidget(QWidget):
         if getattr(fut, "deep_requested", False) and not hasattr(notes, "previous"):
             notes.insert(0, "Không tìm thấy khung phù hợp hơn.")
         it.cands = cands
+        if it.frames is not None and it.touched:
+            # A drawing made while recognition was running takes precedence.
+            it.frames.extend(c for c in cands if not any(
+                np.allclose(c.quad, f.quad, atol=.5) for f in it.frames))
+        else:
+            it.frames = None
         it.notes = notes
         if (document_group(cands) or (cands and cands[0].issues)) and it.state == "new":
             it.state = "review"
@@ -852,7 +864,13 @@ class CropTabWidget(QWidget):
             self.canvas.quad = it.quad
             if self.canvas.graph and not it.touched:
                 self.canvas.refit()
-            self.canvas.cands = it.cands or []
+            if it.frames is None:
+                it.frames = choices(it.cands, self.cur_img.shape)
+            if not cands and not it.touched and not it.document:
+                it.quad = full_quad(self.cur_img.shape)
+                self.canvas.quad = it.quad
+                it.sel = 0
+            self.canvas.cands = it.frames
             self.canvas.sel = it.sel
             self.canvas.update()
             self.update_info()
@@ -864,7 +882,7 @@ class CropTabWidget(QWidget):
                 score = "" if cands[0].source == "page" else f" điểm {cands[0].adj:.2f}"
                 self._emit_status(f"Khung tự động: {cands[0].method}{score}{bad}")
             else:
-                self._emit_status("Không tìm được khung tự động - kéo 4 góc bằng tay.")
+                self._emit_status("Không tìm thấy tài liệu. R xác nhận cả ảnh hoặc V để vẽ khung.")
 
         if self.auto_running:
             self.auto_step(i)
@@ -873,6 +891,7 @@ class CropTabWidget(QWidget):
     def goto(self, i: int):
         if not 0 <= i < len(self.items):
             return
+        self.region_job = None
         self.idx = i
         self.split_documents.hide()
         it = self.items[i]
@@ -889,7 +908,9 @@ class CropTabWidget(QWidget):
             return
 
         if it.quad is None:
-            if it.cands:
+            if it.cands == [] and not it.document and self._model_key() != "manual":
+                it.quad, it.sel = full_quad(self.cur_img.shape), 0
+            elif it.cands:
                 it.quad, it.sel = it.cands[0].quad.copy(), 0
             else:
                 it.quad, it.sel = default_quad(self.cur_img.shape, _expected_aspect(self.cb_tmpl.currentText())), -1
@@ -898,7 +919,9 @@ class CropTabWidget(QWidget):
             self.request_detect(k)
 
         self.canvas.graph = getattr(it.notes,"graph",None)
-        self.canvas.set_image_data(self.cur_img, it.quad, it.cands or [], it.sel)
+        if it.frames is None:
+            it.frames = choices(it.cands, self.cur_img.shape)
+        self.canvas.set_image_data(self.cur_img, it.quad, it.frames, it.sel)
         self.update_info()
         self.update_preview()
         self._select_table_row_for_item(i)
@@ -906,11 +929,11 @@ class CropTabWidget(QWidget):
 
     def split_current(self):
         it = self.cur
-        if not it or self.auto_running or not document_group(it.cands) or it.out:
+        if not it or self.auto_running or len(self.group_frames()) < 2 or it.out:
             self._emit_status("Dừng xử lý loạt và chọn ảnh nhiều tài liệu chưa lưu.")
             return
         # Preserve a hand-adjusted frame only when it still matches a single region.
-        quads = [candidate.quad.copy() for candidate in it.cands]
+        quads = [candidate.quad.copy() for candidate in self.group_frames()]
         if it.touched and it.quad is not None:
             matches = [i for i, q in enumerate(quads) if quad_iou(it.quad, q) > .5]
             if len(matches) != 1:
@@ -936,6 +959,7 @@ class CropTabWidget(QWidget):
         it = self.cur
         if it is None or self.cur_img is None:
             return
+        it.frames = None
         it.rot = (it.rot + deg) % 360
         if it.document:
             h, w = self.cur_img.shape[:2]
@@ -1069,26 +1093,27 @@ class CropTabWidget(QWidget):
         self.deep_button.setEnabled(bool(not it.detecting and not it.document and not it.out
             and not self.chk_full.isChecked() and not self.chk_isnet.isChecked()
             and self._model_key() != "manual" and not it.touched and (restore or not document_group(it.cands))))
-        multiple = document_group(it.cands)
+        multiple = len(self.group_frames()) > 1
         self.split_documents.setVisible(multiple and not it.out)
         if multiple:
-            self.split_documents.setText(f"Tách {len(it.cands)} tài liệu để duyệt")
+            self.split_documents.setText(f"Tách {len(self.group_frames())} tài liệu để duyệt")
         H, W = self.cur_img.shape[:2]
         fm = self.lbl_info.fontMetrics()
         short_name = fm.elidedText(it.path.name, Qt.TextElideMode.ElideMiddle, 220)
         lines = [f"{self.idx + 1}/{len(self.items)}  {short_name}  ({W}x{H}px)"]
-        if it.cands is None:
+        frames = it.frames or it.cands or []
+        if it.cands is None and not it.touched:
             lines.append("Đang tìm khung tự động..." if it.detecting else "Chưa tìm khung.")
-        elif not it.cands:
+        elif not frames:
             lines.append("Khung chờ chỉnh tay" if not it.touched else "Đã chỉnh tay")
             lines += it.notes[:2]
         else:
-            for k, cd in enumerate(it.cands[:6]):
+            for k, cd in enumerate(frames):
                 mark = "►" if k == it.sel else "  "
                 warn = " ⚠" if cd.issues else ""
-                score = "" if cd.source == "page" else f" điểm {cd.adj:.2f}"
+                score = "" if cd.source in ("page", "whole", "draw", "region") else f" điểm {cd.adj:.2f}"
                 lines.append(f"{mark}{k + 1}. {cd.method}{score}{warn}")
-            selected = it.cands[it.sel if 0 <= it.sel < len(it.cands) else 0]
+            selected = frames[it.sel if 0 <= it.sel < len(frames) else 0]
             if selected.source == "refinement" and not selected.feats["precut"]:
                 support = [selected.feats[f"edge_{i}"] for i in range(4)]
                 lines.append("Cạnh trên / phải / dưới / trái  " + " · ".join(f"{v:.0%}" for v in support))
@@ -1146,27 +1171,13 @@ class CropTabWidget(QWidget):
         if self.cur is None or not self.canvas.undo():
             self._emit_status("Không còn bước nào để hoàn tác.")
             return
+        self.region_job = None
         self.cur.quad = self.canvas.quad
+        self.cur.frames = self.canvas.cands
+        self.cur.sel = self.canvas.sel
+        self.cur.touched = True
         self.update_info()
         self.update_preview()
-
-    def pick_candidate(self, k: int):
-        it = self.cur
-        if it is None or not it.cands or not 0 <= k < len(it.cands):
-            return
-        self.canvas.push_history()
-        it.quad = it.cands[k].quad.copy()
-        it.sel = k
-        it.touched = True
-        self.canvas.active_pt = None
-        self.canvas.set_quad_state(it.quad, k, push_hist=False)
-
-    def cycle_candidate(self, d: int):
-        it = self.cur
-        if it is None or not it.cands:
-            return
-        k = (it.sel + d) % len(it.cands) if it.sel >= 0 else (0 if d > 0 else len(it.cands) - 1)
-        self.pick_candidate(k)
 
     def reuse_last(self):
         it = self.cur
@@ -1187,6 +1198,10 @@ class CropTabWidget(QWidget):
         it = self.cur
         if it is None or self.cur_img is None:
             return
+        for k, frame in enumerate(it.frames or []):
+            if np.allclose(frame.quad, full_quad(self.cur_img.shape), atol=.5):
+                self.pick_candidate(k)
+                return
         self.canvas.push_history()
         it.quad = full_quad(self.cur_img.shape)
         it.touched = True
@@ -1229,6 +1244,10 @@ class CropTabWidget(QWidget):
         return out
 
     def crop_save(self):
+        if self.canvas.drawing:
+            self._emit_status("Vẽ xong khung hoặc nhấn Esc trước khi lưu.")
+            return
+        self.region_job = None
         if self.auto_running:
             self._emit_status("Đang xử lý loạt. Nhấn Esc để dừng trước khi cắt riêng.")
             return
@@ -1292,6 +1311,8 @@ class CropTabWidget(QWidget):
         except DocumentScanError as exc:
             self._emit_status(str(exc))
             return
+        self.region_job = None
+        self.canvas.set_drawing(False)
         self.auto_running = True
         self.btn_auto.setEnabled(False)
         self.btn_stop_auto.setEnabled(True)
@@ -1307,6 +1328,14 @@ class CropTabWidget(QWidget):
             if it.state == "new" and it.cands is not None:
                 self.auto_step(i, check=False)
         self.check_auto_done()
+
+    def cancel_or_stop(self):
+        if self.canvas.drawing or self.region_job is not None:
+            self.canvas.set_drawing(False)
+            self.region_job = None
+            self._emit_status("Đã hủy thao tác trên khung.")
+        else:
+            self.stop_auto()
 
     def stop_auto(self):
         if not self.auto_running:

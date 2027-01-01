@@ -200,13 +200,16 @@ class HxTruongMainWindow(QMainWindow):
         add(m_crop, "Cắt && Lưu ảnh", self.crop_tab.crop_save, "Return")
         add(m_crop, "Dùng lại khung trước", self.crop_tab.reuse_last, "Q")
         add(m_crop, "Khung mặc định", self.crop_tab.reset_default, "E")
+        add(m_crop, "Vẽ khung mới", self.crop_tab.toggle_draw)
+        add(m_crop, "Tìm trong khung", self.crop_tab.find_inside)
+        add(m_crop, "Loại khung đang chọn", self.crop_tab.delete_frame)
         add(m_crop, "Lấy cả ảnh", self.crop_tab.use_full_image, "R")
         add(m_crop, "Hoàn tác chỉnh khung", self.crop_tab.undo, "Z")
         m_crop.addSeparator()
         add(m_crop, "Xoay trái 90°", lambda: self.crop_tab.rotate_image(-90), "X")
         add(m_crop, "Xoay phải 90°", lambda: self.crop_tab.rotate_image(90), "C")
         add(m_crop, "Chạy tự động hàng loạt", self.crop_tab.start_auto, "Ctrl+B")
-        add(m_crop, "Dừng tự động", lambda: self.crop_tab.stop_auto(), "Escape")
+        add(m_crop, "Dừng tự động", self.crop_tab.cancel_or_stop, "Escape")
 
         m_view = mb.addMenu("H&iển thị")
         add(m_view, "Vừa khung nhìn", self.crop_tab.canvas.refit, "G", tab=0)
@@ -283,7 +286,7 @@ class HxTruongMainWindow(QMainWindow):
     def _show_help(self):
         instructions = (
             "Chọn khổ ảnh, kiểm tra bốn góc rồi kéo để chỉnh hoặc nhấn R lấy cả ảnh. "
-            "X/C xoay trái/phải. G vừa khung. Z hoàn tác. A/D chuyển ảnh. F tới ảnh cần duyệt. W bỏ qua. Q dùng khung trước. E đặt lại khung. 1–6 chọn khung. Mũi tên nhích góc. F2 hoặc Enter cắt và lưu. Nhấn Sang Xếp phôi để lấy kết quả."
+            "X/C xoay trái/phải. G vừa khung. Z hoàn tác. A/D chuyển ảnh. F tới ảnh cần duyệt. W bỏ qua. Q dùng khung trước. E đặt lại khung. Tab đổi khung, gồm Cả ảnh. V vẽ khung, bấm Tìm để tìm bên trong. Delete loại khung. Esc hủy. 1–6 chọn khung. Mũi tên nhích góc. F2 hoặc Enter cắt và lưu. Nhấn Sang Xếp phôi để lấy kết quả."
             if self.tabs.currentIndex() == 0 else
             "Kéo để đổi thứ tự, chọn khổ giấy và xem từng tờ. F2 xuất tệp. "
             "Muốn in, chọn Xuất & In hoặc nhấn Ctrl+Shift+P."

@@ -21,6 +21,8 @@ from studio.ui.widgets import bgr_to_qpixmap
 
 class CropCanvasWidget(QWidget):
     quadChanged = Signal()
+    rectangleReady = Signal(object)
+    drawingChanged = Signal(bool)
     statusRequested = Signal(str)
 
     HANDLE_R = 7.0
@@ -46,7 +48,8 @@ class CropCanvasWidget(QWidget):
         self.oy = 0.0
         self._need_fit = True
         self._drag = None
-        self.history: list[np.ndarray] = []
+        self.history = []
+        self.drawing = False
         self._touched_cb = None
         self._nudged = False
 
@@ -54,6 +57,7 @@ class CropCanvasWidget(QWidget):
         self._touched_cb = cb
 
     def set_image_data(self, img: Optional[np.ndarray], quad: Optional[np.ndarray], cands: list[Candidate], sel: int):
+        self.set_drawing(False)
         if img is None:self.graph=None
         self.cur_img = img
         self.cur_pixmap = bgr_to_qpixmap(img)
@@ -68,9 +72,8 @@ class CropCanvasWidget(QWidget):
         self.update()
 
     def set_quad_state(self, quad: Optional[np.ndarray], sel: int, push_hist: bool = False):
-        if push_hist and self.quad is not None:
-            self.history.append(self.quad.copy())
-            del self.history[:-50]
+        if push_hist:
+            self.push_history()
         self.quad = quad
         self.sel = sel
         self.update()
@@ -78,13 +81,15 @@ class CropCanvasWidget(QWidget):
 
     def push_history(self):
         if self.quad is not None:
-            self.history.append(self.quad.copy())
+            self.history.append((self.quad.copy(), self.sel, list(self.cands)))
             del self.history[:-50]
 
     def undo(self) -> bool:
         if not self.history:
             return False
-        self.quad = self.history.pop()
+        self.quad, self.sel, self.cands = self.history.pop()
+        self.active_pt = None
+        self.set_drawing(False)
         self.update()
         self.quadChanged.emit()
         return True
@@ -157,8 +162,28 @@ class CropCanvasWidget(QWidget):
             pos = event.position()
             self.zoom_at(pos.x(), pos.y(), 1.2 if delta > 0 else 1.0 / 1.2)
 
+    def set_drawing(self, enabled):
+        self.drawing = bool(enabled and self.cur_img is not None)
+        self._drag = None
+        self.active_pt = None
+        self.setCursor(Qt.CursorShape.CrossCursor if self.drawing else Qt.CursorShape.ArrowCursor)
+        self.drawingChanged.emit(self.drawing)
+        self.update()
+
+    def _draw_point(self, event):
+        h, w = self.cur_img.shape[:2]
+        pos = event.position()
+        return np.clip(self.c2i(pos.x(), pos.y()), 0, np.float32([w-1, h-1]))
+
     def mousePressEvent(self, event):
         self.setFocus()
+        if self.drawing and self.cur_img is not None:
+            if event.button() == Qt.MouseButton.RightButton:
+                self.set_drawing(False)
+            elif event.button() == Qt.MouseButton.LeftButton:
+                start = self._draw_point(event)
+                self._drag = ("draw", start, start)
+            return
         if self.quad is None or self.cur_img is None:
             return
         ex, ey = event.position().x(), event.position().y()
@@ -228,10 +253,25 @@ class CropCanvasWidget(QWidget):
             self.update()
 
     def mouseMoveEvent(self, event):
-        if self._drag:
+        if self._drag and self._drag[0] == "draw":
+            self._drag = ("draw", self._drag[1], self._draw_point(event))
+            self.update()
+        elif self._drag:
             self._apply_drag(event.position().x(), event.position().y())
 
     def mouseReleaseEvent(self, event):
+        if self._drag and self._drag[0] == "draw":
+            a, b = self._drag[1], self._draw_point(event)
+            self._drag = None
+            self.update()
+            if np.min(np.abs(a-b)) < 8:
+                self.statusRequested.emit("Vùng quá nhỏ. Kéo lại hoặc bấm chuột phải để hủy.")
+                return
+            x, y = np.minimum(a,b)
+            r, bottom = np.maximum(a,b)
+            self.set_drawing(False)
+            self.rectangleReady.emit(np.float32([[x,y],[r,y],[r,bottom],[x,bottom]]))
+            return
         self._drag = None
         self.update()
         self.quadChanged.emit()
@@ -284,11 +324,18 @@ class CropCanvasWidget(QWidget):
         if self.quad is None:
             return
 
+        if self._drag and self._drag[0] == "draw":
+            a, b = (QPointF(*self.i2c(p)) for p in self._drag[1:])
+            painter.setPen(QPen(QColor("#62ecbc"), 2, Qt.PenStyle.DashLine))
+            painter.setBrush(QBrush(QColor(55, 210, 170, 40)))
+            painter.drawRect(QRectF(a, b).normalized())
+            return
+
         # Vẽ các ứng viên phụ nét đứt cyan
         pen_cand = QPen(QColor("#22d3ee"), 1.4, Qt.PenStyle.DashLine)
         painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
         for k, cd in enumerate(self.cands):
-            if k == self.sel:
+            if k == self.sel or cd.source == "whole":
                 continue
             pts = [QPointF(*self.i2c(p)) for p in cd.quad]
             painter.setPen(pen_cand)
@@ -322,7 +369,7 @@ class CropCanvasWidget(QWidget):
             painter.setPen(QColor("#facc15"))
             painter.drawText(
                 pts[0] + QPointF(0, -12),
-                f"{self.sel + 1}: {cd.method}" + ("" if cd.source == "page" else f" {cd.adj:.2f}"),
+                f"{self.sel + 1}: {cd.method}" + ("" if cd.source in ("page", "whole", "draw", "region") else f" {cd.adj:.2f}"),
             )
 
         # Kính lúp khi đang kéo hoặc nhích góc
