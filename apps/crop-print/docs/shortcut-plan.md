@@ -1,6 +1,22 @@
 # Quy hoạch phím tắt Crop Print
 
-Trạng thái: đề xuất, chưa triển khai; theo dõi bằng commit, không đánh dấu phiên bản phát hành.
+Trạng thái: triển khai bước đầu (phân vùng bàn phím và tìm lệnh); các bảng bên dưới vẫn là **đề xuất mở rộng**, không phải toàn bộ phím đã có. Theo dõi bằng commit, không đánh dấu phiên bản phát hành.
+
+## Bước đã triển khai
+
+- F1 đọc menu và phím của vùng ảnh đang có thật; Ctrl+K tìm lệnh theo tên hoặc phím, gồm menu và nút đang hiển thị. Không gán một phím riêng vào mọi nút. Mở nhóm bị thu gọn trước khi tìm điều khiển bên trong. Lệnh vô hiệu hóa không được thực hiện.
+- F6 đưa focus đến vùng ảnh/tờ in. F8 chỉ quản lý phím đơn trong app. Tab/Shift+Tab và mũi tên nhích góc chỉ nhận ở canvas Cắt ảnh; Tab ngoài canvas đi theo thứ tự widget. Không dùng Space để xuất ảnh; Enter chỉ xuất từ canvas. F2/Ctrl+R/Ctrl+S thực hiện tác vụ chính của tab. F7 thanh trạng thái, F9 khôi phục bố cục, Ctrl+L chọn thư mục lưu.
+- Cắt ảnh: V/B/Delete và 1–6 thao tác khung khi ở canvas; Y tìm sâu hoặc quay lại kết quả ban đầu, N tách tài liệu nếu nút có sẵn, M ảnh đã cắt, H phân tích (đóng/mở); Ctrl+T sang Xếp phôi, Ctrl+Shift+R mở để cắt lại.
+- Xếp phôi: A/D hoặc Page Up/Down chuyển **tờ** (giữ hành vi hiện có); Ctrl+I/Ctrl+Shift+I thêm nguồn, S/W lọc ảnh chọn/tất cả, Ctrl+Up/Down đổi thứ tự, Z/Ctrl+Z hoàn tác, Shift+X/C xoay cả tờ, Ctrl+Shift+G xuất lưới mẫu. Ctrl+P in tờ vừa xuất, Ctrl+Shift+P xuất và in; F2 chỉ xuất, không in.
+- Chưa gán các phím đề xuất cho chức năng chưa có, như redo, duyệt/chọn ô phôi bằng phím hoặc so sánh hình. F1 là nguồn thông tin thực tế.
+
+### Kiểm thử chấp nhận trên Windows
+
+1. Bật/tắt UniKey vẫn giữ đối chiếu: Tab, mũi tên và Space trên checkbox/combobox/ô số không sửa khung hoặc lưu ảnh. Nhập chữ tiếng Việt trong ô tên/đường dẫn không kích hoạt thao tác ảnh.
+2. Bấm F6, kiểm tra Tab, Shift+Tab, V, B, Delete, 1–6, mũi tên và F2 trên ảnh mẫu; F8 tắt không nhận phím đơn, Ctrl+R vẫn chạy theo ngữ cảnh.
+3. Chuyển Alt+2, kiểm tra A/D, PgUp/PgDown, Ctrl+Up/Down, Shift+X/C; F2 chỉ xuất tệp. Không gửi lệnh in thật khi chạy kiểm thử.
+4. Ctrl+K tìm tên không dấu, Enter thực thi đúng lệnh; Esc đóng hộp thoại mà không thao tác; F1 chỉ xem hướng dẫn. Kiểm tra cả lúc đang chạy loạt, xuất và khi mở popup.
+5. Ghi lại commit, Windows/UniKey, trạng thái F8, widget có focus, phím, kết quả thực tế nếu lỗi. Test Qt offscreen không chứng minh UniKey hoặc máy in thật hoạt động.
 
 ## Nguyên tắc
 - 100% chức năng thao tác được bằng bàn phím; mỗi nút/QAction có command ID, dùng chung dispatcher, registry, tooltip và menu.

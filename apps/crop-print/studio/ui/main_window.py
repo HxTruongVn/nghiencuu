@@ -11,7 +11,6 @@ from studio.ui.design import style, THEMES
 from PySide6.QtGui import QDragEnterEvent
 from PySide6.QtGui import QDropEvent
 from PySide6.QtGui import QKeySequence
-from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import QMainWindow
 from PySide6.QtWidgets import QMessageBox
 from PySide6.QtWidgets import QStatusBar
@@ -58,7 +57,6 @@ class HxTruongMainWindow(QMainWindow):
         self._build_workspace()
         self._setup_menubar()
         self.change_theme(load_session().get("theme", "light"))
-        QShortcut(QKeySequence("Ctrl+Tab"), self, activated=self._shortcut_next_tab)
 
     def _build_workspace(self):
         root = QWidget()
@@ -124,12 +122,12 @@ class HxTruongMainWindow(QMainWindow):
         row.addWidget(self.destinations, 1)
         browse = QPushButton("…")
         browse.setFixedWidth(36)
-        browse.setToolTip("Chọn thư mục lưu cho tab hiện tại")
+        browse.setToolTip("Chọn thư mục lưu cho tab hiện tại (Ctrl+L)")
         browse.clicked.connect(self._pick_output)
         row.addWidget(browse)
         row.addWidget(self.primary)
         self.send_button = QPushButton("Sang Xếp phôi →")
-        self.send_button.setToolTip("Lấy ảnh đã lưu trong phiên này")
+        self.send_button.setToolTip("Lấy ảnh đã lưu trong phiên này (Ctrl+T)")
         self.send_button.clicked.connect(self._send_cropped_to_grid)
         row.addWidget(self.send_button)
 
@@ -162,7 +160,9 @@ class HxTruongMainWindow(QMainWindow):
         def add(menu, label, fn, seq=None, tab=None):
             act = QAction(label, self)
             if seq:
-                act.setShortcut(QKeySequence(seq))
+                keys = (seq,) if isinstance(seq, str) else seq
+                act.setShortcuts([QKeySequence(key) for key in keys])
+                act.setAutoRepeat(False)
             act.triggered.connect(fn)
             menu.addAction(act)
             if tab is None and menu in self._tab_menus[0]:
@@ -175,12 +175,14 @@ class HxTruongMainWindow(QMainWindow):
         m_file = mb.addMenu("&Tệp")
         add(m_file, "Mở ảnh lẻ...", self._shortcut_open_files, "Ctrl+O")
         add(m_file, "Mở thư mục...", self._shortcut_open_folder, "Ctrl+Shift+O")
-        add(m_file, "Chọn thư mục lưu...", self._pick_output)
+        add(m_file, "Chọn thư mục lưu...", self._pick_output, "Ctrl+L")
         self.export_action = add(m_file, "Cắt và lưu", lambda: self.primary.currentWidget().click())
-        add(m_file, "Mở để cắt lại...", lambda: self.crop_tab.open_files(force_crop=True), tab=0)
+        add(m_file, "Mở để cắt lại...", lambda: self.crop_tab.open_files(force_crop=True), "Ctrl+Shift+R", tab=0)
         m_file.addSeparator()
-        add(m_file, "Chuyển ảnh đã cắt sang Xếp phôi", self._send_cropped_to_grid, tab=0)
-        add(m_file, "Xuất && In phôi", lambda: self.grid_tab.start_export(True), "Ctrl+Shift+P", tab=1)
+        add(m_file, "Chuyển ảnh đã cắt sang Xếp phôi", self._send_cropped_to_grid, "Ctrl+T", tab=0)
+        add(m_file, "Xuất && In phôi", lambda: self.grid_tab.btn_export_print.click(), "Ctrl+Shift+P", tab=1)
+        add(m_file, "In các tờ vừa xuất", lambda: self.grid_tab.print_last(), "Ctrl+P", tab=1)
+        add(m_file, "Xuất lưới mẫu", self.grid_tab.export_template, "Ctrl+Shift+G", tab=1)
         add(m_file, "Hủy xuất/in đang chạy", lambda: self.grid_tab.cancel_event.set(), "Escape", tab=1)
         m_file.addSeparator()
         add(m_file, "Thoát", self.close, "Alt+F4")
@@ -191,34 +193,57 @@ class HxTruongMainWindow(QMainWindow):
         add(m_nav, "Ảnh sau", lambda: self.crop_tab.goto(self.crop_tab.idx + 1), "D", tab=0)
         add(m_nav, "Bỏ qua ảnh hiện tại", self.crop_tab.skip, "W", tab=0)
         add(m_nav, "Tới ảnh cần duyệt", self.crop_tab.jump_review, "F", tab=0)
-        add(m_nav, "Tờ trước", lambda: self.grid_tab.nav(-1), "A", tab=1)
-        add(m_nav, "Tờ sau", lambda: self.grid_tab.nav(1), "D", tab=1)
+        add(m_nav, "Tờ trước", lambda: self.grid_tab.nav(-1), ("A", "PgUp"), tab=1)
+        add(m_nav, "Tờ sau", lambda: self.grid_tab.nav(1), ("D", "PgDown"), tab=1)
         m_nav.addSeparator()
         add(m_nav, "Tab 1: Cắt ảnh", lambda: self.tabs.setCurrentIndex(0), "Alt+1")
         add(m_nav, "Tab 2: Xếp phôi", lambda: self.tabs.setCurrentIndex(1), "Alt+2")
 
+        add(m_nav, "Chuyển tab tiếp theo", self._shortcut_next_tab, "Ctrl+Tab")
+        add(m_nav, "Về vùng xem ảnh", self._focus_canvas, "F6")
+
         # Khung && Xử lý (Alt+K) - chỉ Tab 1
         m_crop = mb.addMenu("&Chỉnh sửa")
         self._tab_menus[0].append(m_crop)
-        add(m_crop, "Cắt && Lưu ảnh", self.crop_tab.crop_save, "Return")
         add(m_crop, "Dùng lại khung trước", self.crop_tab.reuse_last, "Q")
         add(m_crop, "Khung mặc định", self.crop_tab.reset_default, "E")
         add(m_crop, "Vẽ khung mới", self.crop_tab.toggle_draw)
         add(m_crop, "Tìm trong khung", self.crop_tab.find_inside)
         add(m_crop, "Loại khung đang chọn", self.crop_tab.delete_frame)
         add(m_crop, "Lấy cả ảnh", self.crop_tab.use_full_image, "R")
-        add(m_crop, "Hoàn tác chỉnh khung", self.crop_tab.undo, "Z")
+        add(m_crop, "Hoàn tác chỉnh khung", self.crop_tab.undo, ("Z", "Ctrl+Z"))
+        add(m_crop, "Tìm sâu / kết quả ban đầu", self._deep_search, "Y")
+        add(m_crop, "Tách tài liệu để duyệt", self._split_documents, "N")
+        add(m_crop, "Ảnh đã cắt sẵn", self.crop_tab.chk_full.click, "M")
+        add(m_crop, "Phân tích khung", self.crop_tab.details.click, "H")
         m_crop.addSeparator()
         add(m_crop, "Xoay trái 90°", lambda: self.crop_tab.rotate_image(-90), "X")
         add(m_crop, "Xoay phải 90°", lambda: self.crop_tab.rotate_image(90), "C")
         add(m_crop, "Chạy tự động hàng loạt", self.crop_tab.start_auto, "Ctrl+B")
         add(m_crop, "Dừng tự động", self.crop_tab.cancel_or_stop, "Escape")
 
+        m_grid = mb.addMenu("Xếp &phôi")
+        self._tab_menus[1].append(m_grid)
+        add(m_grid, "Thêm ảnh", lambda: self.grid_tab.pick_files(append=True), "Ctrl+I", tab=1)
+        add(m_grid, "Thêm thư mục", lambda: self.grid_tab.pick_folder(append=True), "Ctrl+Shift+I", tab=1)
+        add(m_grid, "Lấy ảnh đã cắt", self.grid_tab.pick_cropped, tab=1)
+        add(m_grid, "Chỉ xếp ảnh chọn", self.grid_tab.only_selected, "S", tab=1)
+        add(m_grid, "Xếp tất cả ảnh", self.grid_tab.all_sources, "W", tab=1)
+        add(m_grid, "Di chuyển nhóm lên", lambda: self.grid_tab.nudge(-1), "Ctrl+Up", tab=1)
+        add(m_grid, "Di chuyển nhóm xuống", lambda: self.grid_tab.nudge(1), "Ctrl+Down", tab=1)
+        add(m_grid, "Hoàn tác thứ tự", self.grid_tab.undo_order, ("Z", "Ctrl+Z"), tab=1)
+        add(m_grid, "Thêm tờ", self.grid_tab.add_blank_sheet, tab=1)
+        add(m_grid, "Bớt tờ", lambda: self.grid_tab.btn_del_sheet.click(), tab=1)
+        add(m_grid, "Xoay cả tờ trái", lambda: self.grid_tab.on_empty_canvas_clicked(True, -90), "Shift+X", tab=1)
+        add(m_grid, "Xoay cả tờ phải", lambda: self.grid_tab.on_empty_canvas_clicked(True, 90), "Shift+C", tab=1)
+        add(m_grid, "Đặt lại xoay", self.grid_tab.reset_slot_rotations, tab=1)
+        add(m_grid, "Xóa gán tay", self.grid_tab.clear_custom_slots, tab=1)
+
         m_view = mb.addMenu("H&iển thị")
         add(m_view, "Vừa khung nhìn", self.crop_tab.canvas.refit, "G", tab=0)
         add(m_view, "Phóng to", lambda: self.crop_tab.canvas.zoom_center(1.25), "+", tab=0)
         add(m_view, "Thu nhỏ", lambda: self.crop_tab.canvas.zoom_center(0.8), "-", tab=0)
-        self.status_action = add(m_view, "Thanh trạng thái", self._toggle_status)
+        self.status_action = add(m_view, "Thanh trạng thái", self._toggle_status, "F7")
         self.status_action.setCheckable(True)
         self.status_action.setChecked(bool(load_session().get("show_status", True)))
         self.statusBar().setVisible(self.status_action.isChecked())
@@ -232,12 +257,14 @@ class HxTruongMainWindow(QMainWindow):
         self._show_sources(self.source_action.isChecked())
         settings = mb.addMenu("Cài đặt")
         add(settings, "Quản lý mô hình…", self.crop_tab.manage_models)
-        add(settings, "Khôi phục bố cục", self._reset_layout)
+        add(settings, "Khôi phục bố cục", self._reset_layout, "F9")
+        add(settings, "Bật/tắt phím đơn (F8)", self.shortcut_mode.toggle)
         self.external_apps = ExternalApps(self)
         add(settings, "Ứng dụng ngoài…", self.external_apps.manage)
         mb.addMenu(self.external_apps)
         help_menu = mb.addMenu("Trợ giúp")
         add(help_menu, "Hướng dẫn nhanh", self._show_help, "F1")
+        self.palette_action = add(help_menu, "Tìm chức năng…", self._show_commands, "Ctrl+K")
         add(help_menu, "Giới thiệu Crop Print", self.show_about_dialog)
 
         self.tabs.currentChanged.connect(self._update_menu_for_tab)
@@ -249,7 +276,8 @@ class HxTruongMainWindow(QMainWindow):
         self.destinations.setCurrentIndex(index)
         self.primary.setCurrentIndex(index)
         self.send_button.setVisible(index == 0)
-        shortcuts = ["F2", "Ctrl+R"] if index == 0 else ["F2", "Ctrl+R", "Ctrl+S"]
+        shortcuts = ["F2", "Ctrl+R", "Ctrl+S"]
+        self.export_action.setAutoRepeat(False)
         self.export_action.setShortcuts([QKeySequence(seq) for seq in shortcuts])
         self.export_action.setText("Cắt và lưu" if index == 0 else "Xuất phôi ra tệp")
         for tab, acts in self._tab_actions.items():
@@ -286,17 +314,31 @@ class HxTruongMainWindow(QMainWindow):
             self.statusBar().show()
             self.notice_timer.start()
 
+    def _split_documents(self):
+        button = self.crop_tab.split_documents
+        if button.isVisible() and button.isEnabled():
+            button.click()
+        else:
+            self.statusBar().showMessage("Chưa có nhóm tài liệu để tách. Vẽ thêm khung hoặc nhận diện lại.")
+
+    def _deep_search(self):
+        button = self.crop_tab.deep_button
+        if button.isEnabled():
+            button.click()
+        else:
+            self.statusBar().showMessage("Chưa có kết quả để tìm sâu.")
+
+    def _focus_canvas(self):
+        widget = self.crop_tab.canvas if self.tabs.currentIndex() == 0 else self.grid_tab.pv_widget
+        widget.setFocus()
+
+    def _show_commands(self):
+        from studio.ui.command_palette import show_commands
+        show_commands(self)
+
     def _show_help(self):
-        instructions = (
-            "Chọn khổ ảnh, kiểm tra bốn góc rồi kéo để chỉnh hoặc nhấn R lấy cả ảnh. "
-            "X/C xoay trái/phải. G vừa khung. Z hoàn tác. A/D chuyển ảnh. F tới ảnh cần duyệt. W bỏ qua. Q dùng khung trước. E đặt lại khung. Tab đổi khung, gồm Cả ảnh. V vẽ khung, bấm Tìm để tìm bên trong. Delete loại khung. Esc hủy. 1–6 chọn khung. Mũi tên nhích góc. F2 hoặc Enter cắt và lưu. Nhấn Sang Xếp phôi để lấy kết quả."
-            if self.tabs.currentIndex() == 0 else
-            "Kéo để đổi thứ tự, chọn khổ giấy và xem từng tờ. F2 xuất tệp. "
-            "Muốn in, chọn Xuất & In hoặc nhấn Ctrl+Shift+P."
-        )
-        QMessageBox.information(self, "Hướng dẫn nhanh · Crop Print",
-            "Mở ảnh (Ctrl+O) hoặc thư mục (Ctrl+Shift+O). Nhấp đúp Lưu vào để đổi nơi lưu.\n\n"
-            + instructions + "\n\nAlt+1 / Alt+2 chuyển tab. Ctrl+R tương đương F2. Esc dừng tác vụ của tab.")
+        from studio.ui.command_palette import show_commands
+        show_commands(self, help_only=True)
 
     def show_about_dialog(self):
         about_html = """

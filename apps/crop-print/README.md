@@ -1,6 +1,6 @@
 # Crop Print · Windows 10/11 x64
 
-**F8** bật hoặc tắt phím tắt đơn trong phiên hiện tại. Ô nhập văn bản và số tự tạm ngưng phím đơn. Phím chức năng và tổ hợp Ctrl, Alt vẫn hoạt động. Ứng dụng không đổi trạng thái UniKey.
+**F8** bật/tắt phím đơn trong phiên; ô nhập và danh sách thả xuống tự nhường bàn phím cho nhập liệu. **F6** đưa tiêu điểm về vùng ảnh hoặc tờ in. **F1** xem danh sách phím thực tế của tab; **Ctrl+K** tìm chức năng bằng tên có dấu/không dấu hoặc phím rồi Enter để thực hiện. Phím chức năng và tổ hợp Ctrl/Alt vẫn hoạt động theo ngữ cảnh, không thay đổi UniKey. Tab, Shift+Tab, mũi tên, Enter và Space ngoài vùng ảnh giữ tác dụng điều hướng/nhập liệu thông thường.
 
 Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC, HEIF, AVIF, GIF, PSD và ảnh thông thường. Đọc RAW cần cài thêm gói tùy chọn. [Cách đọc từng định dạng và giới hạn](docs/hxvision.md#bộ-đọc-trong-tab-cắt-ảnh).
 
@@ -16,13 +16,13 @@ Chọn **Cắt ảnh** hoặc **Xếp phôi** ở đầu cửa sổ. Bên trái 
 ## Từ ảnh gốc đến tờ in
 
 1. **Mở ảnh** (Ctrl+O) hoặc **Mở thư mục** (Ctrl+Shift+O) thay danh sách của tab đang dùng. Nếu ảnh đã đúng kích thước, vào thẳng **Xếp phôi** bằng Alt+2. Dùng các nút **+** bên trái để thêm vào danh sách.
-2. Trong **Cắt ảnh** (Alt+1), chọn khổ, kiểm tra bốn góc và xem kết quả. Dùng thanh dọc cạnh ảnh để thu phóng, xoay hoặc đưa ảnh về vừa khung. Nhấn **F2** hoặc **Ctrl+R** để cắt và lưu ảnh hiện tại. Enter vẫn dùng được.
+2. Trong **Cắt ảnh** (Alt+1), chọn khổ, kiểm tra bốn góc và xem kết quả. Dùng thanh dọc cạnh ảnh để thu phóng, xoay hoặc đưa ảnh về vừa khung. Nhấn **F2** hoặc **Ctrl+R** hoặc **Ctrl+S** để cắt và lưu ảnh hiện tại. Enter chỉ lưu khi tiêu điểm ở vùng ảnh.
 3. Chọn **Sang Xếp phôi** để lấy các ảnh đã lưu trong phiên và còn trên đĩa. Nếu đã có danh sách, **Thêm ảnh mới** bỏ qua đường dẫn trùng, giữ thứ tự, bộ lọc và các ô gán tay. Bấm **Tất cả** để hiện cả ảnh mới nếu đang lọc. **Thay danh sách** đặt lại bộ lọc, góc xoay và ô gán tay. **Hủy** giữ nguyên tab.
 4. Trong **Xếp phôi**, chọn giấy và kiểm tra từng tờ. **F2**, **Ctrl+R** hoặc **Ctrl+S** chỉ xuất tệp. Dùng **Ctrl+Shift+P** để xuất và in, hoặc **Ctrl+P** để in các tờ vừa xuất.
 
 Nhấp đúp **Lưu vào** để chọn thư mục của tab đang dùng. Khi mở nguồn mới bằng nút hoặc kéo thả ở tab Cắt ảnh, mặc định là thư mục `cropped` cạnh ảnh nguồn. Kiểm tra lại đường dẫn trước khi xuất. Xếp phôi dùng thư mục riêng.
 
-Nhấn **F1** để xem hướng dẫn của tab, **Esc** để dừng tác vụ trong tab đó. Có thể bỏ chọn **Hiển thị → Thanh trạng thái**. Ứng dụng ghi nhớ lựa chọn và vẫn hiện thông báo mới trong 5 giây.
+Nhấn **F1** để xem phím theo tab, **Esc** để dừng tác vụ trong tab đó. Có thể bỏ chọn **Hiển thị → Thanh trạng thái**. Ứng dụng ghi nhớ lựa chọn và vẫn hiện thông báo mới trong 5 giây.
 
 ## PySide6 và ứng dụng ngoài
 
@@ -113,7 +113,7 @@ Nhiều phương án bao quanh cùng một tờ không được xem là nhiều 
 
 ## Cắt ảnh
 
-Nhấn **Tab** để duyệt các khung, kể cả **Cả ảnh** khi tệp đã cắt sẵn. Nhấn **R** để chọn ngay toàn ảnh. Trên vùng xem ảnh, dùng **Delete** để loại khung sai, **Z** để hoàn tác. Nút **Vẽ** hoặc phím **V** cho phép kéo một hình chữ nhật. Nhấn **F2** để cắt theo khung, hoặc bấm **Tìm** để nhận diện bên trong vùng đó. **Esc** hoặc chuột phải hủy vẽ.
+Nhấn **F6**, rồi **Tab** / **Shift+Tab** để duyệt các khung, kể cả **Cả ảnh** khi tệp đã cắt sẵn. Nhấn **R** để chọn ngay toàn ảnh. Trên vùng xem ảnh, dùng **Delete** để loại khung sai, **Z** để hoàn tác. Nút **Vẽ** hoặc phím **V** cho phép kéo một hình chữ nhật. Nhấn **F2** để cắt theo khung, hoặc bấm **Tìm** (B khi ở vùng ảnh) để nhận diện bên trong vùng đó. **Esc** hoặc chuột phải hủy vẽ.
 
 - **OpenCV · không cần AI** dùng đường biên, giao điểm, màu nền và HoughLinesP. Nhấn Tab để chuyển giữa các khung ứng viên. Chỉnh góc nếu cần rồi nhấn Enter để lưu.
 - **Tổng hợp · bỏ phiếu** kết hợp hình học với các mô hình đang bật, trừ mô hình chỉ dùng thử. Cần duyệt trước khi lưu.

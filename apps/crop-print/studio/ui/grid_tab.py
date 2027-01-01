@@ -13,11 +13,9 @@ from PySide6.QtCore import QTimer
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
 from PySide6.QtGui import QFont
-from PySide6.QtGui import QKeySequence
 from PySide6.QtGui import QPainter
 from PySide6.QtGui import QPen
 from PySide6.QtGui import QPixmap
-from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import QCheckBox
 from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog
@@ -68,6 +66,7 @@ class SlotPreviewWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumHeight(220)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setStyleSheet("background-color: #111622; border: 1px solid #475569;")
         self._pixmap: Optional[QPixmap] = None
@@ -200,7 +199,6 @@ class SlotGridTabWidget(QWidget):
 
         self._build_ui()
         self._restore_grid_session()
-        self._setup_grid_shortcuts()
         self.redraw()
 
     def _build_ui(self):
@@ -337,11 +335,13 @@ class SlotGridTabWidget(QWidget):
         center_lay.addWidget(self.pv_widget, 1)
         nav_bar = QHBoxLayout()
         btn_prev_s = QPushButton("◀ Tờ trước")
+        btn_prev_s.setToolTip("Tờ trước (A / Page Up)")
         btn_prev_s.clicked.connect(lambda: self.nav(-1))
         self.lbl_sheet_num = QLabel("")
         self.lbl_sheet_num.setMinimumWidth(88)
         self.lbl_sheet_num.setAlignment(Qt.AlignmentFlag.AlignCenter)
         btn_next_s = QPushButton("Tờ sau ▶")
+        btn_next_s.setToolTip("Tờ sau (D / Page Down)")
         btn_next_s.clicked.connect(lambda: self.nav(1))
         nav_bar.addWidget(btn_prev_s)
         nav_bar.addWidget(self.lbl_sheet_num)
@@ -478,6 +478,7 @@ class SlotGridTabWidget(QWidget):
         self.ed_copies.setMaximumWidth(60)
         NumberSpin(self.ed_copies, 1, 1, 999)
         btn_print_last = QPushButton("In các tờ vừa xuất")
+        btn_print_last.setToolTip("In các tờ vừa xuất (Ctrl+P)")
         btn_print_last.clicked.connect(self.print_last)
         gp.addWidget(QLabel("Số bản"), 2, 0)
         gp.addWidget(self.ed_copies, 2, 1)
@@ -494,6 +495,7 @@ class SlotGridTabWidget(QWidget):
         settings_lay.addWidget(self.btn_export_print)
         misc_row = QHBoxLayout()
         btn_tpl = QPushButton("Xuất lưới mẫu")
+        btn_tpl.setToolTip("Xuất lưới mẫu (Ctrl+Shift+G)")
         btn_tpl.clicked.connect(self.export_template)
         self.btn_cancel = QPushButton("Hủy")
         self.btn_cancel.setToolTip("Hủy tác vụ xuất/in hiện tại (Esc)")
@@ -1200,18 +1202,6 @@ class SlotGridTabWidget(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._redraw_timer.start()
-
-    def _setup_grid_shortcuts(self):
-        shortcuts = [
-            ("Ctrl+P", self.print_last),
-            ("Ctrl+Z", self.undo_order),
-            ("PgUp", lambda: self.nav(-1)),
-            ("PgDown", lambda: self.nav(1)),
-        ]
-        for seq, fn in shortcuts:
-            sc = QShortcut(QKeySequence(seq), self)
-            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            sc.activated.connect(fn)
 
     def _restore_grid_session(self):
         sess = load_session()

@@ -16,32 +16,32 @@ def test_crop_and_grid_f8():
     gate = win.shortcut_mode
     fired = []
     canvas = win.crop_tab.canvas
-    shortcut = QShortcut("B", win)
-    shortcut.activated.connect(lambda: fired.append("B"))
+    shortcut = QShortcut("J", win)
+    shortcut.activated.connect(lambda: fired.append("J"))
     win.grid_tab.nav = lambda step: fired.append(step)
     try:
         canvas.setFocus()
-        QTest.keyClick(canvas, Qt.Key_B)
-        assert fired == ["B"]
+        QTest.keyClick(canvas, Qt.Key_J)
+        assert fired == ["J"]
         QTest.keyClick(canvas, Qt.Key_F8)
         assert not gate.enabled
         app.sendEvent(canvas, QKeyEvent(QEvent.KeyPress, Qt.Key_F8, Qt.NoModifier, "", True))
         assert not gate.enabled
-        QTest.keyClick(canvas, Qt.Key_B)
+        QTest.keyClick(canvas, Qt.Key_J)
         QTest.keyClick(canvas, Qt.Key_V)
-        assert not canvas.drawing and fired == ["B"]
+        assert not canvas.drawing and fired == ["J"]
         QTest.keyClick(canvas, Qt.Key_2, Qt.AltModifier)
         assert win.tabs.currentIndex() == 1
         QTest.keyClick(win, Qt.Key_D)
-        assert fired == ["B"]
+        assert fired == ["J"]
         QTest.keyClick(win, Qt.Key_F8)
         QTest.keyClick(win, Qt.Key_D)
-        assert fired == ["B", 1]
+        assert fired == ["J", 1]
         edit = win.destinations.currentWidget()
         edit.setFocus()
         edit.clear()
         QTest.keyClicks(edit, "bad123")
-        assert edit.text() == "bad123" and fired == ["B", 1]
+        assert edit.text() == "bad123" and fired == ["J", 1]
         assert "nhập" in gate.label.text()
         QTest.keyClick(edit, Qt.Key_F8)
         assert not gate.enabled

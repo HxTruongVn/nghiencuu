@@ -17,13 +17,12 @@ from PySide6.QtCore import QTimer
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QProgressBar
 from PySide6.QtGui import QFont
-from PySide6.QtGui import QKeySequence
-from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import QCheckBox
 from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QGridLayout
 from studio.ui.design import section
+from studio.ui.shortcut_mode import bind_local
 from PySide6.QtWidgets import QGroupBox
 from PySide6.QtWidgets import QHBoxLayout
 from PySide6.QtWidgets import QLabel
@@ -243,7 +242,7 @@ class CropTabWidget(FrameTools, QWidget):
         btn_z_out.clicked.connect(lambda: self.canvas.zoom_center(0.8))
         btn_z_in.clicked.connect(lambda: self.canvas.zoom_center(1.25))
         btn_fit.clicked.connect(self.canvas.refit)
-        hint = QLabel("V vẽ khung  ·  Tìm trong vùng  ·  Tab đổi khung  ·  Delete loại khung  ·  Z hoàn tác")
+        hint = QLabel("V vẽ khung  ·  B tìm trong vùng  ·  Tab đổi khung  ·  Delete loại khung  ·  Z hoàn tác")
         hint.setWordWrap(True)
         hint.setStyleSheet("font-size: 11px;")
         center_lay.addWidget(hint)
@@ -301,7 +300,7 @@ class CropTabWidget(FrameTools, QWidget):
         self.document_status.setWordWrap(True)
         g1.addWidget(self.document_status, 4, 0, 1, 3)
         self.deep_button = QPushButton("Tìm sâu")
-        self.deep_button.setToolTip("Kiểm tra mép trang ở Original ratio hoặc tìm khung theo khổ đã chọn.")
+        self.deep_button.setToolTip("Y · Kiểm tra mép trang ở Original ratio hoặc tìm khung theo khổ đã chọn.")
         self.deep_button.clicked.connect(self.deep_or_restore)
         self.deep_button.setEnabled(False)
         g1.addWidget(self.deep_button, 5, 0, 1, 3)
@@ -315,7 +314,7 @@ class CropTabWidget(FrameTools, QWidget):
         self.chk_edges.toggled.connect(self.toggle_edges)
         self.split_documents = QPushButton()
         self.split_documents.setObjectName("run")
-        self.split_documents.setToolTip("Mỗi tài liệu thành một dòng để duyệt. Chưa ghi tệp.")
+        self.split_documents.setToolTip("N · Mỗi tài liệu thành một dòng để duyệt. Chưa ghi tệp.")
         self.split_documents.hide()
         self.split_documents.clicked.connect(self.split_current)
         right_lay.addWidget(self.split_documents)
@@ -406,7 +405,7 @@ class CropTabWidget(FrameTools, QWidget):
         section(right_lay, "result", "Kết quả sau khi cắt", preview_group)
 
         self.btn_crop_save = QPushButton("Cắt && lưu   F2")
-        self.btn_crop_save.setToolTip("Cắt và lưu ảnh hiện tại (F2, Ctrl+R hoặc Enter)")
+        self.btn_crop_save.setToolTip("Cắt và lưu (F2 / Ctrl+R / Ctrl+S; Enter trên vùng ảnh)")
         self.btn_crop_save.clicked.connect(self.crop_save)
         nav = QHBoxLayout()
         btn_prev = QPushButton("◀ Trước")
@@ -496,28 +495,23 @@ class CropTabWidget(FrameTools, QWidget):
         })
 
     def _setup_shortcuts(self):
-        shortcuts = [
-            ("Space", self.crop_save),
-            ("Ctrl+Z", self.undo),
-            ("Tab", lambda: self.cycle_candidate(1)),
-            ("Left", lambda: self.canvas.nudge(-1.0, 0.0)),
-            ("Right", lambda: self.canvas.nudge(1.0, 0.0)),
-            ("Up", lambda: self.canvas.nudge(0.0, -1.0)),
-            ("Down", lambda: self.canvas.nudge(0.0, 1.0)),
-            ("Shift+Left", lambda: self.canvas.nudge(-10.0, 0.0)),
-            ("Shift+Right", lambda: self.canvas.nudge(10.0, 0.0)),
-            ("Shift+Up", lambda: self.canvas.nudge(0.0, -10.0)),
-            ("Shift+Down", lambda: self.canvas.nudge(0.0, 10.0)),
-        ]
-        for seq, fn in shortcuts:
-            sc = QShortcut(QKeySequence(seq), self)
-            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            sc.activated.connect(fn)
-
+        # Geometry/navigation belongs to the canvas, not the whole tab. This
+        # leaves Tab, Space and arrows free for native form/list interactions.
+        for seq, label, fn in (
+            ("Return", "Cắt và lưu", lambda: self.btn_crop_save.click()),
+            ("Enter", "Cắt và lưu", lambda: self.btn_crop_save.click()),
+            ("Tab", "Khung tiếp theo", lambda: self.cycle_candidate(1)),
+        ):
+            bind_local(self.canvas, seq, label, fn)
+        for key, dx, dy in (("Left", -1, 0), ("Right", 1, 0),
+                            ("Up", 0, -1), ("Down", 0, 1)):
+            bind_local(self.canvas, key, "Nhích góc " + key,
+                       lambda x=dx, y=dy: self.canvas.nudge(x, y), repeat=True)
+            bind_local(self.canvas, "Shift+" + key, "Nhích góc 10 bước " + key,
+                       lambda x=dx, y=dy: self.canvas.nudge(10*x, 10*y), repeat=True)
         for digit in "123456":
-            sc = QShortcut(QKeySequence(digit), self)
-            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            sc.activated.connect(lambda d=int(digit): self.pick_candidate(d - 1))
+            bind_local(self.canvas, digit, "Chọn khung " + digit,
+                       lambda d=int(digit): self.pick_candidate(d - 1))
 
     def _emit_status(self, msg: str):
         win = self.window()

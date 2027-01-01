@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from studio.ui.shortcut_mode import bind_local
 from PySide6.QtWidgets import QPushButton
 
 from studio.detect.documents import document_group
@@ -56,7 +56,7 @@ class FrameTools:
         self.delete_button.clicked.connect(self.delete_frame)
         for button, tip in (
             (self.draw_button, "Vẽ khung mới (V) · kéo từ góc này sang góc đối diện"),
-            (self.search_button, "Tìm tài liệu bên trong khung đang chọn"),
+            (self.search_button, "Tìm tài liệu bên trong khung đang chọn (B)"),
             (self.delete_button, "Loại khung đang chọn (Delete) · giữ nguyên tệp ảnh"),
         ):
             button.setToolTip(tip)
@@ -64,12 +64,13 @@ class FrameTools:
             toolbar.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.canvas.drawingChanged.connect(self.draw_button.setChecked)
         self.canvas.rectangleReady.connect(self.add_rectangle)
-        for key, action in (("Delete", self.delete_frame), ("V", self.toggle_draw),
-                            ("Shift+Tab", lambda: self.cycle_candidate(-1))):
-            shortcut = QShortcut(QKeySequence(key), self.canvas)
-            shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
-            shortcut.setAutoRepeat(False)
-            shortcut.activated.connect(action)
+        for key, label, action in (
+            ("Delete", "Loại khung đang chọn", self.delete_frame),
+            ("V", "Vẽ khung mới", self.toggle_draw),
+            ("B", "Tìm trong khung", self.find_inside),
+            ("Shift+Tab", "Khung trước", lambda: self.cycle_candidate(-1)),
+        ):
+            bind_local(self.canvas, key, label, action)
 
     def toggle_draw(self):
         self.canvas.setFocus()
