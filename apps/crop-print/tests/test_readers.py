@@ -80,3 +80,51 @@ def test_queue(tmp_path, monkeypatch):
     finally:
         tab.shutdown()
         tab.close()
+
+
+def test_folder_and_labels(tmp_path):
+    from types import SimpleNamespace
+    from studio.app import open_inputs
+    from studio.data.training import log_training_sample
+    paths = []
+    window = SimpleNamespace(crop_tab=SimpleNamespace(
+        set_items=lambda files, *a, **kw: paths.extend(files)))
+    pdf = sample(tmp_path, "pdf")
+    tif = sample(tmp_path, "tif")
+    open_inputs(window, [str(tmp_path), str(pdf)])
+    assert paths == [pdf, tif]
+    labels = []
+    for src in pages(tif):
+        image = read_image(src)
+        labels.append(log_training_sample(tmp_path, tif, image, full_quad(image.shape),
+            template="Original ratio", touched=True, cands=[], model_key="manual",
+            page_number=src.index+1))
+    assert len(set(labels)) == 2 and all(p.exists() for p in labels)
+
+
+def test_limit(tmp_path, monkeypatch):
+    from studio.imaging import readers
+    monkeypatch.setattr(readers, "MAX_PAGES", 1)
+    for ext in ("tiff", "pdf"):
+        with pytest.raises(DocumentScanError):
+            pages(sample(tmp_path, ext))
+
+
+def test_raw(tmp_path):
+    import numpy as np
+    import sys
+    path = tmp_path / "camera.dng"
+    path.touch()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, "rawpy", None)
+        with pytest.raises(DocumentScanError, match="requirements-raw"):
+            read_image(path)
+    pytest.importorskip("rawpy")
+    tifffile = pytest.importorskip("tifffile")
+    tifffile.imwrite(path,np.full((128,160),2000,dtype='uint16'),photometric=32803,metadata=None,extratags=[
+ (50706,'B',4,(1,4,0,0),False),(50707,'B',4,(1,1,0,0),False),
+ (50708,'s',0,'TestCamera',False),(33421,'H',2,(2,2),False),
+ (33422,'B',4,(0,1,1,2),False),(50717,'I',1,4095,False),
+ (50721,'2i',9,(1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1),False),
+ (50778,'H',1,21,False)])
+    assert read_image(path).shape == (128, 160, 3)

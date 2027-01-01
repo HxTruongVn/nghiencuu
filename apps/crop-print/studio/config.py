@@ -29,7 +29,8 @@ OUTPUT_EXTENSIONS = {
     ".webp",
 }
 
-SUPPORTED_EXTENSIONS = OUTPUT_EXTENSIONS | {
+RAW_EXTENSIONS = {".cr2", ".cr3", ".nef", ".arw", ".dng", ".raf", ".orf", ".rw2"}
+SUPPORTED_EXTENSIONS = OUTPUT_EXTENSIONS | RAW_EXTENSIONS | {
     ".pdf", ".heic", ".heif", ".avif", ".gif", ".psd",
 }
 CROP_FILTER = "Ảnh và tài liệu (" + " ".join("*" + ext for ext in sorted(SUPPORTED_EXTENSIONS)) + ")"

@@ -89,6 +89,7 @@ class CropItem:
     frames: Optional[list] = None
     page: int = 0
     page_count: int = 1
+    source_error: str = ""
 
     @property
     def source(self):
@@ -570,7 +571,7 @@ class CropTabWidget(FrameTools, QWidget):
             try:
                 sources = pages(f)
             except Exception as exc:
-                self.items.append(CropItem(Path(f), state="error", notes=[str(exc)], cands=[]))
+                self.items.append(CropItem(Path(f), state="error", source_error=str(exc), cands=[]))
                 continue
             self.items.extend(CropItem(s.path, page=s.index, page_count=s.count) for s in sources)
         self.idx = -1
@@ -819,7 +820,7 @@ class CropTabWidget(FrameTools, QWidget):
         if not 0 <= i < len(self.items):
             return
         it = self.items[i]
-        if it.cands is not None or it.detecting:
+        if it.source_error or it.cands is not None or it.detecting:
             return
         if self._model_key()=="manual" and not self.chk_full.isChecked():
             it.cands = []
@@ -928,13 +929,15 @@ class CropTabWidget(FrameTools, QWidget):
         self.deep_button.setEnabled(False)
         self._emit_status(f"Đang mở {it.display_name}...")
         try:
-            if it.state == "error" and it.cands == [] and it.notes:
-                raise DocumentScanError(it.notes[0])
+            if it.source_error:
+                raise DocumentScanError(it.source_error)
             self.cur_img = read_rotated(it.source, it.rot)
         except DocumentScanError as exc:
             it.state = "error"
             self.cur_img = None
             self.canvas.set_image_data(None, None, [], -1)
+            self.update_preview()
+            self.update_info()
             self.refresh_row(i)
             self._emit_status(f"Không mở được {it.display_name}: {exc}")
             return

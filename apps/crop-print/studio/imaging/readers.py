@@ -7,7 +7,7 @@ from threading import Lock
 
 from PIL import Image, ImageOps
 
-from studio.config import MAX_SOURCE_PIXELS, SUPPORTED_EXTENSIONS
+from studio.config import MAX_SOURCE_PIXELS, RAW_EXTENSIONS, SUPPORTED_EXTENSIONS
 from studio.detect.types import DocumentScanError
 
 PDF_DPI = 300
@@ -115,6 +115,18 @@ def _enable_heif():
             _heif_ready = True
 
 
+def _raw(path):
+    try:
+        import rawpy
+    except ImportError as exc:
+        raise DocumentScanError("Đọc RAW cần cài requirements-raw.txt vào môi trường Crop Print.") from exc
+    with rawpy.imread(str(path)) as raw:
+        _check(raw.sizes.raw_width, raw.sizes.raw_height)
+        pixels = raw.postprocess(use_camera_wb=True, output_bps=8)
+    _check(pixels.shape[1], pixels.shape[0])
+    return DecodedPage(Image.fromarray(pixels), "RAW")
+
+
 def decode(source):
     src = source if isinstance(source, SourcePage) else SourcePage(Path(source))
     path = src.path
@@ -128,6 +140,8 @@ def decode(source):
     try:
         if ext == ".pdf":
             return _render_pdf(src)
+        if ext in RAW_EXTENSIONS:
+            return _raw(path)
         if ext in (".heic", ".heif"):
             _enable_heif()
         with Image.open(path) as image:

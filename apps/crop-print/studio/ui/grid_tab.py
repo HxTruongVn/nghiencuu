@@ -153,6 +153,15 @@ class SlotPreviewWidget(QWidget):
         painter.drawPixmap(ox, oy, self._pixmap)
 
 
+class SettingsScroll(QScrollArea):
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Windows font metrics can make the two-column form wider than 300 px.
+        required = (self.widget().minimumSizeHint().width()
+                    + self.verticalScrollBar().sizeHint().width() + 2 * self.frameWidth())
+        self.setMinimumWidth(max(300, min(required, self.maximumWidth())))
+
+
 class SlotGridTabWidget(QWidget):
     def __init__(self, get_cropped=None, parent=None):
         super().__init__(parent)
@@ -351,7 +360,7 @@ class SlotGridTabWidget(QWidget):
         splitter.addWidget(center)
 
         # RIGHT: paper/grid/output/print settings and primary actions.
-        settings_scroll = QScrollArea()
+        settings_scroll = SettingsScroll()
         settings_scroll.setWidgetResizable(True)
         settings_scroll.setMinimumWidth(300)
         settings_scroll.setMaximumWidth(430)

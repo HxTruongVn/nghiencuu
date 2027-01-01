@@ -1,5 +1,7 @@
 # Crop Print · Windows 10/11 x64
 
+Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC, HEIF, AVIF, GIF, PSD và ảnh thông thường. [Cách đọc từng định dạng và giới hạn](docs/hxvision.md#bộ-đọc-trong-tab-cắt-ảnh).
+
 ## Không gian làm việc
 
 Chọn **Cắt ảnh** hoặc **Xếp phôi** ở đầu cửa sổ. Bên trái là danh sách nguồn, giữa là ảnh hoặc tờ in, bên phải là các nhóm thông số. Bấm tiêu đề để mở hoặc thu gọn từng nhóm. Thu gọn vẫn giữ hiệu lực các thông số đã nhập. Nếu có cảnh báo, mở **Phân tích khung** để đọc trước khi lưu.
