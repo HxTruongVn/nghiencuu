@@ -50,7 +50,7 @@ def _screen_pair(small):
             break
         x, y, a, b = cv2.boundingRect(c)
         fit = area / (a * b)
-        if fit < .90 or not 1.43 <= max(a,b)/min(a,b) <= 1.73:
+        if fit < .88 or not 1.43 <= max(a,b)/min(a,b) <= 1.73:
             continue
         if min(x, y, w-x-a, h-y-b) < 2 or min(a, b) < 48:
             continue

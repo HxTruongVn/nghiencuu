@@ -126,5 +126,8 @@ def test_screen_pair():
     assert len(found) == 2
     assert all(c.feats.get("documents") == 2 and not can_auto_save(c, 0) for c in found)
     assert found[0].quad[0,1] < found[1].quad[0,1]
+    for turns in range(1, 4):
+        rotated = np.ascontiguousarray(np.rot90(image, turns))
+        assert len(separate_documents(rotated, "opencv")) == 2
     image[510:810, 40:400] = 226
     assert not separate_documents(image, "opencv")
