@@ -740,20 +740,31 @@ class CropTabWidget(FrameTools, QWidget):
         if self.auto_running or any(it.detecting for it in self.items):
             self._emit_status("Chờ nhận diện xong hoặc dừng xử lý loạt trước khi đổi mô hình.")
             return
-        if models.extra:
-            models.extra = None
+        if models.extra or models.trial:
+            models.detach()
+            trial_index = self.cb_model.findData("trial")
+            if trial_index >= 0:
+                if self._model_key() == "trial":
+                    self.cb_model.setCurrentIndex(self.cb_model.findData("opencv"))
+                self.cb_model.removeItem(trial_index)
             if not models.active():self.cb_model.setCurrentIndex(self.cb_model.findData("opencv"))
             self.cb_model.setItemText(self.cb_model.findData("manage"), "＋ Thêm mô hình…")
         else:
-            path, _ = QFileDialog.getOpenFileName(self, "Mô hình phân vùng U²-Net 320×320", "", "ONNX (*.onnx)")
+            path, _ = QFileDialog.getOpenFileName(self, "Chọn hồ sơ HxVision hoặc U²-Net 320×320", "", "HxVision và ONNX (manifest.json *.onnx)")
             if not path:
                 return
-            if QMessageBox.question(self, "Thử mô hình", "Chỉ mở tệp từ nguồn bạn tin cậy. Mô hình dùng dự phòng trong phiên này và luôn cần duyệt kết quả. Tiếp tục?", defaultButton=QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            if QMessageBox.question(self, "Thử mô hình", "Chỉ mở tệp từ nguồn bạn tin cậy. Chỉ dùng trong phiên này. Kiểm tra kết quả trước khi lưu. Tiếp tục?", defaultButton=QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
                 return
             try:
                 from studio.resources.manager import has_ai
                 if not has_ai():
                     raise RuntimeError("Cài ONNX Runtime từ Quản lý mô hình trước.")
+                if Path(path).suffix.lower() == ".json":
+                    trial = models.attach_manifest(path)
+                    self.cb_model.setItemText(self.cb_model.findData("manage"), "Gỡ gói thử · " + trial.key)
+                    self.cb_model.addItem(f"Thử riêng · {trial.key} v{trial.version}", "trial")
+                    self.cb_model.setCurrentIndex(self.cb_model.findData("trial"))
+                    return
                 models.attach(path)
             except Exception as exc:
                 QMessageBox.warning(self, "Không nạp được mô hình", str(exc))
@@ -1093,7 +1104,7 @@ class CropTabWidget(FrameTools, QWidget):
         self.deep_button.setText("Trở lại kết quả ban đầu" if restore else "Tìm sâu")
         self.deep_button.setEnabled(bool(not it.detecting and not it.document and not it.out
             and not self.chk_full.isChecked() and not self.chk_isnet.isChecked()
-            and self._model_key() != "manual" and not it.touched and (restore or not document_group(it.cands))))
+            and self._model_key() not in ("manual", "trial") and not it.touched and (restore or not document_group(it.cands))))
         multiple = len(self.group_frames()) > 1
         self.split_documents.setVisible(multiple and not it.out)
         if multiple:

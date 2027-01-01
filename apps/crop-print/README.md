@@ -50,7 +50,7 @@ Trong Cài đặt → Quản lý mô hình…, bấm Tải ở dòng cần dùng
 - Nút Từ tệp… nhận đúng tệp tương ứng trong [kho mô hình ngoại tuyến](../../resources/crop-print-models/weights/). Cần mạng nếu thiếu thư viện AI. Tệp gốc được giữ nguyên. Gỡ chỉ xóa bản quản lý trong kho của Lite.
 - Kiểm tra SHA256 và chạy thử trước khi thay tệp đã có. Nút Hủy tải chờ bước đang thực hiện hoàn tất nếu đang cài thư viện hoặc chạy thử. Thư viện đã cài vẫn được giữ.
 - Bật hoặc Tắt để chọn các mô hình tham gia. Khi tắt hết trong chế độ Tự động, ứng dụng chuyển sang OpenCV. Danh mục cục bộ nằm tại studio/resources/catalog.json. Không tự tải hay cập nhật mô hình khi mở ứng dụng.
-- Nhận diện → ＋ Thêm mô hình… dành cho một tệp U²-Net 320×320 ngoài danh mục, chỉ trong phiên. Chỉ chọn tệp từ nguồn đáng tin cậy.
+- Nhận diện → ＋ Thêm mô hình… nhận một hồ sơ HxVision hoặc tệp U²-Net 320×320 ngoài danh mục, chỉ trong phiên. Chỉ chọn tệp từ nguồn đáng tin cậy.
 
 ## Cập nhật và xử lý lỗi
 
@@ -69,6 +69,8 @@ Mã launcher trong bootstrap/main.go và bootstrap/lock_windows.go. Tái biên d
 Silueta và U²-NetP từ @rmbg/model-silueta và @rmbg/model-u2netp 0.0.1. IS-Net từ @imgly/background-removal-data 1.4.5, models/medium. Xem thông tin kèm theo trong weights. IS-Net thử OpenCV DNN trước và dùng ONNX Runtime khi OpenCV không nạp được mạng. IS-Net vẫn có liên hệ kiến trúc với U²-Net. Các kết quả đo từ phiên bản cũ không đại diện cho bộ cài này.
 
 ## Nhận diện tài liệu
+
+[HxVision · kiến trúc và cách thử mô hình ngoài](docs/hxvision.md) hướng dẫn chọn **Nhận diện → Thêm mô hình… → manifest.json**. Gói thử hoạt động riêng trong phiên, cần duyệt trước khi lưu.
 
 Xem [Quy trình nhận diện từ toàn ảnh đến từng tài liệu](docs/recognition.md) để chọn khổ, xử lý ảnh chụp màn hình, ảnh đã cắt, góc bo và góc gấp.
 
@@ -112,7 +114,7 @@ Nhấn **Tab** để duyệt các khung, kể cả **Cả ảnh** khi tệp đã
 - **Bỏ phiếu · học khi lưu** là lựa chọn riêng cho ảnh cần kiểm tra kỹ. Sau khi bạn chỉnh góc và lưu thành công, ứng dụng so sánh khung cuối với từng nguồn có đề xuất. Từ ba lượt trở lên cho cùng khổ, điểm tích lũy bắt đầu ảnh hưởng đến lượt nhận diện mới. Chế độ này có thể chậm hơn bỏ phiếu thường. Xem [cách học và đặt lại trọng số](docs/recognition.md#học-từ-khung-đã-lưu). Chọn **Tự động** để xử lý loạt.
 - Tổng hợp còn nhận các model rembg có sẵn (u2net, isnet-general-use, birefnet-general-lite) khi môi trường có rembg và ONNX Runtime. DocAligner dùng tệp `~/.HxTruong/models/fastvit_sa24_h_e_bifpn_256_fp32.onnx` cùng ONNX Runtime. BiRefNet và DocAligner chỉ được thử khi các nguồn đầu chưa đủ đồng thuận. Các model bổ sung này do người dùng cài riêng, ngoài danh mục ba model trong UI.
 
-- Khi chưa bật mô hình tài liệu, Tự động dùng Silueta trước. Nếu khung thiếu, có cảnh báo hoặc mô hình lỗi, chương trình thử U²-NetP. Nếu cả hai chưa cho khung không cảnh báo đạt điểm 0,90, chương trình thử IS-Net. Ngưỡng 0,90 để dừng thử mô hình là cố định, ngưỡng lưu loạt do người dùng đặt riêng. Mô hình người dùng thêm được thử cuối khi chưa có kết quả đủ điều kiện. Ưu tiên khung đủ cạnh đo được rồi xét cảnh báo và điểm. Giảm ngưỡng điểm không bỏ qua cảnh báo.
+- Khi chưa bật mô hình tài liệu, Tự động dùng Silueta trước. Nếu khung thiếu, có cảnh báo hoặc mô hình lỗi, chương trình thử U²-NetP. Nếu cả hai chưa cho khung không cảnh báo đạt điểm 0,90, chương trình thử IS-Net. Ngưỡng 0,90 để dừng thử mô hình là cố định, ngưỡng lưu loạt do người dùng đặt riêng. Tệp U²-Net nạp trực tiếp được thử cuối khi chưa có kết quả đủ điều kiện. Ưu tiên khung đủ cạnh đo được rồi xét cảnh báo và điểm. Giảm ngưỡng điểm không bỏ qua cảnh báo.
 - Thủ công cho phép đặt và kéo khung. Chế độ này tắt xử lý loạt. “Ảnh đã cắt sẵn” chủ động dùng toàn ảnh, bỏ qua nhận diện.
 - Chọn CCCD chỉ khi cần khổ thẻ. Có thể chọn A3 đến A6, tỉ lệ gốc hoặc nhập kích thước riêng. Nếu hai cạnh đối diện gần song song và mặt nạ chạm hai đầu ảnh, chương trình có thể đề xuất hai cạnh còn lại dựa trên khổ đích hoặc mép ảnh. Đây là ước lượng, cần duyệt. Hai cạnh không xác định được đầy đủ phối cảnh và vị trí phần bị mất. Có thể kéo góc ra ngoài ảnh để bù trắng.
 - Kiểm tra bản xem trước rồi nhấn Enter để cắt. Ctrl+B xử lý loạt, F tới ảnh cần duyệt. Trong mục nâng cao có hiển thị phân tích biên và ghi dữ liệu huấn luyện. Chỉ bật ghi khi được phép lưu bản thu nhỏ cùng nhãn góc trong HxTruong_Dataset ở thư mục người dùng.
