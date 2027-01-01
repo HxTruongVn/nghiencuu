@@ -8,7 +8,7 @@ import zipfile
 import numpy as np
 from PIL import Image, ImageOps
 
-DATA = Path(__file__).resolve().parents[1] / "research" / "card-pairs" / "v1.json"
+DATA = Path(__file__).resolve().parents[1] / "research" / "card-pairs" / "reference-8e945ca.json"
 
 
 def _rgb(image, expected):

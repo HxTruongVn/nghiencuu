@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-LAYOUTS = Path(__file__).resolve().parents[1] / "research/card-pairs/layouts.json"
+LAYOUTS = Path(__file__).resolve().parents[1] / "research/card-pairs/layouts-6813742.json"
 
 
 def _card(rng):
