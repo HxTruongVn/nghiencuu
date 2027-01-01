@@ -1,0 +1,55 @@
+# Adaptive Nested Layout — đặc tả đề xuất
+
+Trạng thái: thiết kế, chưa triển khai. Theo dõi bằng commit, không đánh dấu phiên bản phát hành.
+
+## Mô hình
+- Tọa độ Excel: cột A..Z, AA..., hàng 1..n; mỗi container có hệ tọa độ riêng.
+- Phôi đơn chứa ảnh và có kích thước vật lý W*H. Container chứa các phôi con, tự tính kích thước đệ quy từ dưới lên.
+- Định danh nội bộ bất biến, độc lập với tọa độ hiển thị; đường dẫn ví dụ A1/A1/B1.
+- Chỉ phôi lá nhận ảnh. Không tự kéo giãn hoặc thu nhỏ kích thước in.
+
+## Biểu thức
+```text
+A1(A1=(10*10);B1=(10*10));B1(A1=(10*10);A2=(10*10))
+```
+A1 tổng 20*10, B1 tổng 10*20 khi không có khoảng cách. Ngoặc sau tọa độ biểu thị container. Dấu ; phân cách các phần tử cùng cấp. Không yêu cầu khai báo kích thước container.
+```text
+A1(A1=(3*4);B1=(3*4);A2=(3*4);B2=(3*4))[rowGap=0.2;colGap=0.3;padding=0.5;unit=cm]
+```
+Thuộc tính trong []; đơn vị kế thừa từ cấp cha hoặc cấu hình tài liệu. Chuẩn hóa về đơn vị vật lý nội bộ; DPI chỉ dùng khi raster hóa. Parser kiểm tra tọa độ trùng, kích thước không dương, thuộc tính sai, ngoặc không cân bằng; lỗi không thay đổi layout hiện tại.
+
+## Tính hình học
+- Rộng cột = max chiều rộng phôi hiện hữu trong cột; cao hàng = max chiều cao phôi trong hàng.
+- W = tổng rộng cột + (số cột tham gia - 1)*colGap + padding trái/phải; H tương tự với rowGap. Không tính khoảng cách âm khi không có hàng/cột.
+- gap là giá trị chung; rowGap/colGap cụ thể ưu tiên hơn. Mặc định gap và padding bằng 0, căn trên trái; hỗ trợ căn giữa/phải/dưới.
+- Thay đổi kích thước, khoảng cách, xoay, thêm/xóa, ẩn/hiện phải truyền tính lại lên mọi cấp cha. Khổ giấy vật lý độc lập; báo tràn hoặc phân trang theo chính sách, không tự thu nhỏ.
+- Quy tắc hàng/cột trống và vùng span cần xác định rõ trước triển khai.
+
+## Chỉnh sửa cấu trúc
+- Split: chia hàng/cột/lưới, đều, theo tỷ lệ hoặc kích thước vật lý. Chia đều giữ kích thước ban đầu sau khi trừ gap; chia theo kích thước có thể làm container lớn lên.
+- Merge: hợp nhất vùng chữ nhật liền nhau cùng cấp thành một phôi lá, giữ kích thước vùng bao gồm khoảng cách nội bộ; lưu span để không chồng lấn phôi lân cận.
+- Group: gom vùng thành container, giữ ảnh, kích thước, khoảng cách và định danh phôi con. Ungroup: đưa con lên cấp cha, kiểm tra xung đột tọa độ/hình học.
+- Chọn bằng chuột hoặc tọa độ kiểu A1:B2; thêm/xóa hàng cột, nhân bản, xoay ảnh/container/tờ giấy là thao tác riêng.
+- Không âm thầm xóa ảnh khi chia/hợp nhất; yêu cầu phương án xử lý khi cần. Undo/redo giao dịch nguyên tử, giữ liên kết ảnh.
+- Biểu thức và trình chỉnh sửa trực quan đồng bộ hai chiều qua cùng Layout Tree.
+
+## Ẩn/hiện
+```text
+A1(A1=(10*10);B1=(10*10);A2=(10*10);B2=(10*10))[hideCols=B;hideRows=2;hideMode=collapse]
+```
+- hideCols=B,D; hideRows=2:5; hideSlots=B2,C3. Hỗ trợ ẩn toàn container; phạm vi thuộc cấp hiện tại.
+- collapse (mặc định đề xuất): hàng/cột ẩn không chiếm chỗ, tính lại gap và kích thước cha. Ẩn phôi riêng lẻ không tự dịch các phôi khác sang tọa độ mới; tính lại track nếu cần.
+- reserve: không hiển thị/xuất ảnh nhưng giữ nguyên hình học như khi chưa ẩn.
+- Giữ nguyên tọa độ, ID, dữ liệu, ảnh đã gán; hiện lại không cần gán ảnh lại. Ẩn cha vô hiệu hóa hiển thị/xuất toàn cây con nhưng không ghi đè trạng thái ẩn riêng của con.
+- Có điều khiển hiện tất cả và dấu hiệu hàng/cột ẩn trong UI thiết kế. Preview, export, print dùng chung kết quả hình học và trạng thái hiển thị.
+- Cần kiểm thử tương tác với span/merge và trường hợp ẩn toàn bộ; không tạo phôi âm hoặc xuất ảnh ngoài ý muốn.
+
+## Triển khai và nghiệm thu
+1. Kiểm kê layout hiện hữu, preset, gán ảnh, xoay, drag/drop, export/print; thiết kế chuyển đổi tương thích.
+2. Xây Layout Tree, parser/serializer, geometry engine độc lập UI.
+3. Thêm lệnh chỉnh sửa, undo/redo, ẩn/hiện, đồng bộ biểu thức.
+4. Dùng chung engine cho preview/export/print; giữ kích thước vật lý và DPI.
+5. Kiểm thử nhiều cấp, kích thước không đồng đều, gap/padding, split/merge/group/ungroup, hide/show, xoay, khôi phục ảnh, round-trip biểu thức, khổ giấy và preset cũ.
+6. Kiểm kê phím tắt theo shortcut-plan.md; không gán trùng, tuân thủ F8 và ưu tiên nhập văn bản/IME. Chưa chốt tổ hợp phím mới.
+
+Không thay đổi mã nguồn trong commit tài liệu này. Các mặc định và trường hợp biên nêu trên là đề xuất cần kiểm chứng khi triển khai.
