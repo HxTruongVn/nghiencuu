@@ -20,7 +20,8 @@ def gather_candidates(image, template_name, model_key="auto", custom=None, depth
         return result
     from .refinement import refine
     try:
-        return refine(image, template_name, result, custom, force=depth == "always")
+        return refine(image, template_name, result, custom, force=depth == "always",
+                      use_ai=model_key in ("auto", "document"))
     except (cv2.error, DocumentScanError, ValueError, ArithmeticError) as exc:
         result[1].append(f"Không thể tìm sâu, giữ khung ban đầu. {exc}")
         return result

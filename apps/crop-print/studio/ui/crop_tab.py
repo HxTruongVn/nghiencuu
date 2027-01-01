@@ -284,7 +284,7 @@ class CropTabWidget(QWidget):
         self.document_status.setWordWrap(True)
         g1.addWidget(self.document_status, 4, 0, 1, 3)
         self.deep_button = QPushButton("Tìm sâu")
-        self.deep_button.setToolTip("Tìm khung bên trong, kiểm tra góc bo, gấp và ảnh đã cắt theo khổ đã chọn.")
+        self.deep_button.setToolTip("Kiểm tra mép trang ở Original ratio hoặc tìm khung theo khổ đã chọn.")
         self.deep_button.clicked.connect(self.deep_or_restore)
         self.deep_button.setEnabled(False)
         g1.addWidget(self.deep_button, 5, 0, 1, 3)
@@ -440,7 +440,6 @@ class CropTabWidget(QWidget):
         splitter.setStretchFactor(2, 0)
         splitter.setSizes([285, 820, 365])
 
-        self.canvas.setToolTip("Phím tắt: Enter/Space cắt+lưu · A/D trước/sau · W bỏ qua · F cần duyệt · Q dùng khung trước · E mặc định · R lấy cả ảnh · Z hoàn tác · G vừa khung · X/C xoay · 1–6 chọn khung · Mũi tên nhích góc")
 
     def _restore_session(self):
         sess = load_session()
@@ -819,7 +818,7 @@ class CropTabWidget(QWidget):
             notes.insert(0, "Không tìm thấy khung phù hợp hơn.")
         it.cands = cands
         it.notes = notes
-        if (document_group(cands) or hasattr(notes, "previous")) and it.state == "new":
+        if (document_group(cands) or (cands and cands[0].issues)) and it.state == "new":
             it.state = "review"
             self.refresh_row(i)
         if cands and not it.touched:
@@ -840,7 +839,8 @@ class CropTabWidget(QWidget):
                 self._emit_status(notes[0])
             elif cands:
                 bad = ("  ⚠ " + cands[0].issues[0][1]) if cands[0].issues else ""
-                self._emit_status(f"Khung tự động: {cands[0].method} điểm {cands[0].adj:.2f}{bad}")
+                score = "" if cands[0].source == "page" else f" điểm {cands[0].adj:.2f}"
+                self._emit_status(f"Khung tự động: {cands[0].method}{score}{bad}")
             else:
                 self._emit_status("Không tìm được khung tự động - kéo 4 góc bằng tay.")
 
@@ -1046,9 +1046,7 @@ class CropTabWidget(QWidget):
         self.deep_button.setText("Trở lại kết quả ban đầu" if restore else "Tìm sâu")
         self.deep_button.setEnabled(bool(not it.detecting and not it.document and not it.out
             and not self.chk_full.isChecked() and not self.chk_isnet.isChecked()
-            and self._model_key() != "manual" and not it.touched and (restore or not document_group(it.cands))
-            and (restore or _expected_aspect(self.cb_tmpl.currentText()) or
-                 (self.ed_tw.text().strip() and self.ed_th.text().strip()))))
+            and self._model_key() != "manual" and not it.touched and (restore or not document_group(it.cands))))
         multiple = document_group(it.cands)
         self.split_documents.setVisible(multiple and not it.out)
         if multiple:
@@ -1066,7 +1064,8 @@ class CropTabWidget(QWidget):
             for k, cd in enumerate(it.cands[:6]):
                 mark = "►" if k == it.sel else "  "
                 warn = " ⚠" if cd.issues else ""
-                lines.append(f"{mark}{k + 1}. {cd.method} điểm {cd.adj:.2f}{warn}")
+                score = "" if cd.source == "page" else f" điểm {cd.adj:.2f}"
+                lines.append(f"{mark}{k + 1}. {cd.method}{score}{warn}")
             selected = it.cands[it.sel if 0 <= it.sel < len(it.cands) else 0]
             if selected.source == "refinement" and not selected.feats["precut"]:
                 support = [selected.feats[f"edge_{i}"] for i in range(4)]

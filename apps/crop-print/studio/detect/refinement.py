@@ -159,14 +159,43 @@ def _precut(image, ratio):
                for part in (edges[:h//3],edges[-h//3:],edges[:,:w//3],edges[:,-w//3:])) >= 3
 
 
-def refine(image, template, previous, custom=None, force=False):
+def _page(image, previous, first, force, use_ai):
+    from .page_edges import page_proposal
+    from . import models
+    net = None
+    if use_ai:
+        corners = models.document_models().get("corners")
+        if corners:
+            try:
+                net = models.session(corners.path)
+            except Exception as exc:
+                previous[1].append(f"DocAligner không khả dụng. {exc}")
+    try:
+        result = page_proposal(image,first.quad if first else None,net,force)
+    except Exception as exc:
+        previous[1].append(f"Giữ khung cũ do lỗi kiểm tra mép trang. {exc}")
+        return previous
+    if result is None:
+        return previous
+    q, ai = result
+    message = "Trang sát mép ảnh · kiểm tra phần có thể bị thiếu trước khi lưu."
+    method = "Mép trang · DocAligner + OpenCV" if ai else "Mép trang · OpenCV"
+    proposal = Candidate(q, 0., method, source="page", issues=[("rim",message)])
+    return [proposal], Suggestions(message,previous)
+
+
+def refine(image, template, previous, custom=None, force=False, use_ai=False):
     original, _ = previous
     ratio = max(custom)/min(custom) if custom and min(custom)>0 else _expected_aspect(template)
-    if document_group(original) or not ratio:
+    if document_group(original):
         return previous
     first = original[0] if original else None
     if first and not force and not first.issues and first.adj >= .90:
         return previous
+    if not ratio:
+        if template != "Original ratio" or (not force and first and first.adj >= .80):
+            return previous
+        return _page(image, previous, first, force, use_ai)
     small, scale = _resize_for_detection(image, 1280)
     if small.ndim == 3:
         small = small[:,:,:3]

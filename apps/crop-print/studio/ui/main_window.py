@@ -283,7 +283,7 @@ class HxTruongMainWindow(QMainWindow):
     def _show_help(self):
         instructions = (
             "Chọn khổ ảnh, kiểm tra bốn góc rồi kéo để chỉnh hoặc nhấn R lấy cả ảnh. "
-            "X/C xoay trái/phải. F2 cắt và lưu. Nhấn Sang Xếp phôi để lấy kết quả."
+            "X/C xoay trái/phải. G vừa khung. Z hoàn tác. A/D chuyển ảnh. F tới ảnh cần duyệt. W bỏ qua. Q dùng khung trước. E đặt lại khung. 1–6 chọn khung. Mũi tên nhích góc. F2 hoặc Enter cắt và lưu. Nhấn Sang Xếp phôi để lấy kết quả."
             if self.tabs.currentIndex() == 0 else
             "Kéo để đổi thứ tự, chọn khổ giấy và xem từng tờ. F2 xuất tệp. "
             "Muốn in, chọn Xuất & In hoặc nhấn Ctrl+Shift+P."

@@ -322,7 +322,7 @@ class CropCanvasWidget(QWidget):
             painter.setPen(QColor("#facc15"))
             painter.drawText(
                 pts[0] + QPointF(0, -12),
-                f"{self.sel + 1}: {cd.method} {cd.adj:.2f}",
+                f"{self.sel + 1}: {cd.method}" + ("" if cd.source == "page" else f" {cd.adj:.2f}"),
             )
 
         # Kính lúp khi đang kéo hoặc nhích góc
