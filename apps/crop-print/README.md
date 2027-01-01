@@ -2,7 +2,22 @@
 
 Thanh công cụ dùng bộ SVG [Lucide](https://lucide.dev/) (ISC/Feather MIT, kèm giấy phép gốc trong app), có sẵn trong gói, không tải qua mạng khi chạy. Rê chuột lên biểu tượng để xem tên công cụ, phím tắt hiện hành và mô tả ngắn. Phím chú thích lấy từ bộ điều phối đang đăng ký lệnh. Icon tự đổi màu theo theme, có trạng thái bật/tắt; các thao tác chính như Mở ảnh, Cắt & lưu, Xuất phôi vẫn giữ chữ để dễ nhận biết.
 
-**Phím tắt sử dụng một bộ điều phối chung trong cửa sổ**. **F8** bật/tắt phím đơn trong phiên; ô nhập và danh sách thả xuống tự nhường bàn phím cho nhập liệu. **F6** đưa tiêu điểm về vùng ảnh hoặc tờ in. **F1** xem danh sách phím thực tế của tab; **Ctrl+K** tìm chức năng bằng tên có dấu/không dấu hoặc phím rồi Enter để thực hiện. Phím chức năng và tổ hợp Ctrl/Alt vẫn hoạt động theo ngữ cảnh, không thay đổi UniKey. Tab, Shift+Tab, mũi tên, Enter và Space ngoài vùng ảnh giữ tác dụng điều hướng/nhập liệu thông thường. V/B là lệnh của tab Cắt ảnh, không cần chọn vùng ảnh trước; Delete và đổi/nhích khung chỉ nhận khi focus vùng ảnh.
+## Phím tắt
+
+Nhấn **F1** để tra phím theo tab và lọc theo nhóm. **Ctrl+K** tìm chức năng bằng tên có dấu, không dấu hoặc phím. Nhấn Enter để chạy lệnh đã chọn.
+
+| Thao tác | Cắt ảnh | Xếp phôi |
+|---|---|---|
+| Trước / sau | A / D hoặc PgUp / PgDown | A / D hoặc PgUp / PgDown |
+| Khi tắt phím đơn | Ctrl+PgUp / Ctrl+PgDown | Ctrl+PgUp / Ctrl+PgDown |
+| Lưu / xuất | F2 hoặc Ctrl+S | F2 hoặc Ctrl+S |
+| Chuyển ảnh đã cắt | Ctrl+T sang Xếp phôi | Ctrl+T lấy ảnh đã cắt |
+| Xoay trái / phải | X / C xoay ảnh | X / C xoay ô chọn |
+| Hoàn tác | Ctrl+Z chỉnh khung | Ctrl+Z đổi thứ tự |
+| Công cụ | V vẽ, B tìm trong khung | Ctrl+N thêm tờ, Ctrl+Shift+N bớt tờ thêm tay, M xếp tối đa |
+| Trong vùng xem | Tab đổi khung, Delete loại khung, Enter hoặc Space lưu | Tab đổi ô, Delete bỏ gán tay |
+
+**F8** bật/tắt phím đơn cho cả hai tab trong phiên, giữ nguyên UniKey. Khi nhập chữ, số hoặc mở danh sách thả xuống, thao tác nhập được ưu tiên. Khi hộp chọn không cho nhập chữ và đã đóng, A/D vẫn điều hướng. **F6** đưa tiêu điểm về vùng xem để dùng Tab, Shift+Tab, Delete và các phím chỉnh khung. Ngoài vùng xem, các phím này giữ chức năng của điều khiển đang dùng.
 
 Trong Cắt ảnh, A/D chuyển ảnh ngay cả khi nhận diện ảnh khác đang chạy nền. Nếu ở đầu/cuối danh sách, thanh trạng thái báo lý do. Xem trước chỉ dựng raster tối đa 420 px/cạnh và chờ ngắn để gộp các lần chuyển ảnh liên tục; không dùng raster xem trước để xuất ảnh. Tệp xuất vẫn áp dụng kích thước, DPI và xử lý đầy đủ tương ứng.
 

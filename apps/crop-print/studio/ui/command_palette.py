@@ -10,7 +10,7 @@ from typing import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractButton, QDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QAbstractButton, QComboBox, QDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QVBoxLayout,
 )
 
@@ -46,7 +46,7 @@ def commands(window, *, include_buttons=True):
         for action in menu.actions():
             if action.isSeparator() or not action.isVisible():
                 continue
-            if action is window.palette_action:
+            if include_buttons and action is window.palette_action:
                 continue
             seq = " / ".join(action.property("keyNames") or [])
             label = action.property("commandTitle") or action.text()
@@ -105,6 +105,14 @@ class SearchField(QLineEdit):
         super().keyPressEvent(event)
 
 
+def key_group(key):
+    if key.startswith(("Ctrl+", "Alt+", "Shift+")) and key != "Shift+Tab":
+        return "Tổ hợp"
+    if key == "Esc" or (key.startswith("F") and key[1:].isdigit()):
+        return "Chức năng"
+    return "Phím đơn · F8"
+
+
 def show_commands(window, *, help_only=False):
     all_commands = commands(window, include_buttons=not help_only)
     dialog = QDialog(window)
@@ -119,6 +127,10 @@ def show_commands(window, *, help_only=False):
     edit = SearchField(listing)
     edit.setPlaceholderText("Tìm tên hoặc phím (có dấu hoặc không)…")
     layout.addWidget(edit)
+    if help_only:
+        group = QComboBox()
+        group.addItems(["Tất cả phím", "Chức năng", "Phím đơn · F8", "Tổ hợp"])
+        layout.addWidget(group)
     layout.addWidget(listing)
     selected = []
 
@@ -128,9 +140,15 @@ def show_commands(window, *, help_only=False):
         for index, command in enumerate(all_commands):
             if help_only and not command.keys and "F8" not in command.label:
                 continue
-            if query not in normalized(command.display):
+            display = command.display
+            if help_only and group.currentIndex():
+                keys = [k for k in command.keys.split(" / ") if key_group(k) == group.currentText()]
+                if not keys:
+                    continue
+                display = command.label + "   —   " + " / ".join(keys)
+            if query not in normalized(display):
                 continue
-            item = QListWidgetItem(command.display)
+            item = QListWidgetItem(display)
             item.setData(Qt.ItemDataRole.UserRole, index)
             if not command.enabled():
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
@@ -149,6 +167,8 @@ def show_commands(window, *, help_only=False):
             selected.append(command)
             dialog.accept()
 
+    if help_only:
+        group.currentIndexChanged.connect(refresh)
     edit.textChanged.connect(refresh)
     edit.returnPressed.connect(choose)
     listing.itemActivated.connect(lambda _item: choose())

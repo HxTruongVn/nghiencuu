@@ -51,7 +51,6 @@ class HxTruongMainWindow(QMainWindow):
         self.setStatusBar(sb)
         from studio.ui.shortcut_mode import ShortcutMode
         self.shortcut_mode = ShortcutMode(self)
-        sb.addPermanentWidget(self.shortcut_mode.label)
         sb.showMessage("Sẵn sàng    ·    F1  Hướng dẫn    ·    F3  Danh sách ảnh    ·    Alt+1 / Alt+2  Chuyển chế độ")
 
         self._build_workspace()
@@ -83,6 +82,11 @@ class HxTruongMainWindow(QMainWindow):
             header.addWidget(mode)
         self.modes.idClicked.connect(self.tabs.setCurrentIndex)
         header.addStretch()
+        header.addWidget(self.shortcut_mode.label)
+        help_button = QPushButton("Phím tắt  F1")
+        help_button.setToolTip("Tra phím theo tab (F1) · Tìm và chạy lệnh (Ctrl+K)")
+        help_button.clicked.connect(self._show_help)
+        header.addWidget(help_button)
         self.theme_picker = QComboBox()
         for key, title in (("light","Sáng"), ("dark","Tối"), ("ocean","Đại dương"), ("green","Xanh lá")):
             self.theme_picker.addItem(title, key)
@@ -190,12 +194,12 @@ class HxTruongMainWindow(QMainWindow):
 
         # Điều hướng (Alt+H)
         m_nav = mb.addMenu("Điều &hướng")
-        add(m_nav, "Ảnh trước", lambda: self.crop_tab.goto(self.crop_tab.idx - 1), "A", tab=0)
-        add(m_nav, "Ảnh sau", lambda: self.crop_tab.goto(self.crop_tab.idx + 1), "D", tab=0)
+        add(m_nav, "Ảnh trước", lambda: self.crop_tab.goto(self.crop_tab.idx - 1), ("A", "PgUp", "Ctrl+PgUp"), tab=0)
+        add(m_nav, "Ảnh sau", lambda: self.crop_tab.goto(self.crop_tab.idx + 1), ("D", "PgDown", "Ctrl+PgDown"), tab=0)
         add(m_nav, "Bỏ qua ảnh hiện tại", self.crop_tab.skip, "W", tab=0)
         add(m_nav, "Tới ảnh cần duyệt", self.crop_tab.jump_review, "F", tab=0)
-        add(m_nav, "Tờ trước", lambda: self.grid_tab.nav(-1), ("A", "PgUp"), tab=1)
-        add(m_nav, "Tờ sau", lambda: self.grid_tab.nav(1), ("D", "PgDown"), tab=1)
+        add(m_nav, "Tờ trước", lambda: self.grid_tab.nav(-1), ("A", "PgUp", "Ctrl+PgUp"), tab=1)
+        add(m_nav, "Tờ sau", lambda: self.grid_tab.nav(1), ("D", "PgDown", "Ctrl+PgDown"), tab=1)
         m_nav.addSeparator()
         add(m_nav, "Tab 1: Cắt ảnh", lambda: self.tabs.setCurrentIndex(0), "Alt+1")
         add(m_nav, "Tab 2: Xếp phôi", lambda: self.tabs.setCurrentIndex(1), "Alt+2")
@@ -227,14 +231,15 @@ class HxTruongMainWindow(QMainWindow):
         self._tab_menus[1].append(m_grid)
         add(m_grid, "Thêm ảnh", lambda: self.grid_tab.pick_files(append=True), "Ctrl+I", tab=1)
         add(m_grid, "Thêm thư mục", lambda: self.grid_tab.pick_folder(append=True), "Ctrl+Shift+I", tab=1)
-        add(m_grid, "Lấy ảnh đã cắt", self.grid_tab.pick_cropped, tab=1)
+        add(m_grid, "Lấy ảnh đã cắt", self.grid_tab.pick_cropped, "Ctrl+T", tab=1)
         add(m_grid, "Chỉ xếp ảnh chọn", self.grid_tab.only_selected, "S", tab=1)
         add(m_grid, "Xếp tất cả ảnh", self.grid_tab.all_sources, "W", tab=1)
         add(m_grid, "Di chuyển nhóm lên", lambda: self.grid_tab.nudge(-1), "Ctrl+Up", tab=1)
         add(m_grid, "Di chuyển nhóm xuống", lambda: self.grid_tab.nudge(1), "Ctrl+Down", tab=1)
         add(m_grid, "Hoàn tác thứ tự", self.grid_tab.undo_order, ("Z", "Ctrl+Z"), tab=1)
-        add(m_grid, "Thêm tờ", self.grid_tab.add_blank_sheet, tab=1)
-        add(m_grid, "Bớt tờ", lambda: self.grid_tab.btn_del_sheet.click(), tab=1)
+        add(m_grid, "Thêm tờ", self.grid_tab.add_blank_sheet, "Ctrl+N", tab=1)
+        add(m_grid, "Bớt tờ", lambda: self.grid_tab.btn_del_sheet.click(), "Ctrl+Shift+N", tab=1)
+        add(m_grid, "Xếp tối đa theo khổ giấy", self.grid_tab.fill_max, "M", tab=1)
         add(m_grid, "Gán ảnh vào ô chọn", self.grid_tab.assign_selected_slot, "T", tab=1)
         add(m_grid, "Bỏ gán tay ô chọn", self.grid_tab.unassign_selected_slot, tab=1)
         add(m_grid, "Xoay ô chọn trái", lambda: self.grid_tab.rotate_selected_slot(-90), "X", tab=1)
@@ -294,6 +299,7 @@ class HxTruongMainWindow(QMainWindow):
             for menu in menus:
                 menu.menuAction().setVisible(tab == index)
         self.menuBar().update()
+        self._focus_canvas()
 
     def _show_sources(self, visible):
         for tab in (self.crop_tab, self.grid_tab):

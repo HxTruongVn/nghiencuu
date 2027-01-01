@@ -129,13 +129,15 @@ class ShortcutMode(QObject):
 
     def _display(self, label, state):
         label.setText({"on": "F8 · Phím đơn bật", "off": "F8 · Phím đơn tắt",
-                       "typing": "F8 · Đang nhập"}[state])
+                       "typing": "Đang nhập · F6 về ảnh"}[state])
 
     @staticmethod
     def _editing(widget):
         while widget is not None:
             if isinstance(widget, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox,
-                                   QKeySequenceEdit, QComboBox)):
+                                   QKeySequenceEdit)):
+                return True
+            if isinstance(widget, QComboBox) and widget.isEditable():
                 return True
             widget = widget.parentWidget()
         return False
@@ -214,6 +216,11 @@ class ShortcutMode(QObject):
         key = event_key(event)
         plain = plain_key(event)
         mods = event.modifiers() & ~Qt.KeypadModifier
+        # A closed picker must not swallow workspace letters. Preserve its
+        # native arrow, number, space and popup navigation.
+        picker = isinstance(focus, QComboBox) and not editing
+        if picker and plain and not (Qt.Key_A <= event.key() <= Qt.Key_Z):
+            return False
         native_edit = editing and (plain or
             (mods == Qt.ShiftModifier and 32 <= event.key() <= 126) or
             key in ("Ctrl+Z", "Ctrl+Y", "Ctrl+A", "Ctrl+X", "Ctrl+C", "Ctrl+V",
@@ -236,6 +243,11 @@ class ShortcutMode(QObject):
         if not matches:
             if kind == QEvent.Type.KeyPress and key in self.by_key and not editing and target is focus:
                 self._record(key, focus, "blocked:context")
+                if not event.isAutoRepeat() and any(
+                    b.canvas is not None and b.tab == self.owner.tabs.currentIndex()
+                    for b in self.by_key[key]
+                ):
+                    self.owner.statusBar().showMessage("F6 về vùng ảnh để dùng phím " + key, 2000)
             return False
 
         # Override is only a reservation; execute exactly once on KeyPress.

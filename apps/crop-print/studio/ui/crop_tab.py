@@ -514,6 +514,7 @@ class CropTabWidget(FrameTools, QWidget):
         # Geometry/navigation belongs to the canvas, not the whole tab. This
         # leaves Tab, Space and arrows free for native form/list interactions.
         for seq, label, fn in (
+            ("Space", "Cắt và lưu", lambda: self.btn_crop_save.click()),
             ("Return", "Cắt và lưu", lambda: self.btn_crop_save.click()),
             ("Enter", "Cắt và lưu", lambda: self.btn_crop_save.click()),
             ("Tab", "Khung tiếp theo", lambda: self.cycle_candidate(1)),

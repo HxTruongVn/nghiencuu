@@ -154,3 +154,81 @@ def test_trace_inactive_tab_never_dispatches(win, monkeypatch):
     assert not win.crop_tab.canvas.drawing
     assert len(mode.trace) >= scope
     assert "V | blocked:context" in mode.report()
+
+
+def test_navigation_after_picker_and_edit(win, monkeypatch):
+    calls = []
+    crop, grid = win.crop_tab, win.grid_tab
+    monkeypatch.setattr(crop, "goto", lambda i: calls.append(i - crop.idx))
+    monkeypatch.setattr(grid, "nav", lambda step: calls.append(step))
+    for index, preview in enumerate((crop.canvas, grid.pv_widget)):
+        win.tabs.setCurrentIndex(index)
+        QApplication.processEvents()
+        assert QApplication.focusWidget() is preview
+        calls.clear()
+        focus(win.theme_picker)
+        key(Qt.Key_A)
+        key(Qt.Key_D)
+        assert calls == [-1, 1]
+        field = win.destinations.currentWidget()
+        focus(field)
+        field.clear()
+        QTest.keyClicks(field, "ad")
+        assert field.text() == "ad" and calls == [-1, 1]
+        key(Qt.Key_F8)
+        key(Qt.Key_F6)
+        assert QApplication.focusWidget() is preview
+        key(Qt.Key_D)
+        key(Qt.Key_PageDown, Qt.ControlModifier)
+        assert calls == [-1, 1, 1]
+        key(Qt.Key_F8)
+        key(Qt.Key_PageUp)
+        assert calls == [-1, 1, 1, -1]
+
+
+def test_sheet_keys_and_space_scope(win):
+    crop, grid = win.crop_tab, win.grid_tab
+    saved = []
+    crop.btn_crop_save.clicked.disconnect()
+    crop.btn_crop_save.clicked.connect(lambda: saved.append(True))
+    focus(crop.canvas)
+    key(Qt.Key_Space)
+    assert saved == [True]
+    key(Qt.Key_2, Qt.AltModifier)
+    key(Qt.Key_N, Qt.ControlModifier)
+    assert grid.extra_blank_sheets == 1
+    key(Qt.Key_N, Qt.ControlModifier | Qt.ShiftModifier)
+    assert grid.extra_blank_sheets == 0
+    assert saved == [True]
+
+
+def test_help_groups():
+    from studio.ui.command_palette import key_group
+    assert key_group("Ctrl+PgUp") == "Tổ hợp"
+    assert key_group("F6") == "Chức năng"
+    assert key_group("F") == key_group("Shift+Tab") == "Phím đơn · F8"
+
+
+def test_help_filters_live_keys(win):
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QComboBox, QListWidget
+    results = []
+
+    def inspect():
+        dialog = QApplication.activeModalWidget()
+        try:
+            group = dialog.findChild(QComboBox)
+            listing = dialog.findChild(QListWidget)
+            for i in (1, 2, 3):
+                group.setCurrentIndex(i)
+                results.append([listing.item(j).text() for j in range(listing.count())])
+        finally:
+            dialog.reject()
+
+    QTimer.singleShot(0, inspect)
+    key(Qt.Key_F1)
+    assert any("F2" in line for line in results[0])
+    assert any("Ảnh sau" in line and "PgDown" in line for line in results[1])
+    assert not any("Ctrl+" in line for line in results[1])
+    assert any("Ctrl+PgDown" in line for line in results[2])
+    assert any("Ctrl+K" in line for line in results[2])
