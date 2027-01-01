@@ -56,6 +56,8 @@ def crop_and_warp(
     max_output_dimension: int = MAX_OUTPUT_DIMENSION,
     target_size: Optional[tuple[int, int]] = None,
     adjustments=None,
+    *,
+    preview_max_side: Optional[int] = None,
 ) -> np.ndarray:
     _ensure_image(image)
     if dpi < 10 or dpi > 2400:
@@ -94,6 +96,15 @@ def crop_and_warp(
         target_width, target_height = _safe_output_size(
             px_width, px_height, max_output_dimension
         )
+
+    # The full output geometry is validated first, then only the preview
+    # raster is reduced. Export calls omit preview_max_side and are unchanged.
+    if preview_max_side is not None:
+        if preview_max_side < 2:
+            raise DocumentScanError("Kích thước xem trước phải từ 2 px.")
+        scale = min(1.0, preview_max_side / max(target_width, target_height))
+        target_width = max(2, round(target_width * scale))
+        target_height = max(2, round(target_height * scale))
 
     destination = np.array(
         [

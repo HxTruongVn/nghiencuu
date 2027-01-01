@@ -121,6 +121,7 @@ class CropTabWidget(FrameTools, QWidget):
         self.last_shape = None
         self.auto_running = False
         self._table_sync = False
+        self._closed = False
 
         self._preview_timer = QTimer(self)
         self._preview_timer.setSingleShot(True)
@@ -899,7 +900,7 @@ class CropTabWidget(FrameTools, QWidget):
             self.canvas.sel = it.sel
             self.canvas.update()
             self.update_info()
-            self.update_preview()
+            self._preview_timer.start()  # coalesce recognition completion and rapid navigation
             if getattr(fut, "deep_requested", False) and not hasattr(notes, "previous"):
                 self._emit_status(notes[0])
             elif cands:
@@ -915,9 +916,15 @@ class CropTabWidget(FrameTools, QWidget):
 
     def goto(self, i: int):
         if not 0 <= i < len(self.items):
+            self._emit_status("Chưa có ảnh để chuyển." if not self.items else
+                              "Đang ở ảnh đầu tiên." if i < 0 else "Đang ở ảnh cuối cùng.")
             return
         self.region_job = None
+        self._preview_timer.stop()
         self.idx = i
+        # Do not display the previous image's output while the new preview
+        # is queued. A/D should finish navigation before rendering the preview.
+        self.lbl_res_preview.setText("Đang dựng xem trước…")
         self.split_documents.hide()
         it = self.items[i]
         self.deep_button.setEnabled(False)
@@ -952,7 +959,7 @@ class CropTabWidget(FrameTools, QWidget):
             it.frames = choices(it.cands, self.cur_img.shape)
         self.canvas.set_image_data(self.cur_img, it.quad, it.frames, it.sel)
         self.update_info()
-        self.update_preview()
+        self._preview_timer.start()
         self._select_table_row_for_item(i)
         self.canvas.setFocus()
 
@@ -1166,26 +1173,23 @@ class CropTabWidget(FrameTools, QWidget):
         self.details.setText("Phân tích khung · cần duyệt" if attention else "Phân tích khung")
 
     def update_preview(self):
+        # A delayed timer or worker result must never render in a hidden/closed
+        # workspace (including an inactive tab).
+        if self._closed or not self.isVisible():
+            return
         it = self.cur
         if it is None or it.quad is None or self.cur_img is None:
             self.lbl_res_preview.setText("Chưa có khung cắt")
             return
         try:
-            _, margin, target = self.read_options()
+            dpi, margin, target = self.read_options()
             quad = expand_quad(it.quad, 0 if np.allclose(it.quad, full_quad(self.cur_img.shape), atol=2) else margin)
             tmpl = self.cb_tmpl.currentText()
-            if target:
-                s = 420.0 / max(target)
-                res = crop_and_warp(
-                    self.cur_img,
-                    quad,
-                    tmpl,
-                    100,
-                    adjustments=self.adjust_params(),
-                    target_size=(max(2, int(target[0] * s)), max(2, int(target[1] * s))),
-                )
-            else:
-                res = crop_and_warp(self.cur_img, quad, tmpl, 100, adjustments=self.adjust_params())
+            # QLabel is at most ~420 px across. Validate actual export dimensions
+            # but never build the full-resolution raster merely to show a thumbnail.
+            res = crop_and_warp(self.cur_img, quad, tmpl, dpi,
+                                adjustments=self.adjust_params(),
+                                target_size=target, preview_max_side=420)
         except (DocumentScanError, cv2.error, ValueError) as exc:
             self.lbl_res_preview.setText(str(exc))
             return
@@ -1432,6 +1436,28 @@ class CropTabWidget(FrameTools, QWidget):
         c = {k: sum(1 for it in self.items if it.state == k) for k in STATE_TEXT}
         self._emit_status(f"Tự động xong: lưu {c['auto']} ảnh, còn {c['review']} ảnh cần duyệt (bấm F để tới).")
 
+    def hideEvent(self, event):
+        self._preview_timer.stop()
+        super().hideEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._closed and self.cur is not None:
+            self._preview_timer.start()
+
+    def closeEvent(self, event):
+        self.shutdown()
+        super().closeEvent(event)
+
     def shutdown(self):
+        if self._closed:
+            return
+        self._closed = True
+        self._preview_timer.stop()
+        # Late results from running workers must not redraw a closed window or
+        # schedule more work on the stopped executor.
+        self.sid += 1
+        self.region_job = None
+        self.auto_running = False
         self.save_crop_session()
         self.pool.shutdown(wait=False, cancel_futures=True)
