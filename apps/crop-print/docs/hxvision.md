@@ -124,3 +124,21 @@ Với PDF, chế độ **Tự động** mặc định đề xuất cả trang đ
 2. `decode()` trả về `DecodedPage` gồm ảnh RGB, định dạng, DPI và Alpha nếu có. `read_image()` chuyển sang BGR cho OpenCV. DPI và Alpha chưa tham gia chấm điểm cạnh. Không đổi trọng số AI.
 3. Xem trước, nhận diện nền, xoay, tách nhiều tài liệu và lưu đều dùng cùng chỉ số trang. Ví dụ trang 2, tài liệu 1 tạo `hoso_p002_doc01_cropped.jpg`. Tệp một trang giữ cách đặt tên cũ. Nếu bật ghi dữ liệu huấn luyện, mỗi trang có hậu tố riêng để tránh ghi đè.
 4. Khi thêm định dạng, cập nhật `SUPPORTED_EXTENSIONS`, bộ đọc và bài thử. Giữ `OUTPUT_EXTENSIONS` riêng. Kiểm tra bằng `python -m pytest -q tests/test_readers.py` từ thư mục ứng dụng sau khi cài requirements-dev.txt.
+
+### Cài RAW cho bản Windows dùng Crop_print.exe
+
+Chạy ứng dụng một lần để tạo môi trường, đóng ứng dụng rồi mở PowerShell tại thư mục có Crop_print.exe. Đoạn sau xác định đúng môi trường theo hai tệp requirements như trình khởi chạy trong bootstrap/main.go.
+
+```powershell
+$first = (Get-FileHash -Algorithm SHA256 .\requirements-windows.txt).Hash
+$second = (Get-FileHash -Algorithm SHA256 .\requirements.txt).Hash
+$bytes = [Text.Encoding]::UTF8.GetBytes(($first + $second).ToLowerInvariant())
+$hash = [Security.Cryptography.SHA256]::Create()
+$id = [BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-', '').Substring(0,12).ToLowerInvariant()
+$hash.Dispose()
+$python = Join-Path $env:LOCALAPPDATA "HxTruong\Crop_print\.venv-$id\Scripts\python.exe"
+if (!(Test-Path $python)) { throw "Hãy mở Crop_print.exe một lần trong đúng thư mục bản mới." }
+& $python -I -m pip install --only-binary=:all: -r .\requirements-raw.txt
+```
+
+Sau khi cài thành công, mở lại Crop Print. Nếu bản cập nhật thay đổi các thư viện nền, trình khởi chạy sẽ tạo môi trường khác và có thể cần cài lại RAW.

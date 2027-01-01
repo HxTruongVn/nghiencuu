@@ -29,6 +29,6 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt -r requirements-raw.txt onnx tifffile
       - if: runner.os == 'Windows'
         run: python -m pip install -r requirements-windows.txt
-      - run: python -m pytest -q tests/test_readers.py --tb=short
+      - run: python -m pytest -q tests/test_readers.py tests/test_workspace.py::test_workspace_modes_theme_and_panels --tb=short
       - run: python package_windows.py 0.0.1
       - run: python -m pytest -q --tb=short

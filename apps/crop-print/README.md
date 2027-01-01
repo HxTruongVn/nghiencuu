@@ -1,6 +1,6 @@
 # Crop Print · Windows 10/11 x64
 
-Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC, HEIF, AVIF, GIF, PSD và ảnh thông thường. [Cách đọc từng định dạng và giới hạn](docs/hxvision.md#bộ-đọc-trong-tab-cắt-ảnh).
+Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC, HEIF, AVIF, GIF, PSD và ảnh thông thường. Đọc RAW cần cài thêm gói tùy chọn. [Cách đọc từng định dạng và giới hạn](docs/hxvision.md#bộ-đọc-trong-tab-cắt-ảnh).
 
 ## Không gian làm việc
 
