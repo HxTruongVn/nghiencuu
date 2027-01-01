@@ -119,3 +119,7 @@ python -m tools.benchmark --model document --output document.json
 Để đo chế độ Tài liệu, bật cả YOLO11 và DocAligner. Kiểm tra số vùng thiếu, thừa, độ giao nhau, sai số góc và số lần tự lưu sai. So sánh chế độ mặc định với Tắt trên cùng ảnh. Thử thêm nhiều kích thước, nền phức tạp, thẻ chồng nhau, góc mất và màn hình khác nhau. Không đưa ảnh giấy tờ thật hay nhãn chứa thông tin cá nhân lên GitHub.
 
 Mã điều phối nằm ở studio/detect/pipeline.py, kiểm tra bổ sung ở studio/detect/refinement.py, giao diện ở studio/ui/crop_tab.py. Bộ mẫu nhân tạo không đại diện cho mọi ảnh thực tế. Các hướng phát triển còn lại gồm xác định chiều đọc tự động, nắn trang cong, phân biệt mặt trước và mặt sau theo nội dung, hiệu chỉnh điểm trên ảnh thực tế và huấn luyện mô hình riêng. Hiện người dùng vẫn phải kiểm tra hướng và thứ tự hai mặt.
+
+## Dữ liệu phục vụ huấn luyện
+
+Xem [nhãn hai vùng thẻ, kết quả đối chiếu và cách ghép với ZIP cục bộ](../research/card-pairs/README.md). Dữ liệu này dùng nghiên cứu. Ứng dụng không tự gửi ảnh hoặc nhật ký học lên GitHub.
