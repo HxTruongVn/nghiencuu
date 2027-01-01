@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDoubleSpinBox,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from studio.layout.settings import canvas_px, make_grid
-from studio.layout.visual import resolve
+from studio.layout.visual import Parser, physical, resolve
 
 
 def checked_grid(settings):
@@ -215,7 +216,22 @@ class FormulaDialog(QDialog):
             "Chia mỗi ô thành ba cột. Cột đầu rộng gấp đôi mỗi cột sau."
         )
         self.join = button(row, "Gộp ô", lambda: self.edit("merge"))
+        row = QHBoxLayout()
+        form.addLayout(row)
+        self.width_input, self.height_input = QDoubleSpinBox(), QDoubleSpinBox()
+        for title, field in (("Rộng", self.width_input), ("Cao", self.height_input)):
+            row.addWidget(QLabel(title))
+            field.setDecimals(4)
+            field.setRange(0, 999999)
+            field.setSpecialValueText("Giữ riêng")
+            field.setSuffix(" " + settings.slot_unit)
+            field.setSingleStep(0.1 if settings.slot_unit == "cm" else 1)
+            field.setToolTip("Đặt 0 để giữ kích thước hiện tại của từng ô trên trục này.")
+            row.addWidget(field)
+        self.size_button = button(row, "Đổi cỡ từng ô", self.resize_selection)
         self.repeat = QCheckBox("Lặp cụm vừa giấy · Chỉnh một cụm ở đây, áp dụng cho cả tờ")
+        if settings.repeat_limit:
+            self.repeat.setText(f"Lặp từng cụm · tối đa {settings.repeat_limit} cụm trên tờ")
         self.repeat.setChecked(settings.repeat_design)
         self.repeat.clicked.connect(self.render)
         form.addWidget(self.repeat)
@@ -256,6 +272,13 @@ class FormulaDialog(QDialog):
         self.divide.setEnabled(n > 0)
         self.wide.setEnabled(n > 0)
         self.all.setEnabled(bool(self.preview.grid))
+        self.size_button.setEnabled(bool(n))
+        self.start_size = []
+        for axis, field in enumerate((self.width_input, self.height_input)):
+            field.setEnabled(bool(n))
+            values = {self.sizes[i][axis] for i in self.preview.selected}
+            field.setValue(values.pop() if len(values) == 1 else 0)
+            self.start_size.append(field.value())
         info = self.note
         if n == 1:
             i = next(iter(self.preview.selected))
@@ -265,6 +288,24 @@ class FormulaDialog(QDialog):
         elif n:
             info += f" · Chọn {n} ô"
         self.summary.setText(info)
+
+    def resize_selection(self):
+        selected = sorted(self.preview.selected)
+        scale = {"mm": 1, "cm": 10, "px": 25.4 / self.settings.dpi}[self.settings.slot_unit]
+        dims = [field.value() * scale if field.value() and field.value() != old else None
+                for field, old in zip((self.width_input, self.height_input), self.start_size)]
+        if not selected or not any(dims):
+            return True
+        edits = self.edits
+        if edits and edits[-1][0] == "resize" and list(edits[-1][1]) == selected:
+            dims = [v if v is not None else old for v, old in zip(dims, edits[-1][2:])]
+            edits = edits[:-1]
+        if self.change(self.formula, edits + (("resize", selected, *dims),)):
+            self.preview.selected = set(selected)
+            self.preview.update()
+            self.selection()
+            return True
+        return False
 
     def select_all(self):
         grid = self.preview.grid
@@ -341,6 +382,12 @@ class FormulaDialog(QDialog):
                     self.editor.setPlainText(source)
             finally:
                 self.editor.blockSignals(False)
+            if source:
+                scale = {"mm": 1, "cm": 10, "px": 25.4 / draft.dpi}[draft.slot_unit]
+                self.sizes = [(float(w)/scale, float(h)/scale)
+                              for _, _, _, w, h, _ in physical(Parser(source).parse(), draft)[2]]
+            else:
+                self.sizes = [(draft.slot_w, draft.slot_h)] * grid.count
             self.preview.set_grid(grid, (cw, ch))
             self.note = f"{grid.active_count}/{grid.count} ô hiện · {draft.dpi} DPI"
             if grid.active_count < grid.count:
@@ -349,8 +396,7 @@ class FormulaDialog(QDialog):
                 self.note += " · Lưới vượt khổ giấy"
             if self.repeat_design:
                 sheet = checked_grid(replace(draft, repeat_design=True))
-                nx, ny = sheet.copies
-                self.note = f"{nx} cột × {ny} hàng · {nx*ny} cụm · {sheet.active_count} ô hiện trên tờ"
+                self.note = f"{sheet.copy_count} cụm · {sheet.active_count} ô hiện trên tờ"
             self.apply.setEnabled(True)
         except ValueError as exc:
             self.preview.set_grid(None, None)
@@ -360,5 +406,5 @@ class FormulaDialog(QDialog):
     def accept(self):
         if self.timer.isActive():
             self.refresh()
-        if self.apply.isEnabled():
+        if self.apply.isEnabled() and self.resize_selection() and self.apply.isEnabled():
             super().accept()

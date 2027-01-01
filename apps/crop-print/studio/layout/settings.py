@@ -94,6 +94,7 @@ class Settings:
     formula: str = ""
     edits: tuple = ()
     repeat_design: bool = False
+    repeat_limit: int = 0  # zero fills the sheet, positive values count the original too
 
     def margins(self) -> tuple[float, float, float, float]:
         return tuple(self.margin if v is None else v for v in (
@@ -104,6 +105,8 @@ def validate_settings(s: Settings) -> None:
     if not all(isinstance(getattr(s, field), bool) for field in
                ("repeat_design", "spread_x", "spread_y", "odd_cols", "even_cols", "odd_rows", "even_rows")):
         raise ValueError("Chế độ giãn và bật/tắt hàng cột phải là giá trị bật/tắt.")
+    if type(s.repeat_limit) is not int or not 0 <= s.repeat_limit <= 10000:
+        raise ValueError("Số cụm phải từ 0 đến 10.000.")
     numeric_values = (s.slot_w, s.slot_h, s.margin, *s.margins(), s.gap_x, s.gap_y, s.cv_w, s.cv_h)
     if not all(math.isfinite(float(value)) for value in numeric_values):
         raise ValueError("Các kích thước phải là số hữu hạn.")
@@ -174,13 +177,15 @@ class Grid:
     nested: Layout | None = None
     copies: tuple[int,int] = (1,1)
 
+    copy_count: int = 1
+
     @property
     def base_addresses(self):
         if not self.nested:
             return ()
         if self.copies == (1,1):
             return self.nested.addresses
-        count = self.count // (self.copies[0]*self.copies[1])
+        count = self.count // self.copy_count
         return tuple(a.split("/",1)[1] for a in self.nested.addresses[:count])
 
     def margins(self) -> tuple[int, int, int, int]:
@@ -274,15 +279,16 @@ def make_grid(s: Settings) -> Grid:
         if s.arrange_mode in (MODE_COL_ASSIGN, MODE_ROW_ASSIGN):
             raise ValueError("Phôi lồng cần xếp tuần tự, mỗi ảnh một tờ hoặc một ảnh cho mọi ô.")
         tree = layout(source, u, d)
+        base_count = len(tree.addresses)
         copies = (1,1)
         if s.repeat_design:
             from studio.layout.repeat import repeat_layout
             cw,ch = canvas_px(s)
             tree,copies = repeat_layout(tree, cw-ml-mr, ch-mt-mb,
                                         to_px(s.gap_x,u,d), to_px(s.gap_y,u,d),
-                                        s.spread_x, s.spread_y, not s.formula)
+                                        s.spread_x, s.spread_y, not s.formula, s.repeat_limit)
         return Grid(sw, sh, 1, len(tree.addresses), ml, 0, 0, ml, mt, mr, mb,
-                    nested=tree, copies=copies)
+                    nested=tree, copies=copies, copy_count=len(tree.addresses) // base_count)
     cw, ch = canvas_px(s) if s.spread_x or s.spread_y else (None, None)
     return Grid(
         sw,

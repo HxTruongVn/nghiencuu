@@ -213,13 +213,66 @@ def template(number, settings, grid):
     return encode(Node("", children, (), {})), (gx, gy)
 
 
+def resize(source, settings, selected, width, height):
+    """Apply physical overrides in mm. None keeps each leaf's own dimension."""
+    from studio.layout.settings import canvas_px
+
+    root = Parser(source).parse()
+    factors = {"cm": 10, "mm": 1, "px": F(254, 10 * settings.dpi)}
+    unit = settings.slot_unit
+    slots = list(leaves(root, unit))
+    positioned = "x" in root.children[0].attrs
+
+    def bounds(child):
+        factor = factors[child.attrs.get("unit", unit)]
+        w, h, _ = measure(child, "", unit, factors)
+        return (child.attrs["x"] * factor, child.attrs["y"] * factor, w, h)
+
+    if positioned:
+        old = [bounds(child) for child in root.children]
+    for i in selected:
+        node, local = slots[i]
+        node.size = tuple(
+            F(str(value)) / factors[local] if value is not None else size
+            for value, size in zip((width, height), node.size)
+        )
+    if positioned:
+        new = [bounds(child) for child in root.children]
+        for axis, key, spread in ((0, "x", settings.spread_x), (1, "y", settings.spread_y)):
+            # Rows with different widths may have independent horizontal gaps.
+            groups = {}
+            for i, box in enumerate(old):
+                group = box[1] if axis == 0 else 0
+                groups.setdefault(group, {}).setdefault(box[axis], []).append(i)
+            for tracks in groups.values():
+                starts = sorted(tracks)
+                sizes = [max(new[i][axis + 2] for i in tracks[p]) for p in starts]
+                cursor = starts[0]
+                gap = None
+                if spread and not settings.formula:
+                    available = canvas_px(settings)[axis]
+                    for edge in settings.margins()[axis::2]:
+                        available -= round(F(str(edge)) * factors[unit] / factors["px"])
+                    free = max(0, available * factors["px"] - sum(sizes))
+                    cursor = 0 if len(starts) > 1 else free / 2
+                    gap = free / max(1, len(starts) - 1)
+                for j, p in enumerate(starts):
+                    for i in tracks[p]:
+                        child = root.children[i]
+                        child.attrs[key] = cursor / factors[child.attrs.get("unit", unit)]
+                    if j + 1 < len(starts):
+                        previous = max(old[i][axis + 2] for i in tracks[p])
+                        cursor += sizes[j] + (gap if gap is not None else starts[j+1] - p - previous)
+    return encode(root)
+
+
 def resolve(settings):
     """Replay the draft against current sheet settings, also after preset reload."""
     from studio.layout.settings import make_grid
 
     ops = settings.edits
     if not isinstance(ops, (tuple, list)) or len(ops) > 64:
-        raise ValueError("Mỗi thiết kế hỗ trợ tối đa 64 lần chia hoặc gộp.")
+        raise ValueError("Mỗi thiết kế hỗ trợ tối đa 64 thao tác chỉnh phôi.")
     if not ops:
         return settings.formula
     base = make_grid(replace(settings, edits=(), formula=""))
@@ -246,7 +299,7 @@ def resolve(settings):
             or not indices
             or len(indices) > 1000
             or not all(type(i) is int and i >= 0 for i in indices)
-            or not all(type(n) is int and 1 <= n <= 32 for n in (rows, cols))
+            or (kind != "resize" and not all(type(n) is int and 1 <= n <= 32 for n in (rows, cols)))
         ):
             raise ValueError("Thông số chia gộp không hợp lệ.")
         if not index and kind == "template" and not settings.formula:
@@ -258,7 +311,14 @@ def resolve(settings):
             1 for _ in leaves(Parser(text).parse(), settings.slot_unit)
         ):
             raise ValueError("Ô đã chọn không còn trong lưới gốc.")
-        if kind == "merge":
+        if kind == "resize":
+            if (rows is None and cols is None) or any(
+                n is not None and (type(n) not in (int, float) or not 0 < n <= 999999)
+                for n in (rows, cols)
+            ):
+                raise ValueError("Kích thước ô không hợp lệ.")
+            text = resize(text, settings, set(indices), rows, cols)
+        elif kind == "merge":
             text = merge(text, settings, set(indices))
         elif kind in ("split", "wide"):
             text = split(

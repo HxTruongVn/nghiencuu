@@ -19,7 +19,9 @@ Mở **Xếp phôi → Thiết kế phôi** bằng Ctrl+G. Xem [hướng dẫn v
 - `Settings.repeat_design` mặc định tắt với preset cũ. Khi bật, `studio/layout/repeat.py` tính số cụm vừa vùng giấy sau bốn lề, không đổi kích thước ảnh, không tự xoay cụm hoặc lấp phần thừa bằng cụm thiếu ô. Giới hạn 10.000 vị trí mỗi tờ, bao gồm ô ẩn.
 - Khe giữa các cụm lấy từ bảng tổng. Trên trục giãn đều của mẫu trực quan, tính lại các khoảng trống xuyên suốt giữa các dải ô, không cắt vào ảnh. Với công thức nhập tay, giữ khoảng cách và đệm đã khai báo trong cụm. Giữ vị trí dự trữ của ô ẩn.
 - Trình thiết kế chỉnh một cụm. Xem trước, xuất và in dùng cùng tọa độ đã nhân. Địa chỉ có tiền tố P1, P2… khi có nhiều cụm. Gán tay và xoay riêng gắn với vị trí trên từng tờ, không tự nhân sang các cụm khác. Khi thu số cụm, các gán ngoài phạm vi được giữ trong phiên và chỉ xuất hiện lại khi đủ ô.
-- Kiểm tra bằng `python -m pytest tests/test_repeat_design.py`.
+- `repeat_limit=0` lặp tối đa khi bật lặp. Số dương giới hạn tổng số cụm tính cả cụm gốc. `Grid.copies` mô tả số cột và hàng, `Grid.copy_count` đếm cụm thực tế khi hàng cuối còn trống.
+- Lệnh `resize` lưu chỉ số ô và hai kích thước mm, giá trị null giữ nguyên trục đó. Khi đọc preset, ứng dụng chạy lại các thao tác theo thứ tự, đổi mm về đơn vị từng ô và tính lại vị trí. Hai lần đổi cỡ liên tiếp cùng nhóm ô dùng chung một lệnh lưu, vẫn hoàn tác từng bước trong hộp thoại.
+- Kiểm tra bằng `python -m pytest tests/test_repeat_design.py tests/test_resize_presets.py`.
 
 Các phần dưới đây là đề xuất nghiên cứu đầy đủ, bao gồm tính năng chưa triển khai.
 

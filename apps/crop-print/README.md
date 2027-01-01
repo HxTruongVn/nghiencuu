@@ -30,15 +30,19 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 1. Trong **Xếp phôi**, mở **Mẫu đã lưu** để chọn preset, hoặc đặt khổ giấy, lề, kích thước ô, số ô và số cột. Ô trống có tọa độ ở giữa. Tọa độ chỉ hiện khi xem trước.
 2. Nhấp ô cần sửa, mở **Thiết kế phôi** cạnh tiêu đề xem trước hoặc nhấn **Ctrl+G**. Có thể bắt đầu bằng một mẫu trong hộp **Phôi cơ bản**. Nhấp để chọn một ô, kéo khoanh nhiều ô, giữ Ctrl và nhấp để thêm hoặc bỏ ô.
 3. **Chia đều** theo số hàng và cột đã chọn. **Chia cột 2:1:1** tạo ba cột với cột đầu rộng gấp đôi. Chọn các ô liền nhau thành hình chữ nhật rồi nhấn **Gộp ô** để lấy cả phần khe trong vùng. Có thể hoàn tác hoặc làm lại trong cửa sổ thiết kế.
-4. **Áp dụng** đưa bản nháp về tờ in. **Hủy** giữ bố cục trước khi sửa. Đặt tên mới rồi **Lưu preset** nếu muốn giữ cả mẫu cũ. Để dùng lại lưới cơ bản, chọn **Lưới đang cấu hình** trong trình thiết kế. Kiểm tra lại thứ tự ảnh trước khi xuất bằng F2.
+4. **Áp dụng** đưa bản nháp về tờ in. **Hủy** giữ bố cục trước khi sửa. Chọn **Lưu thành…** trong **Mẫu đã lưu** và nhập tên khác để giữ cả mẫu cũ. **Lưu preset** hỏi trước khi ghi đè. Để dùng lại lưới cơ bản, chọn **Lưới đang cấu hình** trong trình thiết kế. Kiểm tra lại thứ tự ảnh trước khi xuất bằng F2.
 5. Dùng **Q/E** chọn ô trước/sau. **Tuần tự mỗi ô 1 ảnh** dùng nguồn khác nhau, **1 ảnh cho tất cả ô** lặp ảnh trên nhiều kích thước. Mẫu hai mặt thẻ cần hai ảnh riêng theo thứ tự trước, sau.
+
+**Sửa mẫu đã lưu.** Chọn preset, nhấp ô trên tờ rồi nhấn **Ctrl+G**. Sửa **Rộng** hoặc **Cao** theo đơn vị phôi, nhấn **Đổi cỡ từng ô** để xem trước rồi **Áp dụng**. Có thể khoanh nhiều ô cùng lúc. Nếu chọn hai ô 6×4 và 3×4, giữ rộng ở **Giữ riêng** và nhập cao 5 sẽ được 6×5 và 3×5. Nhập 0 để giữ riêng chiều tương ứng. Với lưới đã chia, rộng và cao ở bảng tổng vẫn chỉnh được kích thước gốc. Với mẫu dựng sẵn hoặc công thức, dùng Ctrl+G để sửa trực tiếp từng ô.
 
 **Ví dụ bằng chuột.** Đặt đơn vị cm, khe ngang 0,3 và khe dọc 0 (tắt giãn đều). Chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Hoặc bắt đầu từ hai ô rộng 12,6 cm, cao 4 cm, một cột. Trong **Thiết kế phôi**, chọn hết rồi **Chia cột 2:1:1**. Hai hàng chiếm 12,6 × 8 cm chưa tính lề. Gộp hai ô nhỏ hàng đầu được một ô 6,3 × 4 cm.
 
 ### Lặp cụm khi tờ còn chỗ
 
-Sau khi chia hoặc gộp, bật **Lặp cụm vừa giấy** trong **Thiết kế phôi** rồi **Áp dụng**. Cũng có thể nhấn **M** tại vùng xem trước tờ in. Nhấn **M** lần nữa để trở về một cụm. Trên lưới đều chưa thiết kế, M vẫn xếp tối đa như trước.
+Sau khi thiết kế phôi, chọn cách lặp trong **Kích thước & bố trí phôi** rồi nhấn **M** tại vùng xem trước.
 
+- **M · Vừa giấy** là mặc định. Nhấn M để lặp tối đa, nhấn lại để về một cụm. Lưới đều chưa thiết kế vẫn xếp tối đa như trước.
+- **M · Từng cụm** thêm một cụm mỗi lần nhấn, kể cả khi hàng cuối chưa đầy. Khi hết chỗ, M giữ nguyên tờ. Dùng **Bớt 1 cụm** để lùi từng bước. Preset ghi nhớ số cụm, bao gồm cụm gốc. Khi thu giấy, số cụm hiển thị giảm theo chỗ trống.
 - Ứng dụng đặt các cụm nguyên vẹn từ trái qua phải, từ trên xuống dưới. Tờ A4 dọc với bốn lề 1 cm có vùng dùng được 19 × 27,7 cm. Mẫu 12,6 × 8 cm ở trên, khe dọc 0, xếp được 1 cột × 3 hàng, tổng 18 ô.
 - **Ctrl+G** luôn sửa cụm gốc. Chọn ô trên bản sao rồi mở thiết kế để chỉnh ô tương ứng trong cụm gốc. Áp dụng sẽ cập nhật mọi cụm. Lưu preset để ghi nhớ chế độ lặp. Khi đổi giấy, lề hoặc khe, ứng dụng tính lại số cụm.
 - **Lặp cụm** chỉ nhân bố cục. Dùng **Tuần tự mỗi ô 1 ảnh** và **Chia nhiều tờ** để xếp tiếp ảnh khác. Nếu chỉ có 6 ảnh và muốn in cùng bộ ảnh 3 lần trên 18 ô, chọn **Cách xếp ảnh → Ảnh thừa → Lặp ảnh cho đủ phôi**. Kiểm tra thứ tự nguồn và ảnh gán tay trước khi in.
