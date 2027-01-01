@@ -113,7 +113,7 @@ def test_no_duplicate_registered_scope(window):
 def test_shift_typing_does_not_rotate_sheet(window, monkeypatch):
     grid = window.grid_tab
     calls = []
-    monkeypatch.setattr(grid, "on_empty_canvas_clicked", lambda *args: calls.append(args))
+    monkeypatch.setattr(grid, "rotate_sheet", lambda angle: calls.append(angle))
     window.tabs.setCurrentIndex(1)
     field = grid.ed_out_dir
     field.clear()
@@ -121,7 +121,7 @@ def test_shift_typing_does_not_rotate_sheet(window, monkeypatch):
     press(field, Qt.Key_C, Qt.ShiftModifier)
     assert field.text().lower() == "xc" and not calls
     press(grid.pv_widget, Qt.Key_X, Qt.ShiftModifier)
-    assert calls == [(True, -90)]
+    assert calls == [-90]
 
 
 def test_palette_keyboard_selection(window, monkeypatch):

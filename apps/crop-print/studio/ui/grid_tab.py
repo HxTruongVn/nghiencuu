@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 import threading
 from dataclasses import asdict
@@ -42,6 +43,7 @@ from studio.layout.printing import default_printer, list_printers, print_dialog,
 from studio.layout.render import compose_preview, num, out_name, plan_sheets, render_sheet, render_template, save_sheet
 from studio.layout.settings import BG_TRANSPARENT, BG_WHITE, CUSTOM, FIT_CONTAIN, FIT_COVER, Grid, LANDSCAPE, MODE_COL_ASSIGN, MODE_ONE_FOR_ALL, MODE_ONE_PER_SHEET, MODE_ROW_ASSIGN, MODE_SEQUENCE, OV_CYCLE, OV_LOOP_SHEETS, OV_PAGINATE, OV_SINGLE, PAPERS, PORTRAIT, PR_DIALOG, PR_EXACT, Settings, TILE_CACHE_MAX_BYTES, canvas_px, compress_pages, list_images, make_grid, max_slots, natural_key, parse_pages, validate_settings
 from studio.ui.widgets import NumberSpin, pil_to_qpixmap
+from studio.ui.shortcut_mode import bind_local
 
 # ==========================================================================
 # TAB 2: XẾP PHÔI & IN (PySide6)
@@ -52,16 +54,8 @@ class _GridSignals(QObject):
 
 
 class SlotPreviewWidget(QWidget):
-    """Khung xem trước tờ phôi:
-    - Click ô phôi có ảnh: xoay nội dung ô đó (+90° trái, -90° phải)
-    - Click ô phôi trống: gán ảnh
-    - Click vùng trống canvas: xoay nội dung toàn bộ phôi
-    - Ctrl+click vùng trống canvas: cả phôi và layout xoay theo
-    """
-    slotClicked = Signal(int, int)
-    emptySlotClicked = Signal(int)
-    emptyCanvasClicked = Signal(bool, int)
-    slotHovered = Signal(int)
+    """Pure sheet view. Left-click selects; no edit is inferred from clicks."""
+    selectionChanged = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -73,13 +67,24 @@ class SlotPreviewWidget(QWidget):
         self._error_text: str = ""
         self._slot_boxes: list[tuple[int, int, int, int]] = []
         self._has_image_flags: list[bool] = []
-        self._hovered_slot = -1
+        self.selected_slot = -1
+
+    def select_slot(self, index: int):
+        index = index if self._pixmap is not None and 0 <= index < len(self._slot_boxes) else -1
+        if index != self.selected_slot:
+            self.selected_slot = index
+            self.selectionChanged.emit(index)
+            self.update()
+
+    def has_image(self, index: int):
+        return 0 <= index < len(self._has_image_flags) and self._has_image_flags[index]
 
     def set_preview(self, pm: Optional[QPixmap], slot_boxes: list, has_image_flags: list):
         self._pixmap = pm
         self._error_text = ""
         self._slot_boxes = slot_boxes or []
         self._has_image_flags = has_image_flags or []
+        self.select_slot(self.selected_slot)
         self.update()
 
     def set_error(self, text: str):
@@ -87,6 +92,7 @@ class SlotPreviewWidget(QWidget):
         self._error_text = text
         self._slot_boxes = []
         self._has_image_flags = []
+        self.select_slot(-1)
         self.update()
 
     def _hit_slot(self, pos) -> int:
@@ -102,38 +108,20 @@ class SlotPreviewWidget(QWidget):
         return -1
 
     def mouseMoveEvent(self, event):
+        # No raster rebuild on hover.
         hit = self._hit_slot(event.position())
         self.setCursor(Qt.CursorShape.PointingHandCursor if hit >= 0 else Qt.CursorShape.ArrowCursor)
-        if hit != self._hovered_slot:
-            self._hovered_slot = hit
-            self.slotHovered.emit(hit)
 
     def leaveEvent(self, event):
-        if self._hovered_slot != -1:
-            self._hovered_slot = -1
-            self.slotHovered.emit(-1)
         self.setCursor(Qt.CursorShape.ArrowCursor)
         super().leaveEvent(event)
 
     def mousePressEvent(self, event):
-        hit = self._hit_slot(event.position())
-        if hit >= 0 and hit < len(self._has_image_flags):
-            if self._has_image_flags[hit]:
-                if event.button() == Qt.MouseButton.LeftButton:
-                    self.slotClicked.emit(hit, 90)
-                    return
-                if event.button() == Qt.MouseButton.RightButton:
-                    self.slotClicked.emit(hit, -90)
-                    return
-            elif event.button() == Qt.MouseButton.LeftButton:
-                self.emptySlotClicked.emit(hit)
-                return
-        else:
-            if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton) and self._pixmap is not None:
-                delta = 90 if event.button() == Qt.MouseButton.LeftButton else -90
-                ctrl_held = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
-                self.emptyCanvasClicked.emit(ctrl_held, delta)
-                return
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setFocus()
+            self.select_slot(self._hit_slot(event.position()))
+            event.accept()
+            return
         super().mousePressEvent(event)
 
     def paintEvent(self, event):
@@ -150,6 +138,10 @@ class SlotPreviewWidget(QWidget):
         ox = (self.width() - self._pixmap.width()) // 2
         oy = (self.height() - self._pixmap.height()) // 2
         painter.drawPixmap(ox, oy, self._pixmap)
+        if 0 <= self.selected_slot < len(self._slot_boxes):
+            l, t, r, b = self._slot_boxes[self.selected_slot]
+            painter.setPen(QPen(QColor("#f59e0b"), 2))
+            painter.drawRect(ox+l, oy+t, max(1,r-l-1), max(1,b-t-1))
 
 
 class SettingsScroll(QScrollArea):
@@ -179,7 +171,7 @@ class SlotGridTabWidget(QWidget):
         self.sheet_rotations: dict[int, int] = {}
         self.custom_slots: dict[tuple[int, int], Path] = {}
         self.extra_blank_sheets: int = 0
-        self._hovered_slot: int = -1
+        self._selection_sheet: int = -1
         self.pv_idx = 0
         self.last_saved: list[Path] = []
         self._print_after = False
@@ -328,11 +320,41 @@ class SlotGridTabWidget(QWidget):
         preview_title.setObjectName("heading")
         center_lay.addWidget(preview_title)
         self.pv_widget = SlotPreviewWidget()
-        self.pv_widget.slotClicked.connect(self.on_slot_clicked)
-        self.pv_widget.emptySlotClicked.connect(self.on_empty_slot_clicked)
-        self.pv_widget.emptyCanvasClicked.connect(self.on_empty_canvas_clicked)
-        self.pv_widget.slotHovered.connect(self.on_slot_hovered)
-        center_lay.addWidget(self.pv_widget, 1)
+        self.pv_widget.selectionChanged.connect(self._update_preview_tools)
+        workspace = QHBoxLayout()
+        tools = QVBoxLayout()
+        tools.setSpacing(4)
+
+        def tool(label, tip, callback):
+            button = QPushButton(label)
+            button.setFixedWidth(65)
+            button.setMinimumHeight(30)
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # mouse tool clicks do not steal canvas focus
+            button.setToolTip(tip)
+            button.clicked.connect(callback)
+            tools.addWidget(button)
+            return button
+
+        tools.addWidget(QLabel("Ô chọn"), alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.btn_assign_slot = tool("Gán ô", "Gán một ảnh nguồn vào ô đã chọn (T)", self.assign_selected_slot)
+        self.btn_unassign_slot = tool("Bỏ gán", "Bỏ gán tay ở ô đã chọn, không xóa ảnh nguồn (Delete)", self.unassign_selected_slot)
+        self.btn_slot_left = tool("↶ Ô", "Xoay nội dung ô chọn 90° sang trái (X)", lambda: self.rotate_selected_slot(-90))
+        self.btn_slot_right = tool("↷ Ô", "Xoay nội dung ô chọn 90° sang phải (C)", lambda: self.rotate_selected_slot(90))
+        tools.addSpacing(8)
+        tools.addWidget(QLabel("Mọi ảnh"), alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.btn_contents_left = tool("↶ Ảnh", "Xoay nội dung mọi ô trên tờ, không xoay khổ giấy (Alt+X)", lambda: self.rotate_contents(-90))
+        self.btn_contents_right = tool("↷ Ảnh", "Xoay nội dung mọi ô trên tờ, không xoay khổ giấy (Alt+C)", lambda: self.rotate_contents(90))
+        tools.addSpacing(8)
+        tools.addWidget(QLabel("Cả tờ"), alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.btn_sheet_left = tool("↶ Tờ", "Xoay cả tờ giấy, lưới và lề 90° sang trái (Shift+X)", lambda: self.rotate_sheet(-90))
+        self.btn_sheet_right = tool("↷ Tờ", "Xoay cả tờ giấy, lưới và lề 90° sang phải (Shift+C)", lambda: self.rotate_sheet(90))
+        tools.addStretch(1)
+        workspace.addLayout(tools)
+        workspace.addWidget(self.pv_widget, 1)
+        center_lay.addLayout(workspace, 1)
+        bind_local(self.pv_widget, "Tab", "Chọn ô phôi tiếp theo", lambda: self.cycle_slot(1))
+        bind_local(self.pv_widget, "Shift+Tab", "Chọn ô phôi trước", lambda: self.cycle_slot(-1))
+        bind_local(self.pv_widget, "Delete", "Bỏ gán tay ô chọn", self.unassign_selected_slot)
         nav_bar = QHBoxLayout()
         btn_prev_s = QPushButton("◀ Tờ trước")
         btn_prev_s.setToolTip("Tờ trước (A / Page Up)")
@@ -361,10 +383,11 @@ class SlotGridTabWidget(QWidget):
         self.lbl_grid_info.setWordWrap(True)
 
         center_lay.addWidget(self.lbl_grid_info)
-        center_hint = QLabel("Nhấp ô trống để gán ảnh · Nhấp ô có ảnh để xoay ±90°")
-        center_hint.setWordWrap(True)
-        center_hint.setStyleSheet("font-size: 11px;")
-        center_lay.addWidget(center_hint)
+        self.center_hint = QLabel("Nhấp ô để chọn · dùng thanh công cụ để thao tác · Tab đổi ô")
+        self.center_hint.setWordWrap(True)
+        self.center_hint.setStyleSheet("font-size: 11px;")
+        center_lay.addWidget(self.center_hint)
+        self._update_preview_tools()
         splitter.addWidget(center)
 
         # RIGHT: paper/grid/output/print settings and primary actions.
@@ -421,7 +444,6 @@ class SlotGridTabWidget(QWidget):
         add_line(gs, 0, 0, "Rộng phôi", "slot_w", s_def.slot_w, 68)
         add_line(gs, 0, 2, "Cao phôi", "slot_h", s_def.slot_h, 68)
         add_combo(gs, 1, 0, "Đơn vị", "slot_unit", ["cm", "mm", "px"], s_def.slot_unit, 68)
-        add_line(gs, 1, 2, "Lề mép", "margin", s_def.margin, 68)
         add_line(gs, 2, 0, "Số phôi", "count", s_def.count, 68)
         add_line(gs, 2, 2, "Số cột", "cols", s_def.cols, 68)
         add_line(gs, 3, 0, "Khe ngang", "gap_x", s_def.gap_x, 68)
@@ -434,13 +456,31 @@ class SlotGridTabWidget(QWidget):
         btn_max = QPushButton("Xếp tối đa theo khổ giấy")
         btn_max.clicked.connect(self.fill_max)
         gs.addWidget(btn_max, 5, 0, 1, 4)
+        # Separate the four paper edges from the gaps between photo slots.
+        grp_margin = QGroupBox()
+        gm = QGridLayout(grp_margin)
+        for row, column, label, key in (
+            (0, 0, "Trái", "margin_left"), (0, 2, "Phải", "margin_right"),
+            (1, 0, "Trên", "margin_top"), (1, 2, "Dưới", "margin_bottom"),
+        ):
+            field = add_line(gm, row, column, label, key, s_def.margin, 68)
+            field.setToolTip("Lề tối thiểu cạnh " + label.lower() + " của khổ giấy gốc · cùng đơn vị phôi")
+        self.btn_equal_margins = QPushButton("Đều 4 cạnh theo Trái")
+        self.btn_equal_margins.setToolTip("Sao chép lề trái sang ba cạnh còn lại; không khóa các ô")
+        self.btn_equal_margins.clicked.connect(self.equal_margins)
+        gm.addWidget(self.btn_equal_margins, 2, 0, 1, 4)
+        self.margin_section = section(settings_lay, "margins", "Lề giấy · cm", grp_margin, True)
+        self.margin_section.setToolTip("Lề theo khổ giấy gốc. Xoay cả tờ sẽ xoay các lề. "
+                                       "Phần giấy dư vẫn nằm ở phải/dưới theo bố trí hiện tại.")
+        self.inputs["slot_unit"].currentTextChanged.connect(
+            lambda unit: self.margin_section.setText("Lề giấy · " + unit))
         section(settings_lay, "grid", "Kích thước và bố trí phôi", grp_grid, True)
 
         def unit_step(unit_key, cm, mm=1):
             return lambda: {"cm": cm, "mm": mm}.get(self._get_val(unit_key), 1)
         for key in ("cv_w", "cv_h"):
             NumberSpin(self.inputs[key], unit_step("cv_unit", 0.5), 0)
-        for key in ("slot_w", "slot_h", "margin", "gap_x", "gap_y"):
+        for key in ("slot_w", "slot_h", "margin_left", "margin_top", "margin_right", "margin_bottom", "gap_x", "gap_y"):
             NumberSpin(self.inputs[key], unit_step("slot_unit", 0.1), 0)
         NumberSpin(self.inputs["dpi"], 50, 10, 2400)
         NumberSpin(self.inputs["count"], 1, 1, 999)
@@ -538,6 +578,20 @@ class SlotGridTabWidget(QWidget):
         if isinstance(win, QMainWindow):
             win.statusBar().showMessage(msg)
 
+    def equal_margins(self):
+        value = self._get_val("margin_left")
+        try:
+            # Validate before changing independent values.
+            left = num(value)
+            if not math.isfinite(left) or left < 0:
+                raise ValueError("Lề phải là số hữu hạn, không âm.")
+        except ValueError as exc:
+            self._emit_status(str(exc))
+            return
+        for edge in ("top", "right", "bottom"):
+            self._set_val("margin_" + edge, value)
+        self.redraw()
+
     def settings(self) -> Settings:
         s = Settings(
             slot_w=num(self._get_val("slot_w")),
@@ -545,7 +599,11 @@ class SlotGridTabWidget(QWidget):
             slot_unit=self._get_val("slot_unit"),
             count=int(num(self._get_val("count"))),
             cols=int(num(self._get_val("cols"))),
-            margin=num(self._get_val("margin")),
+            margin=num(self._get_val("margin_left")),
+            margin_left=num(self._get_val("margin_left")),
+            margin_top=num(self._get_val("margin_top")),
+            margin_right=num(self._get_val("margin_right")),
+            margin_bottom=num(self._get_val("margin_bottom")),
             gap_x=num(self._get_val("gap_x")),
             gap_y=num(self._get_val("gap_y")),
             fit=self._get_val("fit"),
@@ -592,7 +650,8 @@ class SlotGridTabWidget(QWidget):
             cw, ch = canvas_px(s)
             cols, rows = max_slots(cw, ch, g)
             if cols < 1 or rows < 1:
-                self._emit_status(f"Phôi ({g.slot_w}x{g.slot_h}px) lớn hơn vùng canvas ({cw}x{ch}px).")
+                ml, mt, mr, mb = g.margins()
+                self._emit_status(f"Không đủ vùng xếp phôi sau khi trừ lề ({max(0,cw-ml-mr)}×{max(0,ch-mt-mb)}px).")
                 return
             self._set_val("cols", str(cols))
             self._set_val("count", str(cols * rows))
@@ -637,81 +696,140 @@ class SlotGridTabWidget(QWidget):
                 total_bytes -= old_im.width * old_im.height * len(old_im.getbands())
         return result
 
-    def on_slot_clicked(self, slot_idx: int, delta_deg: int):
+    def _update_preview_tools(self, _index=None):
+        index = self.pv_widget.selected_slot
+        has_page = self.pv_widget._pixmap is not None
+        active = has_page and not self.working
+        selected = active and 0 <= index < len(self.pv_widget._slot_boxes)
+        self.btn_assign_slot.setEnabled(selected)
+        self.btn_unassign_slot.setEnabled(selected and (self.pv_idx,index) in self.custom_slots)
+        self.btn_slot_left.setEnabled(selected and self.pv_widget.has_image(index))
+        self.btn_slot_right.setEnabled(selected and self.pv_widget.has_image(index))
+        for button in (self.btn_contents_left, self.btn_contents_right, self.btn_sheet_left, self.btn_sheet_right):
+            button.setEnabled(active)
+        if hasattr(self, "center_hint"):
+            self.center_hint.setText(
+                "Đang xuất phôi · chờ hoặc Esc để hủy" if self.working else
+                f"Ô {index+1} đã chọn · thao tác bằng công cụ bên trái" if selected
+                else "Nhấp ô để chọn · dùng thanh công cụ để thao tác · Tab đổi ô")
+
+    def cycle_slot(self, delta):
+        n = len(self.pv_widget._slot_boxes)
+        if n:
+            i = self.pv_widget.selected_slot
+            self.pv_widget.select_slot((i+delta) % n if i >= 0 else (0 if delta > 0 else n-1))
+
+    def _can_edit_preview(self):
+        if self.working:
+            self._emit_status("Đang xuất phôi. Chờ hoàn tất hoặc nhấn Esc để hủy.")
+            return False
+        # Do not edit slot coordinates from a stale preview while a form
+        # change or source replacement is waiting in the redraw timer.
+        if self._redraw_timer.isActive():
+            self._redraw_timer.stop()
+            self.redraw()
+        if self.pv_widget._pixmap is None:
+            self._emit_status("Chưa có tờ xem trước hợp lệ.")
+            return False
+        return True
+
+    def rotate_selected_slot(self, delta_deg: int):
+        if not self._can_edit_preview():
+            return
+        slot_idx = self.pv_widget.selected_slot
+        if not self.pv_widget.has_image(slot_idx):
+            self._emit_status("Chọn ô có ảnh trước khi xoay.")
+            return
         key = (self.pv_idx, slot_idx)
-        cur_deg = self.slot_rotations.get(key, 0)
-        new_deg = (cur_deg + delta_deg) % 360
-        if new_deg == 0:
-            self.slot_rotations.pop(key, None)
-        else:
+        new_deg = (self.slot_rotations.get(key, 0) + delta_deg) % 360
+        if new_deg:
             self.slot_rotations[key] = new_deg
+        else:
+            self.slot_rotations.pop(key, None)
         self._emit_status(f"Tờ {self.pv_idx + 1} · Ô phôi #{slot_idx + 1}: xoay {new_deg}°")
         self.redraw()
+        self.pv_widget.setFocus()
 
-    def on_empty_canvas_clicked(self, ctrl_held: bool, delta_deg: int):
-        if ctrl_held:
-            new_layout_deg = (self.sheet_rotations.get(self.pv_idx, 0) + delta_deg) % 360
-            if new_layout_deg == 0:
-                self.sheet_rotations.pop(self.pv_idx, None)
-            else:
-                self.sheet_rotations[self.pv_idx] = new_layout_deg
-            self._emit_status(
-                f"Tờ {self.pv_idx + 1}: Ctrl+click -> cả phôi và layout xoay {delta_deg:+d}° (layout {new_layout_deg}°)"
-            )
+    def rotate_sheet(self, delta_deg: int):
+        if not self._can_edit_preview():
+            return
+        new_deg = (self.sheet_rotations.get(self.pv_idx, 0) + delta_deg) % 360
+        if new_deg:
+            self.sheet_rotations[self.pv_idx] = new_deg
         else:
-            try:
-                total_slots = make_grid(self.settings()).count
-            except ValueError as exc:
-                self._emit_status(str(exc))
-                return
-            for slot_i in range(total_slots):
-                key = (self.pv_idx, slot_i)
-                new_deg = (self.slot_rotations.get(key, 0) + delta_deg) % 360
-                if new_deg:
-                    self.slot_rotations[key] = new_deg
-                else:
-                    self.slot_rotations.pop(key, None)
-            self._emit_status(
-                f"Tờ {self.pv_idx + 1}: click vùng trống -> xoay nội dung toàn bộ phôi {delta_deg:+d}°"
-            )
+            self.sheet_rotations.pop(self.pv_idx, None)
+        self._emit_status(f"Tờ {self.pv_idx + 1}: xoay cả giấy và lưới {new_deg}°")
         self.redraw()
+        self.pv_widget.setFocus()
+
+    def rotate_contents(self, delta_deg: int):
+        if not self._can_edit_preview():
+            return
+        try:
+            total_slots = make_grid(self.settings()).count
+        except ValueError as exc:
+            self._emit_status(str(exc))
+            return
+        for slot_i in range(total_slots):
+            key = (self.pv_idx, slot_i)
+            new_deg = (self.slot_rotations.get(key, 0) + delta_deg) % 360
+            if new_deg:
+                self.slot_rotations[key] = new_deg
+            else:
+                self.slot_rotations.pop(key, None)
+        self._emit_status(f"Tờ {self.pv_idx + 1}: xoay nội dung mọi ô {delta_deg:+d}°")
+        self.redraw()
+        self.pv_widget.setFocus()
 
     def _pick_image_for_slot(self) -> Optional[Path]:
-        sel_rows = self.list_widget.selectedIndexes()
-        if sel_rows:
-            r = sel_rows[0].row()
-            if 0 <= r < len(self.images):
-                return self.images[r]
+        rows = self.list_widget.rows()
+        if len(rows) == 1 and 0 <= rows[0] < len(self.images):
+            return self.images[rows[0]]
+        if rows or len(self.images) > 1:
+            self._emit_status("Hãy chọn đúng một ảnh nguồn rồi bấm Gán ô.")
+            return None
         if self.images:
-            return self.images[0]
-        fs, _ = QFileDialog.getOpenFileNames(
-            self, "Chọn ảnh đặt vào ô phôi", "", "Ảnh (*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp)"
-        )
-        if fs:
-            ordered = sorted((Path(f) for f in fs), key=lambda p: natural_key(p.name))
-            self.images = ordered
-            self._refresh_list_widget()
-            return ordered[0]
+            return self.images[0]  # only one unambiguous source
+        self._emit_status("Hãy mở ảnh nguồn trước khi gán vào ô.")
         return None
 
-    def on_empty_slot_clicked(self, slot_idx: int):
+    def assign_selected_slot(self):
+        if not self._can_edit_preview():
+            return
+        slot_idx = self.pv_widget.selected_slot
+        if not 0 <= slot_idx < len(self.pv_widget._slot_boxes):
+            self._emit_status("Chọn ô phôi cần gán ảnh.")
+            return
         chosen = self._pick_image_for_slot()
         if chosen is None:
-            self._emit_status("Chưa có ảnh để gán vào ô phôi.")
             return
         self.custom_slots[(self.pv_idx, slot_idx)] = chosen
         self._emit_status(f"Tờ {self.pv_idx + 1} · Ô phôi #{slot_idx + 1}: đã gán '{chosen.name}'")
         self.redraw()
+        self.pv_widget.setFocus()
+
+    def unassign_selected_slot(self):
+        if not self._can_edit_preview():
+            return
+        key = (self.pv_idx, self.pv_widget.selected_slot)
+        if key not in self.custom_slots:
+            self._emit_status("Ô chọn chưa có ảnh gán tay.")
+            return
+        self.custom_slots.pop(key)
+        self._emit_status(f"Đã bỏ gán tay ô {key[1]+1}. Ảnh nguồn vẫn giữ nguyên.")
+        self.redraw()
+        self.pv_widget.setFocus()
+
+    def cancel_preview_or_export(self):
+        self.cancel_event.set()
+        if not self.working:
+            self.list_widget.cancel_move()
+            self.pv_widget.select_slot(-1)
 
     def clear_custom_slots(self):
         self.custom_slots.clear()
         self._emit_status("Đã xóa toàn bộ ảnh gán tay vào ô phôi.")
         self.redraw()
-
-    def on_slot_hovered(self, slot_idx: int):
-        if slot_idx != self._hovered_slot:
-            self._hovered_slot = slot_idx
-            self.redraw()
 
     def reset_slot_rotations(self):
         self.slot_rotations.clear()
@@ -748,7 +866,7 @@ class SlotGridTabWidget(QWidget):
             self.pv_idx = len(base_sheets) + self.extra_blank_sheets - 1
         except Exception:
             pass
-        self._emit_status(f"Đã thêm 1 tờ (tổng tờ thêm tay: {self.extra_blank_sheets}) — click ô trống để gán ảnh hoặc kéo dài vòng lặp.")
+        self._emit_status(f"Đã thêm 1 tờ (tổng tờ thêm tay: {self.extra_blank_sheets}) — chọn ô rồi bấm Gán ô hoặc kéo dài vòng lặp.")
         self.redraw()
 
     def remove_blank_sheet(self):
@@ -771,17 +889,21 @@ class SlotGridTabWidget(QWidget):
             for _ in range(max(0, self.extra_blank_sheets)):
                 sheets.append([])
 
-        max_custom_sheet = max((sh for sh, _ in self.custom_slots.keys()), default=-1)
+        # Assignments to slots outside a smaller current grid are retained but
+        # do not spill onto the printed sheet. They return if the grid grows.
+        active_custom = {(sh, sl): p for (sh, sl), p in self.custom_slots.items()
+                         if sh >= 0 and 0 <= sl < g.count}
+        max_custom_sheet = max((sh for sh, _ in active_custom), default=-1)
         while len(sheets) <= max_custom_sheet:
             sheets.append([])
 
         for sheet_i, row in enumerate(sheets):
-            max_custom_slot = max((sl for sh, sl in self.custom_slots.keys() if sh == sheet_i), default=-1)
-            target_len = max(len(row), max_custom_slot + 1)
-            padded: list[Optional[Path]] = list(row) + [None] * max(0, target_len - len(row))
+            max_custom_slot = max((sl for sh, sl in active_custom if sh == sheet_i), default=-1)
+            target_len = min(g.count, max(len(row), max_custom_slot + 1))
+            padded: list[Optional[Path]] = list(row[:target_len]) + [None] * max(0, target_len - len(row))
             for slot_i in range(target_len):
-                if (sheet_i, slot_i) in self.custom_slots:
-                    padded[slot_i] = self.custom_slots[(sheet_i, slot_i)]
+                if (sheet_i, slot_i) in active_custom:
+                    padded[slot_i] = active_custom[(sheet_i, slot_i)]
             sheets[sheet_i] = padded
         return sheets
 
@@ -797,6 +919,7 @@ class SlotGridTabWidget(QWidget):
         except ValueError as e:
             self.pv_widget.set_error(str(e))
             self.lbl_sheet_num.setText("")
+            self._update_preview_tools()
             return
 
         sheets, err = [], ""
@@ -806,6 +929,9 @@ class SlotGridTabWidget(QWidget):
             err = f" | {e}"
 
         self.pv_idx = max(0, min(self.pv_idx, len(sheets) - 1)) if sheets else 0
+        if self._selection_sheet != self.pv_idx:
+            self.pv_widget.select_slot(-1)
+            self._selection_sheet = self.pv_idx
         paths = sheets[self.pv_idx] if sheets else []
 
         W = max(80, self.pv_widget.width() - 16)
@@ -820,12 +946,12 @@ class SlotGridTabWidget(QWidget):
             paths, g, cw, ch, sc, s.fit, s.bg, page_of, self.thumb,
             rot_fn=lambda slot_i, _p: self.slot_rotations.get((sheet_idx, slot_i), 0),
             auto_rotate=s.auto_rotate,
-            hovered_slot=self._hovered_slot,
             layout_rot_deg=layout_deg,
         )
         pm = pil_to_qpixmap(prev)
         has_flags = [i < len(paths) and paths[i] is not None for i in range(g.count)]
         self.pv_widget.set_preview(pm, slot_boxes, has_flags)
+        self._update_preview_tools()
 
         self.lbl_sheet_num.setText(f"Tờ {self.pv_idx + 1}/{len(sheets)}" if sheets else "Chưa có ảnh")
         gw, gh = g.extent()
@@ -834,13 +960,21 @@ class SlotGridTabWidget(QWidget):
         cols, rows = (g.rows, g.cols) if sideways else (g.cols, g.rows)
         if sideways:
             gw, gh = gh, gw
-        self.lbl_grid_info.setText(f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · lưới {cols}x{rows} cần {gw}x{gh}px{warn}{note}{err}")
+        self.margin_section.setText("Lề giấy · " + s.slot_unit)
+        # Report actual gap between paper and outermost slot (not image pixels).
+        # This includes unused room on right/bottom, and follows sheet rotation.
+        mul = {"cm": 2.54 / s.dpi, "mm": 25.4 / s.dpi, "px": 1}[s.slot_unit]
+        left, top, right, bottom = [round(v * mul, 2) for v in g.clearances(cw, ch, layout_deg)]
+        self.lbl_grid_info.setText(
+            f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · lưới {cols}x{rows} cần {gw}x{gh}px{warn}{note}{err}\n"
+            f"Lề tới khung ({s.slot_unit}): Trái {left:g} · Phải {right:g} · Trên {top:g} · Dưới {bottom:g}")
 
     def _refresh_list_widget(self):
         self._orders.clear()
         self.list_widget.populate(self.images)
 
     def clear_images(self):
+        self.pv_widget.select_slot(-1)
         self.images = []
         self.slot_rotations.clear()
         self.sheet_rotations.clear()
@@ -863,6 +997,7 @@ class SlotGridTabWidget(QWidget):
                     self.images.append(p)
                     seen.add(key)
         else:
+            self.pv_widget.select_slot(-1)
             self.images = incoming
             self.sheet_rotations.clear()
             self.slot_rotations.clear()
@@ -1022,6 +1157,16 @@ class SlotGridTabWidget(QWidget):
         if not isinstance(data, dict) or not data:
             return
         old = {k: self._get_val(k) for k in self.inputs}
+        old_rotate = self.chk_auto_rotate.isChecked()
+        # Migrate old uniform-margin presets without rewriting saved files.
+        # Missing or null individual edges inherit the preset's uniform margin.
+        data = dict(data)
+        edges = ("margin_left", "margin_top", "margin_right", "margin_bottom")
+        if "margin" in data or any(k in data for k in edges):
+            uniform = data.get("margin", Settings().margin)
+            for key in edges:
+                if data.get(key) is None:
+                    data[key] = uniform
         try:
             for k, v in data.items():
                 if k in self.inputs:
@@ -1032,6 +1177,7 @@ class SlotGridTabWidget(QWidget):
         except Exception as exc:
             for k, v in old.items():
                 self._set_val(k, v)
+            self.chk_auto_rotate.setChecked(old_rotate)
             self._emit_status(f"Preset không hợp lệ: {exc}")
             return
         self.ed_preset_name.setText(name)
@@ -1104,6 +1250,7 @@ class SlotGridTabWidget(QWidget):
 
         self.prog_bar.show()
         self.working = True
+        self._update_preview_tools()
         self.last_saved = []
         self._print_after = print_after
         self.cancel_event.clear()
@@ -1152,6 +1299,7 @@ class SlotGridTabWidget(QWidget):
 
     def on_worker_finished(self, saved: list, cancelled: bool, err: str):
         self.working = False
+        self._update_preview_tools()
         self.prog_bar.hide()
         self.btn_export.setEnabled(True)
         self.btn_export_print.setEnabled(True)

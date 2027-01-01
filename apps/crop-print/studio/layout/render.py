@@ -275,9 +275,14 @@ def compose_preview(
             d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(216, 230, 243))
         outline_col = (250, 204, 21) if (i == hovered_slot and p_item is not None) else ((56, 189, 248) if i == hovered_slot else (112, 144, 172))
         d.rectangle([x0, y0, x1 - 1, y1 - 1], outline=outline_col, width=2 if i == hovered_slot else 1)
-        if label and w > 16 and h > 11:
-            d.rectangle([x0, y0, x0 + len(label) * 6 + 3, y0 + 10], fill=(15, 23, 42))
-            d.text((x0 + 2, y0 - 1), label, fill=(255, 255, 255))
+        if label:
+            # Annotation must stay inside its slot, never spill into the
+            # paper margins or adjacent gap when the preview is small.
+            tx0, ty0, tx1, ty1 = d.textbbox((0, 0), label)
+            text_w, text_h = tx1 - tx0, ty1 - ty0
+            if w >= text_w + 4 and h >= text_h + 3:
+                d.rectangle([x0, y0, x0 + text_w + 3, y0 + text_h + 2], fill=(15, 23, 42))
+                d.text((x0 + 2 - tx0, y0 + 1 - ty0), label, fill=(255, 255, 255))
 
     prev = rotate_layout(prev, layout_rot_deg)
     slot_boxes = [rotate_box(box, pw, ph, layout_rot_deg) for box in slot_boxes]

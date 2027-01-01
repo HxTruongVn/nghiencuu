@@ -77,15 +77,24 @@ class Settings:
     arrange_mode: str = MODE_SEQUENCE
     fmt: str = "PNG"
     quality: int = 95
+    # Keep margin as the legacy uniform fallback for old presets and callers.
+    margin_left: float | None = None
+    margin_top: float | None = None
+    margin_right: float | None = None
+    margin_bottom: float | None = None
+
+    def margins(self) -> tuple[float, float, float, float]:
+        return tuple(self.margin if v is None else v for v in (
+            self.margin_left, self.margin_top, self.margin_right, self.margin_bottom))
 
 
 def validate_settings(s: Settings) -> None:
-    numeric_values = (s.slot_w, s.slot_h, s.margin, s.gap_x, s.gap_y, s.cv_w, s.cv_h)
+    numeric_values = (s.slot_w, s.slot_h, s.margin, *s.margins(), s.gap_x, s.gap_y, s.cv_w, s.cv_h)
     if not all(math.isfinite(float(value)) for value in numeric_values):
         raise ValueError("Các kích thước phải là số hữu hạn.")
     if min(s.slot_w, s.slot_h, s.cv_w, s.cv_h) <= 0:
         raise ValueError("Kích thước phôi và canvas phải lớn hơn 0.")
-    if min(s.margin, s.gap_x, s.gap_y) < 0:
+    if min(s.margin, *s.margins(), s.gap_x, s.gap_y) < 0:
         raise ValueError("Lề và khoảng cách không được âm.")
     if not 1 <= int(s.count) <= 10000:
         raise ValueError("Số lượng phôi phải nằm trong khoảng 1–10000.")
@@ -135,6 +144,14 @@ class Grid:
     margin: int
     gap_x: int
     gap_y: int
+    margin_left: int | None = None
+    margin_top: int | None = None
+    margin_right: int | None = None
+    margin_bottom: int | None = None
+
+    def margins(self) -> tuple[int, int, int, int]:
+        return tuple(self.margin if v is None else v for v in (
+            self.margin_left, self.margin_top, self.margin_right, self.margin_bottom))
 
     @property
     def rows(self) -> int:
@@ -142,28 +159,46 @@ class Grid:
 
     def rect(self, i: int):
         col, row = i % self.cols, i // self.cols
-        left = self.margin + col * (self.slot_w + self.gap_x)
-        top = self.margin + row * (self.slot_h + self.gap_y)
+        ml, mt, _, _ = self.margins()
+        left = ml + col * (self.slot_w + self.gap_x)
+        top = mt + row * (self.slot_h + self.gap_y)
         return left, top, left + self.slot_w, top + self.slot_h
 
     def extent(self):
         cols = min(self.cols, self.count)
-        w = self.margin * 2 + cols * self.slot_w + (cols - 1) * self.gap_x
-        h = self.margin * 2 + self.rows * self.slot_h + (self.rows - 1) * self.gap_y
+        ml, mt, mr, mb = self.margins()
+        w = ml + mr + cols * self.slot_w + (cols - 1) * self.gap_x
+        h = mt + mb + self.rows * self.slot_h + (self.rows - 1) * self.gap_y
         return w, h
+
+    def clearances(self, cw: int, ch: int, degrees: int = 0):
+        """Actual paper-to-grid clearances, including surplus space; L,T,R,B.
+        Whole-sheet rotation is clockwise and rotates the clearances with it.
+        """
+        ml, mt, mr, mb = self.margins()
+        w, h = self.extent()
+        left, top, right, bottom = ml, mt, cw - (w - mr), ch - (h - mb)
+        for _ in range((int(degrees) % 360) // 90):
+            left, top, right, bottom = bottom, left, top, right
+        return left, top, right, bottom
 
 
 def make_grid(s: Settings) -> Grid:
     validate_settings(s)
     d, u = s.dpi, s.slot_unit
+    sw, sh = to_px(s.slot_w, u, d), to_px(s.slot_h, u, d)
+    if min(sw, sh) < 1:
+        raise ValueError("Kích thước phôi nhỏ hơn 1 pixel ở DPI hiện tại.")
+    ml, mt, mr, mb = (to_px(v, u, d) for v in s.margins())
     return Grid(
-        to_px(s.slot_w, u, d),
-        to_px(s.slot_h, u, d),
+        sw,
+        sh,
         s.cols,
         s.count,
         to_px(s.margin, u, d),
         to_px(s.gap_x, u, d),
         to_px(s.gap_y, u, d),
+        margin_left=ml, margin_top=mt, margin_right=mr, margin_bottom=mb,
     )
 
 
@@ -178,9 +213,10 @@ def canvas_px(s: Settings):
 
 
 def max_slots(cw: int, ch: int, g: Grid):
-    cols = (cw - 2 * g.margin + g.gap_x) // (g.slot_w + g.gap_x)
-    rows = (ch - 2 * g.margin + g.gap_y) // (g.slot_h + g.gap_y)
-    return int(cols), int(rows)
+    ml, mt, mr, mb = g.margins()
+    cols = (cw - ml - mr + g.gap_x) // (g.slot_w + g.gap_x)
+    rows = (ch - mt - mb + g.gap_y) // (g.slot_h + g.gap_y)
+    return max(0, int(cols)), max(0, int(rows))
 
 
 def list_images(folder: str):

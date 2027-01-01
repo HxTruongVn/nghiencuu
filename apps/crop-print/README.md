@@ -26,6 +26,10 @@ Chọn **Cắt ảnh** hoặc **Xếp phôi** ở đầu cửa sổ. Bên trái 
 
 Nhấp đúp **Lưu vào** để chọn thư mục của tab đang dùng. Khi mở nguồn mới bằng nút hoặc kéo thả ở tab Cắt ảnh, mặc định là thư mục `cropped` cạnh ảnh nguồn. Kiểm tra lại đường dẫn trước khi xuất. Xếp phôi dùng thư mục riêng.
 
+Trong **Xếp phôi**, chuột trái chỉ chọn ô phôi; chuột phải, Ctrl+click và click vùng giấy trống không tự xoay/gán gì. Thanh công cụ dọc cạnh bản xem trước gồm Gán ô/Bỏ gán tay, Xoay ô đã chọn (X/C), Xoay nội dung mọi ô (Alt+X/C), Xoay cả tờ giấy (Shift+X/C). Tab/Shift+Tab chuyển ô khi focus vùng xem trước, T gán ảnh nguồn đã chọn, Delete chỉ bỏ gán tay ô đang chọn. Bỏ gán không xóa ảnh nguồn. Esc bỏ chọn hoặc hủy xuất đang chạy.
+
+Trong **Xếp phôi → Lề giấy**, nhập riêng **Trái / Phải / Trên / Dưới**, cùng đơn vị với kích thước phôi. Nút **Đều 4 cạnh theo Trái** sao chép giá trị lề trái sang ba cạnh còn lại, nhưng vẫn cho sửa từng ô. Lề giấy không phải khe giữa các phôi: lưới bắt đầu ở trái/trên; phải/dưới là phần giấy tối thiểu chừa lại. Nếu lưới không dùng hết tờ, phần dư vẫn ở phải/dưới. Xem dòng **Lề tới khung** dưới bản xem trước để thấy lề thực tế, kể cả sau khi xoay cả tờ. Preset cũ có một giá trị lề được nạp thành bốn cạnh bằng nhau. Preview, Xếp tối đa, lưới mẫu và ảnh xuất dùng cùng một phép tính.
+
 Nhấn **F1** để xem phím theo tab, **Esc** để dừng tác vụ trong tab đó. Có thể bỏ chọn **Hiển thị → Thanh trạng thái**. Ứng dụng ghi nhớ lựa chọn và vẫn hiện thông báo mới trong 5 giây.
 
 ## PySide6 và ứng dụng ngoài
@@ -132,7 +136,7 @@ Nhấn **F6**, rồi **Tab** / **Shift+Tab** để duyệt các khung, kể cả
 
 ## Xoay tờ trong Xếp phôi
 
-Giữ Ctrl và nhấp trái vào nền giữa các ô để xoay cả tờ 90° theo chiều kim đồng hồ. Ctrl và nhấp phải để xoay ngược. Số phôi đi theo ảnh để vẫn xác định đúng ô gốc. Nhấp không giữ Ctrl vào nền để xoay nội dung các ô. Xuất lưới mẫu dùng chiều xoay của tờ đang xem.
+Dùng hai nút **↶ Tờ / ↷ Tờ** để xoay cả tờ giấy 90° (Shift+X/C). Nút **↶ Ảnh / ↷ Ảnh** chỉ xoay nội dung các ô (Alt+X/C). Số phôi đi theo ảnh để vẫn xác định đúng ô gốc. Không còn thao tác Ctrl+click hoặc nhấp vào nền để xoay. Xuất lưới mẫu dùng chiều xoay của tờ đang xem.
 
 Kiểm tra bằng python -m pytest tests/test_layout_rotation.py -q. Đã thử Qt offscreen trên Linux.
 

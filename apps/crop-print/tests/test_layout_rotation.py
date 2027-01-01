@@ -30,8 +30,7 @@ def test_positions(tmp_path,angle,size):
     ox=(widget.width()-preview.width)//2
     oy=(widget.height()-preview.height)//2
     hits=[]
-    widget.slotClicked.connect(lambda i,d:hits.append(i))
-    widget.emptySlotClicked.connect(hits.append)
+    widget.selectionChanged.connect(hits.append)
     for i,(x,y,r,b) in enumerate(boxes):
         center=((x+r)//2,(y+b)//2)
         assert template.getpixel(center)==(220,38,38)
@@ -61,7 +60,7 @@ def test_full_turn(tmp_path,monkeypatch):
     tab.redraw()
     initial=tab.pv_widget._slot_boxes.copy()
     for angle in [90,180,270,0]:
-        QTest.mouseClick(tab.pv_widget,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.ControlModifier,QPoint(3,3))
+        tab.btn_sheet_right.click()
         assert tab.sheet_rotations.get(0,0)==angle
         assert tab.sheet_rotations[1]==180
         assert tab.slot_rotations=={(0,0):90}

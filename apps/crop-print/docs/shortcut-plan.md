@@ -12,10 +12,10 @@ Trạng thái: triển khai bước đầu (phân vùng bàn phím và tìm lệ
 ## Bước đã triển khai
 
 - F1 đọc menu và phím của vùng ảnh đang có thật; Ctrl+K tìm lệnh theo tên hoặc phím, gồm menu và nút đang hiển thị. Không gán một phím riêng vào mọi nút. Mở nhóm bị thu gọn trước khi tìm điều khiển bên trong. Lệnh vô hiệu hóa không được thực hiện.
-- F6 đưa focus đến vùng ảnh/tờ in. F8 chỉ quản lý phím đơn trong app. Tab/Shift+Tab và mũi tên nhích góc chỉ nhận ở canvas Cắt ảnh; Tab ngoài canvas đi theo thứ tự widget. Không dùng Space để xuất ảnh; Enter chỉ xuất từ canvas. F2/Ctrl+R/Ctrl+S thực hiện tác vụ chính của tab. F7 thanh trạng thái, F9 khôi phục bố cục, Ctrl+L chọn thư mục lưu.
+- F6 đưa focus đến vùng ảnh/tờ in. F8 chỉ quản lý phím đơn trong app. Tab/Shift+Tab đổi khung hoặc ô phôi khi focus vùng ảnh/tờ in; mũi tên nhích góc chỉ nhận ở canvas Cắt ảnh. Tab ngoài canvas đi theo thứ tự widget. Không dùng Space để xuất ảnh; Enter chỉ xuất từ canvas. F2/Ctrl+R/Ctrl+S thực hiện tác vụ chính của tab. F7 thanh trạng thái, F9 khôi phục bố cục, Ctrl+L chọn thư mục lưu.
 - Cắt ảnh: V/B ở tab Cắt ảnh; Delete và 1–6 thao tác khung khi ở canvas; Y tìm sâu hoặc quay lại kết quả ban đầu, N tách tài liệu nếu nút có sẵn, M ảnh đã cắt, H phân tích (đóng/mở); Ctrl+T sang Xếp phôi, Ctrl+Shift+R mở để cắt lại.
-- Xếp phôi: A/D hoặc Page Up/Down chuyển **tờ** (giữ hành vi hiện có); Ctrl+I/Ctrl+Shift+I thêm nguồn, S/W lọc ảnh chọn/tất cả, Ctrl+Up/Down đổi thứ tự, Z/Ctrl+Z hoàn tác, Shift+X/C xoay cả tờ, Ctrl+Shift+G xuất lưới mẫu. Ctrl+P in tờ vừa xuất, Ctrl+Shift+P xuất và in; F2 chỉ xuất, không in.
-- Chưa gán các phím đề xuất cho chức năng chưa có, như redo, duyệt/chọn ô phôi bằng phím hoặc so sánh hình. F1 là nguồn thông tin thực tế.
+- Xếp phôi: A/D hoặc Page Up/Down chuyển **tờ**; Tab/Shift+Tab chọn ô trong vùng xem trước; T gán ảnh nguồn, Delete bỏ gán tay ô chọn (không xóa nguồn); X/C xoay ô đã chọn, Alt+X/C xoay nội dung mọi ô, Shift+X/C xoay cả tờ. Nhấp chuột chỉ chọn ô, không tự xoay hoặc gán. Ctrl+I/Ctrl+Shift+I thêm nguồn, S/W lọc ảnh chọn/tất cả, Ctrl+Up/Down đổi thứ tự, Z/Ctrl+Z hoàn tác, Ctrl+Shift+G xuất lưới mẫu. Ctrl+P in tờ vừa xuất, Ctrl+Shift+P xuất và in; F2 chỉ xuất, không in.
+- Chưa gán các phím đề xuất cho chức năng chưa có, như redo hoặc so sánh hình. F1 là nguồn thông tin thực tế.
 
 ### Kiểm thử chấp nhận trên Windows
 
