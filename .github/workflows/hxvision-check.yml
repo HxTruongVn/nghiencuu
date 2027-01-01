@@ -34,6 +34,7 @@ jobs:
           git grep -nE 'from studio.detect.models|models\.(REGISTRY|DOCUMENT_MODELS|session|attach|segment|active|extra|_isnet_net)' -- '*.py' | head -100
           python -m pytest -q --tb=short
           python package_windows.py 0.0.1
+          unzip -l dist/CropPrint-v0.0.1-win64.zip | grep -E "hxvision.md|vision/|trial.py"
       - name: Compare OpenCV with 5643def
         run: |
           (cd ../../baseline/apps/crop-print && python -m tools.benchmark --model opencv --output /tmp/old.json)

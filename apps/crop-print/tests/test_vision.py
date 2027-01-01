@@ -91,7 +91,7 @@ def test_session_trials(tmp_path, monkeypatch, adapter):
     im[40:280,40:280] = 220
     cs, notes = gather_candidates(im,"Original ratio","trial")
     assert cs, notes
-    assert all(not can_auto_save(c,0) and not c.proposals for c in cs)
+    assert all(c.source == "trial" and not can_auto_save(c,0) and not c.proposals for c in cs)
     if adapter == "boxes":
         assert np.allclose(cs[0].quad[0], [80,80])
     if adapter == "corners":
@@ -123,3 +123,31 @@ def test_trial_menu(tmp_path,monkeypatch):
         tab.shutdown()
         tab.close()
         app.processEvents()
+
+
+def test_isnet_adapter_fallback(tmp_path, monkeypatch):
+    class Network:
+        def run(self, names, feeds):
+            assert names == ["output"] and feeds["input"].shape == (1,3,1024,1024)
+            return [np.ones((1,1,1024,1024),np.float32)]
+
+    def unavailable(path):
+        raise ValueError("unsupported precision")
+
+    monkeypatch.setattr(adapters,"_isnet_net",unavailable)
+    monkeypatch.setattr(adapters,"session",lambda path:Network())
+    model = read_manifest(manifest(tmp_path,adapter="isnet1024",capability="segmentation"))
+    mask = adapters.infer(np.zeros((150,300,3),np.uint8),model)
+    assert mask.shape == (150,300) and mask.min() == 255
+
+
+def test_unavailable_and_incompatible_trials(monkeypatch,tmp_path):
+    monkeypatch.setattr(models,"trial",None)
+    image = np.full((150,300,3),180,np.uint8)
+    assert not gather_candidates(image,"A4","trial")[0]
+    monkeypatch.setattr(models,"trial",read_manifest(manifest(tmp_path)))
+    def fail(*args):
+        raise RuntimeError("bad inference")
+    monkeypatch.setattr(models,"infer",fail)
+    cs,notes = gather_candidates(image,"A4","trial")
+    assert not cs and "bad inference" in notes[0]

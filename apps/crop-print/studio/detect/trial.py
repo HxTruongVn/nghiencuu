@@ -19,7 +19,11 @@ def run_trial(image, template, custom=None):
         elif image.shape[2] == 4:
             image = cv2.cvtColor(image, cv2.COLOR_BGRA2BGR)
         if model.capability == "segmentation":
-            return detect_mask(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), model, template, custom)
+            found, notes = detect_mask(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), model, template, custom)
+            for candidate in found:
+                candidate.source = "trial"
+                candidate.method = label + " · " + candidate.method
+            return found, notes
         result = models.infer(image, model)
         candidates = []
         if model.capability == "detection":

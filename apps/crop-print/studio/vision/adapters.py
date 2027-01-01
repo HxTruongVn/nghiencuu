@@ -23,17 +23,17 @@ def u2net320(rgb,path):
     prob=(raw-raw.min())/span if span>1e-6 else np.zeros_like(raw)
     return cv2.resize(np.uint8(np.clip(prob*255,0,255)),(rgb.shape[1],rgb.shape[0]),interpolation=cv2.INTER_LANCZOS4)
 
-def isnet1024(rgb,path):
+def isnet1024(rgb, path, *, load_dnn=None, load_session=None):
     """IMG.LY 1.4.5 medium. RGB in [0,255], output after sigmoid."""
     x = cv2.dnn.blobFromImage(rgb, 1/256., (1024,1024), (128,128,128), swapRB=False)
     try:
         with _isnet_lock:
-            net = _isnet_net(path)
+            net = (load_dnn or _isnet_net)(path)
             net.setInput(x)
             out = net.forward('output').copy()
     except (cv2.error,ValueError):
         # Some older OpenCV builds cannot import half precision weights.
-        out = session(path).run(['output'],{'input':x})[0]
+        out = (load_session or session)(path).run(['output'],{'input':x})[0]
     if out.shape != (1,1,1024,1024) or not np.isfinite(out).all():
         raise ValueError("Mặt nạ IS-Net không hợp lệ")
     alpha = (255*np.clip(out[0,0],0,1)).astype(np.uint8)
