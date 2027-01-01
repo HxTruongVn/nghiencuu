@@ -35,6 +35,44 @@ def _regions(mask):
     return regions
 
 
+def _screen_pair(small):
+    """Look inside a screen for two aligned, textured, card-shaped panels."""
+    gray = small if small.ndim == 2 else cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    h, w = gray.shape
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    edges = cv2.Canny(blur, 4, 12)
+    joined = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    contours, _ = cv2.findContours(joined, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    boxes = []
+    for c in sorted(contours, key=cv2.contourArea, reverse=True)[:24]:
+        area = cv2.contourArea(c)
+        if area < .045 * h * w:
+            break
+        x, y, a, b = cv2.boundingRect(c)
+        fit = area / (a * b)
+        if fit < .90 or not 1.43 <= max(a,b)/min(a,b) <= 1.73:
+            continue
+        if min(x, y, w-x-a, h-y-b) < 2 or min(a, b) < 48:
+            continue
+        inner = blur[y+b//10:y+b-b//10, x+a//10:x+a-a//10]
+        if np.mean(cv2.Canny(inner, 35, 90) > 0) < .018:
+            continue
+        q = np.float32([[x,y],[x+a-1,y],[x+a-1,y+b-1],[x,y+b-1]])
+        if any(cv2.intersectConvexConvex(q, other)[0] > 0 for other, _ in boxes):
+            continue
+        boxes.append((q, fit))
+    if len(boxes) != 2:
+        return []
+    a, b = [box[0] for box in boxes]
+    size = np.ptp(a, axis=0)
+    if np.max(np.abs(np.ptp(b, axis=0)/size - 1)) > .10:
+        return []
+    offset = np.abs(a.mean(axis=0) - b.mean(axis=0)) / size
+    if offset.min() > .10 or not 1 <= offset.max() <= 1.65:
+        return []
+    return boxes
+
+
 def separate_documents(image, source, mask=None):
     """Require distinct external contours. Never auto-save a page from a group."""
     small, scale = _resize_for_detection(image, 960)
@@ -62,6 +100,8 @@ def separate_documents(image, source, mask=None):
         edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 35, 90)
         joined = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
         regions = _regions(joined)
+    if mask is None and len(regions) < 2:
+        regions = _screen_pair(small)
     if len(regions) < 2:
         return []
     ordered = reading_order(regions)

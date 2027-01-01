@@ -24,7 +24,7 @@ Khi mở ảnh, hãy xác định **muốn in vật nào**. Một tờ A4 có ha
 
 - **Tinh chỉnh nâng cao → Tìm sâu** có ba lựa chọn. **Chỉ khi khung yếu** là mặc định. **Luôn kiểm tra** cho phép xét lại cả khung đơn có điểm cao. **Tắt · dùng kết quả gốc** giữ cách nhận diện trước khi bổ sung bước này. Lựa chọn được ghi nhớ.
 - **Tìm sâu** chạy một lần trên ảnh hiện tại, kể cả khi chế độ tự tìm sâu đang tắt. Ở Original ratio, nút này kiểm tra mép trang. Khi có tỷ lệ mục tiêu, nút kiểm tra khung theo tỷ lệ đó. Khi đã có đề xuất mới, **Trở lại kết quả ban đầu** khôi phục danh sách và ghi chú cũ trước khi chỉnh hoặc tách.
-- Khung vàng là khung đang chọn, khung phụ có nét đứt. Xem **Phân tích khung** để đọc cảnh báo và mức hỗ trợ từng cạnh. Các khung cùng mô tả một tờ là phương án thay thế. Chỉ có nút **Tách N tài liệu để duyệt** khi phần mềm xác định một nhóm riêng.
+- Khung vàng là khung đang chọn, khung phụ có nét đứt. Xem **Phân tích khung** để đọc cảnh báo và mức hỗ trợ từng cạnh. Các khung cùng mô tả một tờ là phương án thay thế. Nút **Tách N tài liệu để duyệt** xuất hiện khi có nhóm tự nhận diện hoặc nhiều khung vẽ riêng biệt.
 - Bấm nút tách trước khi lưu nếu cần tất cả các mặt. Mỗi dòng có thể chỉnh, xoay, lưu bằng **F2** hoặc bỏ qua bằng **W**. F2 trên ảnh chưa tách chỉ lưu vùng đang chọn.
 - Khung đã chỉnh tay, dòng đã tách, chế độ thủ công, chỉ thử IS-Net và chế độ lấy cả ảnh không tự chạy bước tìm sâu. Bước mới không tự lưu dù hạ ngưỡng điểm.
 
@@ -90,8 +90,10 @@ Các ngưỡng trên là giá trị thực nghiệm. Giấy cùng màu với bà
 
 - Bấm vào ảnh để dùng phím tắt. Tab chuyển tiếp, Shift+Tab đi lùi, R chọn cả ảnh. Khi ảnh đã được cắt, dùng R cho riêng ảnh hiện tại. Tùy chọn **Ảnh đã cắt sẵn** áp dụng cho danh sách.
 - **Xóa** hoặc Delete loại một lựa chọn trên ảnh hiện tại. Khung toàn ảnh luôn có sẵn. Z hoặc Ctrl+Z hoàn tác trước khi chuyển ảnh. Đổi chế độ nhận diện hoặc xoay ảnh có thể tạo lại các lựa chọn. Ảnh gốc và các tệp đã lưu không thay đổi.
-- **Vẽ** hoặc V, sau đó kéo từ một góc tới góc đối diện. Có thể chỉnh lại bốn góc và cạnh. F2 lưu khung đang chọn. Bấm **Tìm** để tìm thêm khung trong hình chữ nhật bao quanh vùng đã chọn, tối thiểu 64 px mỗi chiều. Chế độ thủ công dùng OpenCV cho thao tác này. Kết quả được đưa về tọa độ ảnh gốc. Tab để xem từng khung. Esc hủy, khung trước vẫn còn.
-- Khung toàn ảnh bổ sung, khung tự vẽ và khung tìm trong vùng là lựa chọn để duyệt. Chúng không tự lưu hàng loạt, không tạo thêm tài liệu khi bấm tách và không làm tăng số phiếu của mô hình.
+- **Vẽ** hoặc V, sau đó kéo từ một góc tới góc đối diện. Có thể chỉnh lại bốn góc và cạnh. Với một khung vẽ, F2 lưu khung đang chọn. Bấm **Tìm** để tìm thêm khung trong hình chữ nhật bao quanh vùng đã chọn, tối thiểu 64 px mỗi chiều. Chế độ thủ công dùng OpenCV cho thao tác này. Kết quả được đưa về tọa độ ảnh gốc. Tab để xem từng khung. Esc hủy, khung trước vẫn còn.
+- **Hai mặt trong cùng ảnh**. Nếu đường viền ngoài chưa cho đủ vùng, OpenCV tìm thêm hai vùng hình thẻ bên trong, đối chiếu tỷ lệ, độ thẳng hàng, khoảng cách và chi tiết bên trong. Đây là gợi ý hình học, không xác thực hai mặt thuộc cùng một thẻ. Cả hai vùng cần duyệt. Bấm **Tách 2 tài liệu để duyệt** rồi F2 từng dòng, hoặc R để lấy toàn ảnh. PDF ở chế độ Tự động cũng kiểm tra cặp vùng trên từng trang.
+- **Vẽ hai khung để xuất hai ảnh**. Nhấn V, kéo khung đầu, nhấn V lần nữa và kéo khung sau. Khi đang chọn một trong các khung vẽ, nút chuyển thành **Lưu 2 ảnh**. F2 lưu lần lượt theo thứ tự vẽ với hậu tố `_doc01`, `_doc02`. Có thể bấm Tách trước để chỉnh từng ảnh. Nếu lưu lỗi, kiểm tra dòng còn lại trước khi thử tiếp. Muốn bỏ một khung, chọn bằng Tab rồi Delete trước khi lưu.
+- Các khung phải lồi, tách biệt và không chồng quá 10% diện tích khung nhỏ hơn. Khi điều kiện chưa đạt, F2 chỉ lưu khung đang chọn. Khung tự vẽ không được tính thành phiếu AI. Việc chỉnh cạnh của khung gợi ý, chọn toàn ảnh hay tìm trong vùng không tự tạo thêm tệp.
 
 ## Học từ khung đã lưu
 

@@ -114,6 +114,9 @@ def _detect_job(path,template_name,model_key,rot=0,full=False,custom=None,depth=
     # remain available for scans with several documents on a single page.
     from studio.imaging.readers import SourcePage
     if isinstance(path, SourcePage) and path.path.suffix.lower() == ".pdf" and model_key == "auto" and depth != "always":
+        group = separate_documents(image, "opencv")
+        if len(group) == 2:
+            return group, [group[0].issues[0][1]]
         page = full_candidate(image.shape, 0., "Toàn trang PDF")
         page.issues = [("review", "Duyệt trang PDF hoặc chọn Tìm sâu để tìm tài liệu bên trong.")]
         return [page], [page.issues[0][1]]

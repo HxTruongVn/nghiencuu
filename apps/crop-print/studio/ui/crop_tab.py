@@ -969,7 +969,7 @@ class CropTabWidget(FrameTools, QWidget):
             return
         # Preserve a hand-adjusted frame only when it still matches a single region.
         quads = [candidate.quad.copy() for candidate in self.group_frames()]
-        if it.touched and it.quad is not None:
+        if not self.drawn_group() and it.touched and it.quad is not None:
             matches = [i for i, q in enumerate(quads) if quad_iou(it.quad, q) > .5]
             if len(matches) != 1:
                 self._emit_status("Khung đã chỉnh chưa khớp một tài liệu. Chọn lại khung bằng phím số.")
@@ -989,6 +989,7 @@ class CropTabWidget(FrameTools, QWidget):
         self.refresh_progress()
         self.goto(self.idx)
         self._emit_status(f"Đã tách {len(rows)} tài liệu. F2 lưu từng ảnh, W bỏ qua.")
+        return rows
 
     def rotate_image(self, deg: int):
         it = self.cur
@@ -1128,6 +1129,9 @@ class CropTabWidget(FrameTools, QWidget):
         self.deep_button.setEnabled(bool(not it.detecting and not it.document and not it.out
             and not self.chk_full.isChecked() and not self.chk_isnet.isChecked()
             and self._model_key() not in ("manual", "trial") and not it.touched and (restore or not document_group(it.cands))))
+        drawn = self.drawn_group()
+        count = len(drawn) if self.draw_selected(drawn) else 0
+        self.btn_crop_save.setText(f"Lưu {count} ảnh  F2" if count else "Cắt && lưu  F2")
         multiple = len(self.group_frames()) > 1
         self.split_documents.setVisible(multiple and not it.out)
         if multiple:
@@ -1290,6 +1294,24 @@ class CropTabWidget(FrameTools, QWidget):
         if it is None or self.cur_img is None or it.quad is None:
             self._emit_status("Chưa có ảnh.")
             return
+        drawn = self.drawn_group()
+        if self.draw_selected(drawn):
+            try:
+                self.read_options()
+            except (DocumentScanError, ValueError) as exc:
+                self._emit_status(f"Lỗi lưu: {exc}")
+                return
+            rows = self.split_current()
+            for row in rows or []:
+                if self.cur is not row or self.cur_img is None:
+                    return
+                self._save_selected(row)
+                if row.out is None:
+                    return
+            return
+        self._save_selected(it)
+
+    def _save_selected(self, it):
         try:
             if self._model_key() != "manual" and not it.cands and not it.touched:
                 self._emit_status("Chưa có khung nhận diện. Hãy kéo góc hoặc chọn Cả ảnh trước khi lưu.")
@@ -1304,6 +1326,7 @@ class CropTabWidget(FrameTools, QWidget):
             return
         it.state = "done"
         self.split_documents.hide()
+        self.btn_crop_save.setText("Cắt && lưu   F2")
         log_note = ""
         if teach:
             from studio.detect.feedback import learn

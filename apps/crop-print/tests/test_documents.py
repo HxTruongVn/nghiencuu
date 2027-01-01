@@ -112,3 +112,19 @@ def test_clipped_page_warns():
     found, _ = gather_candidates(image, "Original ratio", "opencv")
     assert found and any(k == "rim" for k, _ in found[0].issues)
     assert not can_auto_save(found[0], 0)
+
+
+def test_screen_pair():
+    image = np.full((960, 440, 3), 42, np.uint8)
+    cv2.rectangle(image, (10, 100), (430, 910), (226,)*3, -1)
+    for y in (280, 540):
+        cv2.rectangle(image, (50, y), (390, y+215), (202,)*3, -1)
+        for line in range(5):
+            cv2.putText(image, "SAMPLE 12345", (65, y+32+line*33),
+                        cv2.FONT_HERSHEY_SIMPLEX, .8, (50,)*3, 2)
+    found, _ = gather_candidates(image, "Original ratio", "opencv")
+    assert len(found) == 2
+    assert all(c.feats.get("documents") == 2 and not can_auto_save(c, 0) for c in found)
+    assert found[0].quad[0,1] < found[1].quad[0,1]
+    image[510:810, 40:400] = 226
+    assert not separate_documents(image, "opencv")

@@ -1,4 +1,5 @@
 """Review-only frame choices. Keep detector results separate for learning and batch."""
+import cv2
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -99,6 +100,7 @@ class FrameTools:
             return
         adjusted = _manual(it.quad, "Khung đã chỉnh", "draw")
         if 0 <= it.sel < len(it.frames) and it.frames[it.sel].source == "draw":
+            adjusted.feats.update(it.frames[it.sel].feats)
             it.frames[it.sel] = adjusted
         else:
             it.frames.append(adjusted)
@@ -111,9 +113,15 @@ class FrameTools:
         if not it or self.auto_running or self.chk_full.isChecked():
             return
         self.canvas.push_history()
-        it.frames.append(_manual(points, "Khung tự vẽ", "draw"))
+        frame = _manual(points, "Khung tự vẽ", "draw")
+        frame.feats["explicit_draw"] = True
+        it.frames.append(frame)
         self._select_frame(len(it.frames)-1)
-        self._emit_status("Đã vẽ khung. F2 để lưu hoặc bấm Tìm để nhận diện trong vùng.")
+        count = len(self.drawn_group())
+        if count > 1:
+            self._emit_status(f"F2 lưu {count} ảnh riêng. Bấm Tách để duyệt từng khung trước.")
+        else:
+            self._emit_status("Đã vẽ khung. V để thêm khung khác, F2 lưu khung này hoặc Tìm trong vùng.")
 
     def delete_frame(self):
         it = self.cur
@@ -144,8 +152,34 @@ class FrameTools:
         if it and it.frames:
             self.pick_candidate((it.sel+d) % len(it.frames) if it.sel >= 0 else (0 if d > 0 else len(it.frames)-1))
 
+    def draw_selected(self, drawn):
+        it = self.cur
+        return bool(drawn and 0 <= it.sel < len(it.frames)
+                    and any(f is it.frames[it.sel] for f in drawn))
+
+    def drawn_group(self):
+        """Only explicit, distinct rectangles are a request for multiple outputs."""
+        it = self.cur
+        if not it or it.document or it.out or not it.frames or self.chk_full.isChecked():
+            return []
+        drawn = [f for f in it.frames if f.feats.get("explicit_draw")]
+        if len(drawn) < 2:
+            return []
+        for i, frame in enumerate(drawn):
+            q = frame.quad
+            if not cv2.isContourConvex(q) or cv2.contourArea(q) < 1:
+                return []
+            for other in drawn[:i]:
+                overlap = cv2.intersectConvexConvex(q, other.quad)[0]
+                if overlap > .1 * min(cv2.contourArea(q), cv2.contourArea(other.quad)):
+                    return []
+        return drawn
+
     def group_frames(self):
         it = self.cur
+        drawn = self.drawn_group()
+        if drawn:
+            return drawn
         if not it or not document_group(it.cands):
             return []
         return [f for f in it.frames or [] if any(f is c for c in it.cands)]

@@ -116,7 +116,7 @@ Chọn **Mở ảnh**, mở thư mục, kéo thả vào Cắt ảnh hoặc truy�
 
 Để đọc RAW, chạy `python -m pip install -r requirements-raw.txt` bằng Python của môi trường đang chạy ứng dụng. Nếu dùng trình khởi chạy Windows, cần cài vào đúng môi trường .venv tương ứng. Gói nền không tự tải rawpy. Để chạy bài thử DNG, cài thêm tifffile ở môi trường kiểm thử.
 
-Với PDF, chế độ **Tự động** mặc định đề xuất cả trang để duyệt. Nếu trang có nhiều thẻ, dùng **Tìm sâu**, chọn bộ nhận diện cụ thể hoặc vẽ vùng rồi tìm bên trong. Tùy chọn **Luôn kiểm tra** chạy nhận diện trực tiếp. DPI dựng PDF độc lập với DPI xuất. Các tệp hỏng hiện dòng lỗi. Mỗi ảnh sau giải mã cần ít nhất 20 pixel mỗi cạnh và tối đa 120 megapixel.
+Với PDF, chế độ **Tự động** mặc định gợi ý tách nếu có hai vùng tài liệu riêng biệt trên trang, còn lại đề xuất cả trang để duyệt. Nếu trang có nhiều thẻ, dùng **Tìm sâu**, chọn bộ nhận diện cụ thể hoặc vẽ vùng rồi tìm bên trong. Tùy chọn **Luôn kiểm tra** chạy nhận diện trực tiếp. DPI dựng PDF độc lập với DPI xuất. Các tệp hỏng hiện dòng lỗi. Mỗi ảnh sau giải mã cần ít nhất 20 pixel mỗi cạnh và tối đa 120 megapixel.
 
 ### Luồng xử lý
 
