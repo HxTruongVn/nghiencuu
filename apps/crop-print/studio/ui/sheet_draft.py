@@ -28,13 +28,15 @@ class SheetDraft:
         source = host.design_pages[1][1].layout()
         self.spacing_home = source
         self.spacing_index = source.indexOf(host.btn_spacing)
-        slot_layout.addWidget(host.btn_spacing)
-        host.btn_spacing.setAutoDefault(False)
+        source.removeWidget(host.btn_spacing)
+        host.btn_spacing.hide()
         self.gap_index = next(i for i in range(source.count()) if source.itemAt(i).layout() is not None)
         gaps = source.takeAt(self.gap_index).layout()
         gaps.setParent(None)
         slot_layout.addLayout(gaps)
         self.slot_layout = slot_layout
+        self.inline_border = None
+        self.preview.changed.connect(self.refresh_inline_border)
         slot_scroll = QScrollArea()
         slot_scroll.setWidgetResizable(True)
         slot_scroll.setFrameShape(QScrollArea.NoFrame)
@@ -42,6 +44,8 @@ class SheetDraft:
         self.panels.addTab(slot_scroll, "Ô phôi")
         self.scrollers = []
         for title, body in host.design_pages:
+            if body is host.design_pages[1][1]:
+                continue
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QScrollArea.NoFrame)
@@ -57,7 +61,7 @@ class SheetDraft:
         host.btn_max.hide()
         host.repeat_mode.hide()
         host.less.hide()
-        self.panels.setCurrentIndex(page)
+        self.panels.setCurrentIndex(0 if page == 2 else min(page, 2))
         self.panels.currentChanged.connect(self._switch_panel)
         self.save_copy = self.buttons.addButton("Lưu preset mới", QDialogButtonBox.ActionRole)
         self.save_copy.setAutoDefault(False)
@@ -68,6 +72,39 @@ class SheetDraft:
         self.resize(min(1120, self.screen().availableGeometry().width()-24), self.height())
         self.sync_controls()
         self.update_sheet()
+        self.refresh_inline_border()
+
+    def refresh_inline_border(self):
+        if not self.host:
+            return
+        from studio.ui.spacing_dialog import SpacingDialog
+        grid = self.preview.grid
+        address = label = None
+        if grid and len(self.preview.selected) == 1:
+            i = next(iter(self.preview.selected))
+            address, label = grid.address(i), grid.display_address(i)
+        old = self.inline_border
+        if old is not None and old.address == address:
+            return
+        if old is not None:
+            self.slot_layout.removeWidget(old)
+            old.hide()
+            old.deleteLater()
+        panel = SpacingDialog(self, replace(self.result_settings(), repeat_design=False), address, label, embedded=True)
+        self.inline_border = panel
+        self.slot_layout.addWidget(panel)
+        def finish(result):
+            if result == QDialog.Accepted:
+                self.host.spacing = panel.result_spacing
+                self.host._sync_layout_flags()
+                self.update_sheet()
+            if self.inline_border is panel:
+                self.inline_border = None
+                self.slot_layout.removeWidget(panel)
+                panel.deleteLater()
+                self.refresh_inline_border()
+        panel.finished.connect(finish)
+        panel.show()
 
     def _switch_panel(self, index):
         if index and self.apply.isEnabled() and self.preview.selected:
@@ -90,10 +127,11 @@ class SheetDraft:
         self.home.insertWidget(self.home_index, card)
         card.show()
         host.btn_max.show()
-        gaps = self.slot_layout.takeAt(2).layout()
+        gaps = self.slot_layout.takeAt(1).layout()
         gaps.setParent(None)
         self.spacing_home.insertLayout(self.gap_index, gaps)
         self.spacing_home.insertWidget(self.spacing_index, host.btn_spacing)
+        host.btn_spacing.hide()
         for scroll in self.scrollers:
             page = scroll.takeWidget()
             page.setParent(host)
