@@ -1,7 +1,7 @@
 """Mount sheet controls in the modal designer, with rollback on dismissal."""
 from dataclasses import replace
 
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QInputDialog, QPushButton,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QPushButton,
                                QScrollArea, QTabWidget)
 
 from studio.layout.settings import canvas_px
@@ -42,7 +42,7 @@ class SheetDraft:
         host.less.hide()
         self.panels.setCurrentIndex(page)
         self.panels.currentChanged.connect(self._switch_panel)
-        self.save_copy = self.buttons.addButton("Lưu thành preset…", QDialogButtonBox.ActionRole)
+        self.save_copy = self.buttons.addButton("Lưu preset mới", QDialogButtonBox.ActionRole)
         self.save_copy.setAutoDefault(False)
         self.save_copy.clicked.connect(self.save_design)
         for body in self.scrollers:
@@ -103,7 +103,9 @@ class SheetDraft:
         try:
             draft = replace(self.host.settings(), repeat_design=False)
         except (ValueError, OverflowError) as exc:
-            self.summary.setText(f"Kiểm tra thông số tờ · {exc}")
+            self.preview.set_grid(None, None)
+            self.note = f"Kiểm tra thông số tờ · {exc}"
+            self.selection()
             self.apply.setEnabled(False)
             self.save_copy.setEnabled(False)
             return False
@@ -137,12 +139,25 @@ class SheetDraft:
         if grid and len(self.preview.selected) == 1:
             i = next(iter(self.preview.selected))
             address, label = grid.address(i), grid.display_address(i)
-        dialog = SpacingDialog(self, replace(self.result_settings(), repeat_design=False), address, label)
-        if dialog.exec():
-            self.host.spacing = dialog.result_spacing
-            self.host._sync_layout_flags()
-            self.update_sheet()
-        dialog.deleteLater()
+        self.border_panel = panel = SpacingDialog(
+            self, replace(self.result_settings(), repeat_design=False), address, label, embedded=True)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(panel)
+        self.stack.addWidget(scroll)
+        self.stack.setCurrentWidget(scroll)
+
+        def finish(result):
+            self.stack.setCurrentWidget(self.main)
+            self.stack.removeWidget(scroll)
+            scroll.deleteLater()
+            self.border_panel = None
+            if result == QDialog.Accepted:
+                self.host.spacing = panel.result_spacing
+                self.host._sync_layout_flags()
+                self.update_sheet()
+
+        panel.finished.connect(finish)
 
     def prepare_design(self):
         self.host._redraw_timer.stop()
@@ -166,10 +181,10 @@ class SheetDraft:
     def save_design(self):
         if not self.prepare_design():
             return
-        base = self.host.cb_preset.currentText()
-        name, ok = QInputDialog.getText(self, "Lưu thành preset mới", "Tên preset",
-                                        text=f"{base} - bản sao" if base else "")
-        if not ok or not name.strip():
+        name = self.preset_name.text().strip()
+        if not name:
+            self.summary.setText("Nhập tên preset mới để lưu thiết kế.")
+            self.preset_name.setFocus()
             return
         try:
             self.host._save_named(name.strip(), True, self.result_settings())

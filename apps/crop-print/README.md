@@ -71,20 +71,24 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 ### Lưu thiết kế theo giấy
 
 1. Chọn **Giấy và lề**. Với giấy 13 × 30 cm, chọn **Tùy chọn**, đặt rộng 13, cao 30 khi đang dùng cm. Vùng xám là lề tối thiểu. Chỉnh số ô và số cột nếu lưới cơ bản vượt giấy.
-2. Trong **Viền và khe**, đặt khe ngang và dọc. Mở **Viền ngoài và khe…** để chọn viền mặc định, viền riêng cho một ô đang chọn hoặc trần tổng. Nhấn **Áp dụng** trong hộp viền để xem kết quả trên bản nháp.
-3. **Lưu thành preset…** tạo mẫu mới và áp dụng ngay. Nhập tên riêng, chẳng hạn *13×30 – lề 3 mm – thẻ*. Mẫu lưu khổ, hướng, DPI, bốn lề, nền, cách xếp, kích thước và cấu trúc ô, viền, khe, giãn đều, định dạng và chất lượng xuất. Tên tệp, thư mục lưu, máy in, chế độ in và số bản thuộc máy đang dùng.
-4. **Áp dụng** cập nhật tờ hiện tại. **Hủy** hoặc Esc khôi phục cấu hình trước khi vào thiết kế, kể cả khi đã xác nhận trong hộp viền. Chọn preset ở màn hình chính để nạp lại rồi mở **Ctrl+G** để làm biến thể.
+2. Trong **Viền và khe**, đặt khe ngang và dọc. Mở **Viền ngoài và khe…** để chọn viền mặc định, viền riêng cho một ô đang chọn hoặc trần tổng. Nhấn **Áp dụng** trong bảng viền để xem kết quả trên bản nháp.
+3. Nhập tên ngay cuối cửa sổ, chẳng hạn *13×30 – lề 3 mm – thẻ*, rồi bấm **Lưu preset mới** để lưu và áp dụng. Mẫu lưu khổ, hướng, DPI, bốn lề, nền, cách xếp, kích thước và cấu trúc ô, viền, khe, giãn đều, định dạng và chất lượng xuất. Tên tệp, thư mục lưu, máy in, chế độ in và số bản thuộc máy đang dùng.
+4. **Áp dụng** cập nhật tờ hiện tại. **Hủy** hoặc Esc khôi phục cấu hình trước khi vào thiết kế, kể cả khi đã xác nhận trong bảng viền. Chọn preset ở màn hình chính để nạp lại rồi mở **Ctrl+G** để làm biến thể.
 
 ### Thư viện phôi và đặt nhanh
 
-Mở **Xếp phôi → Thiết kế phôi** bằng **Ctrl+G**. Dùng lưới hiện tại, chọn một mẫu hoặc chọn **Bắt đầu từ một ô**.
+Mở **Xếp phôi → Thiết kế phôi** bằng **Ctrl+G**. Chỉnh lưới hiện tại, chọn mẫu hoặc bấm **Tạo mới** để bắt đầu bằng tờ trống. Tờ mới giữ giấy, lề, viền chung và khe, bỏ viền riêng của ô cũ và tắt lặp cụm. Chọn cỡ để đặt A1 trước khi áp dụng hoặc lưu. **Hoàn tác** cho phép quay lại bố cục trước đó.
+
+**Gợi ý phần giấy trống** thử cả hai hướng của từng cỡ trong thư viện ở cuối mỗi hàng và đầu hàng mới. Mỗi phương án được kiểm tra bằng cách dựng thử cả tờ với lề, viền, khe và DPI hiện tại. Chọn tọa độ và cỡ rồi bấm **Đặt ô**. Nhãn **xếp lại** báo trước có ô cũ sẽ dịch chuyển. Thêm vào hàng phía trên có thể đổi thứ tự ảnh ở hàng sau.
+
+Nhấp dấu **+** để giới hạn gợi ý tại một vị trí. Với hơn 48 ô, mặc định chỉ xét hàng cuối và hàng mới để giảm thời gian chờ. Gợi ý dùng cho bố cục theo hàng, hiện đủ ô, chưa lặp cụm và không có viền riêng. Khoảng trống nằm giữa các nhóm lồng chưa được xét.
 
 - **Chọn cỡ.** Nhấp một ô, Ctrl + nhấp thêm ô hoặc kéo khoanh rồi nhấp kích thước ở cột trái. Kéo một cỡ trực tiếp vào ô để chỉ thay ô đó. Bên phải cho phép sửa rộng, cao, xoay kích thước phôi 90° và bỏ phôi. Xoay phôi đổi rộng và cao, còn lệnh xoay ảnh nằm ở màn hình Xếp phôi.
 - **Đặt thêm.** Chọn dấu **+** có địa chỉ rồi nhấp một cỡ hoặc thả lên dấu **+**. Dấu này chỉ vị trí nối ở cuối hàng hoặc đầu hàng mới. Khi thả vào khoảng trắng khác, ứng dụng thử nối cuối hàng cuối rồi xuống hàng mới nếu thiếu chiều rộng. Có thể nhập rộng và cao rồi dùng **Thêm phôi kế tiếp**. Nếu vượt giấy, ứng dụng giữ nguyên bố cục và báo lỗi.
 - **Lặp hàng.** Chọn một ô trong hàng mẫu rồi nhấn **Lặp thêm 1 hàng** hoặc **M** để nối nhiều bản tới khi hết chỗ. M trong cửa sổ thiết kế tuân theo trạng thái phím đơn F8. Ngoài cửa sổ này, M vẫn điều khiển cả cụm. Nút cụm bên trái nối một hàng gồm một phôi 6 × 4 và hai phôi 3 × 4 cm.
 - **Quản lý cỡ.** Dùng **Thêm cỡ…** để lưu kích thước. Nhấp phải một cỡ để sửa, đổi thứ tự hoặc bỏ khỏi thư viện. Cỡ được lưu riêng trên máy trong `%APPDATA%/SlotGrid/session.json` theo mm, hiển thị theo **Hiển thị → Đơn vị**. Hủy bản nháp hoặc hoàn tác bố cục vẫn giữ thay đổi của thư viện.
 - **Giữ liên kết.** Thêm, bỏ và lặp hàng áp dụng cho lưới và mẫu theo hàng. Phôi có nhóm chia/gộp, công thức riêng, ô ẩn hay viền riêng từng ô cần giữ địa chỉ. Khi đó các lệnh đổi cấu trúc hàng bị khóa. Vẫn có thể chọn ô để đặt kích thước. Bỏ ô sẽ dồn các ô sau trong hàng, cần giữ tối thiểu một ô. Nếu đang gán ảnh hoặc xoay thủ công, ứng dụng kiểm tra địa chỉ trước khi đổi.
-- **Lưu bố cục.** Bấm **Lưu thành preset…** ngay trong cửa sổ thiết kế. Khi mở lại, rộng và cao từng ô được giữ theo kích thước in, khe và lề theo thiết lập của tờ.
+- **Lưu bố cục.** Nhập tên và bấm **Lưu preset mới** ngay trong cửa sổ thiết kế. Khi mở lại, rộng và cao từng ô được giữ theo kích thước in, khe và lề theo thiết lập của tờ.
 
 Ví dụ với giấy 13 × 30 cm, lề 0,3 cm mỗi cạnh, khe 0,2 cm, viền 0 và tắt giãn đều, chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Nhấp B1 rồi nhấn M để được 7 hàng, mỗi hàng 3 ô.
 
@@ -99,7 +103,7 @@ Ví dụ với giấy 13 × 30 cm, lề 0,3 cm mỗi cạnh, khe 0,2 cm, viền 
 Mở **Xếp phôi → Thiết kế phôi → Viền và khe → Viền ngoài và khe…**. Muốn sửa riêng một ô, chọn ô trên tờ trước khi mở rồi bật **Viền riêng ô**. Mọi bản lặp của ô đó dùng chung thiết lập. Viền nằm ngoài vùng ảnh và không làm ảnh nhỏ đi.
 
 1. Dùng đơn vị chung hoặc bật **Theo % cạnh ngắn**. Với ảnh 4 × 6 cm, nhập 2,5 ở chế độ % để có viền 1 mm mỗi bên. Bỏ **Đều 4 cạnh** để chỉnh riêng. Tỷ lệ được tính lại theo từng ô khi đổi kích thước.
-2. Chọn **Theo nền**, trắng, đen, trong suốt hoặc **Chọn màu…**. Khe vẫn mang màu nền tờ. PNG và TIFF giữ độ trong suốt, JPG ghép nền trắng. Xem trước hiện viền cả ở ô trống để dễ thiết kế. Khi xuất ảnh, chỉ ô có ảnh được tô viền.
+2. Chọn **Theo nền**, trắng, đen, trong suốt hoặc **Chọn màu** ngay trong bảng. Có thể nhập mã như `#FFAA00`. Khe vẫn mang màu nền tờ. PNG và TIFF giữ độ trong suốt, JPG ghép nền trắng. Xem trước hiện viền cả ở ô trống để dễ thiết kế. Khi xuất ảnh, chỉ ô có ảnh được tô viền.
 3. Bật **Điều tiết khoảng cách theo lề giấy**. Chọn **Chỉ định trần tổng** để giới hạn khoảng cách ngang và dọc theo đơn vị chung, hoặc **Tự động** để giãn theo phần giấy còn lại sau bốn lề. Tắt điều tiết để dùng lại khe và các nút giãn đều ở bảng tổng.
 4. Chọn **Áp dụng** rồi dùng **Lưu thành…** nếu muốn giữ cả mẫu cũ. **Đặt lại toàn bộ** xóa thiết lập viền và trần trong bản nháp.
 

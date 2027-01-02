@@ -1,6 +1,7 @@
 """Edit blank space without changing the physical image size."""
 from dataclasses import replace
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox, QColorDialog, QHBoxLayout,
@@ -13,8 +14,10 @@ from studio.ui.units import convert
 
 
 class SpacingDialog(QDialog):
-    def __init__(self, parent, settings, address, label=None):
+    def __init__(self, parent, settings, address, label=None, embedded=False):
         super().__init__(parent)
+        if embedded:
+            self.setWindowFlags(Qt.Widget)
         self.setWindowTitle("Viền ngoài và khe bổ sung")
         self.settings = settings
         self.address = address
@@ -80,19 +83,20 @@ class SpacingDialog(QDialog):
                 color.addItem(value, value)
             color.setCurrentIndex(color.findData(value))
             row.addWidget(color)
-            choose = QPushButton("Chọn màu…")
-
-            def pick():
-                initial = QColor(color.currentData())
-                picked = QColorDialog.getColor(initial if initial.isValid() else QColor("white"), self)
-                if picked.isValid():
-                    value = picked.name()
-                    if color.findData(value) < 0:
-                        color.addItem(value, value)
-                    color.setCurrentIndex(color.findData(value))
-            choose.clicked.connect(pick)
+            color.setEditable(True)
+            color.setInsertPolicy(QComboBox.NoInsert)
+            choose = QPushButton("Chọn màu")
+            choose.setCheckable(True)
             row.addWidget(choose)
-            return percent, color, link, choose
+            color.setToolTip("Chọn màu có sẵn hoặc nhập #RRGGBB")
+            palette = QColorDialog(self)
+            palette.setOptions(QColorDialog.DontUseNativeDialog | QColorDialog.NoButtons)
+            palette.setWindowFlags(Qt.Widget)
+            form.addWidget(palette)
+            palette.hide()
+            choose.toggled.connect(palette.setVisible)
+            palette.currentColorChanged.connect(lambda c: color.setEditText(c.name()))
+            return percent, color, link, choose, palette
 
         labels = ["Trái", "Trên", "Phải", "Dưới"]
         default = options.get("border", [0]*4)
@@ -112,7 +116,7 @@ class SpacingDialog(QDialog):
                 field.setEnabled(self.local.isChecked())
                 self.local.toggled.connect(field.setEnabled)
         else:
-            form.addWidget(QLabel("Chọn ô trên tờ trước khi mở hộp này để đặt viền riêng."))
+            form.addWidget(QLabel("Chọn ô trên tờ trước khi chỉnh viền để đặt viền riêng."))
         self.flex = QCheckBox("Điều tiết khoảng cách theo lề giấy")
         self.flex.setChecked("caps" in options or bool(options.get("mode")))
         form.addWidget(self.flex)
@@ -156,6 +160,7 @@ class SpacingDialog(QDialog):
         self.styles.clear()
         self.common_style[0].setChecked(False)
         self.common_style[1].setCurrentIndex(0)
+        self.common_style[1].setEditText(self.common_style[1].itemText(0))
         self.mode.setCurrentIndex(0)
         for field in self.common:
             field.setValue(0)
@@ -174,6 +179,17 @@ class SpacingDialog(QDialog):
                     result.append(value if percent else convert(value, self.settings.slot_unit, "mm", self.settings.dpi))
             return result
 
+        for controls in [self.common_style] + ([self.local_style] if self.address and self.local.isChecked() else []):
+            color = controls[1]
+            text = color.currentText().strip()
+            index = color.findText(text)
+            if index < 0:
+                if len(text) != 7 or not text.startswith("#") or not QColor(text).isValid():
+                    self.note.setText("Chọn màu có sẵn hoặc nhập mã màu dạng #RRGGBB.")
+                    return
+                color.addItem(text, text)
+                index = color.count()-1
+            color.setCurrentIndex(index)
         border = values(self.common, self.common_style[0].isChecked())
         slots = dict(self.overrides)
         if self.address:

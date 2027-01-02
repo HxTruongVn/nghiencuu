@@ -1,10 +1,11 @@
 """Physical size library and row operations for the layout draft."""
 import json
+from time import monotonic
 from dataclasses import replace
 
-from PySide6.QtCore import Qt, QMimeData, Signal
+from PySide6.QtCore import Qt, QMimeData, Signal, QTimer
 from PySide6.QtGui import QDrag, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QFormLayout,
+from PySide6.QtWidgets import (QApplication, QDoubleSpinBox, QFormLayout,
                                QDialogButtonBox, QPushButton, QVBoxLayout, QWidget,
                                QLabel, QScrollArea, QMenu)
 
@@ -69,6 +70,7 @@ class SizeButton(QPushButton):
 
 class SizeLibrary(QWidget):
     chosen = Signal(object)
+    updated = Signal()
 
     def __init__(self, settings):
         super().__init__()
@@ -79,7 +81,8 @@ class SizeLibrary(QWidget):
         self.layout_box = QVBoxLayout(self)
         self.layout_box.setContentsMargins(0, 0, 0, 0)
         self.layout_box.addWidget(QLabel(f"<b>Thư viện phôi · {self.unit}</b>"))
-        scroll = QScrollArea()
+        self.scroll = scroll = QScrollArea()
+        self.inline = None
         scroll.setWidgetResizable(True)
         scroll.setMinimumWidth(172)
         scroll.setFrameShape(QScrollArea.NoFrame)
@@ -105,6 +108,7 @@ class SizeLibrary(QWidget):
     def store(self):
         save_session({"quick_sizes_mm": self.pairs})
         self.refresh()
+        self.updated.emit()
 
     def manage(self, i, pos):
         menu = QMenu(self)
@@ -127,8 +131,12 @@ class SizeLibrary(QWidget):
             self.store()
 
     def custom(self, pair, index=None):
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Kích thước phôi")
+        if self.inline:
+            self.inline.hide()
+            self.inline.deleteLater()
+        self.scroll.hide()
+        self.inline = dialog = QWidget()
+        self.layout_box.insertWidget(1, dialog, 1)
         form = QFormLayout(dialog)
         fields = []
         for title, v in zip(("Rộng", "Cao"), pair):
@@ -140,10 +148,20 @@ class SizeLibrary(QWidget):
             fields.append((spin, spin.value(), v))
             form.addRow(title, spin)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons.button(QDialogButtonBox.Save).setText("Lưu")
+        buttons.button(QDialogButtonBox.Cancel).setText("Hủy")
         form.addRow(buttons)
-        if dialog.exec():
+        note = QLabel()
+        note.setWordWrap(True)
+        form.addRow(note)
+
+        def finish():
+            dialog.hide()
+            dialog.deleteLater()
+            self.inline = None
+            self.scroll.show()
+
+        def save():
             size = tuple(v if f.value() == old else round(convert(f.value(), self.unit, "mm", self.dpi), 6)
                          for f, old, v in fields)
             if valid(size) and size not in self.pairs:
@@ -152,11 +170,96 @@ class SizeLibrary(QWidget):
                 else:
                     self.pairs[index] = size
                 self.store()
-        dialog.deleteLater()
+                finish()
+            else:
+                note.setText("Cỡ trùng hoặc không hợp lệ.")
+
+        buttons.accepted.connect(save)
+        buttons.rejected.connect(finish)
+        fields[0][0].setFocus()
 
 
 class RowActions:
     """Shared draft transactions. Only flat rows may be compacted or extended."""
+
+    def suggest(self):
+        grid = self.preview.grid
+        key = (repr(self.settings), repr(self.edits), self.formula, self.empty,
+               self.preview.blank, tuple(self.library.pairs), self.repeat.isChecked(), id(grid))
+        if getattr(self, "_suggest_key", None) == key:
+            return
+        self._suggest_key = key
+        if not hasattr(self, "_fit_timer"):
+            self._fit_timer = QTimer(self, singleShot=True, interval=5)
+            self._fit_timer.timeout.connect(self._continue_fits)
+            self.finished.connect(self._fit_timer.stop)
+        self._fit_timer.stop()
+        self._pending_fits = None
+        self.choices.setPlaceholderText("Đang xét các cỡ…")
+        self.choices.clear()
+        self.insert_choice.setEnabled(False)
+        if not grid or not self.preview.show_empty or self.repeat_design:
+            self.choices.setPlaceholderText("Dùng bố cục theo hàng, hiện đủ ô, tắt lặp cụm và viền riêng")
+            return
+        try:
+            rows, starts = self.group_rows()
+        except ValueError as exc:
+            self.choices.setPlaceholderText(str(exc))
+            return
+        pairs = {size for p in self.library.pairs for size in (p, p[::-1])}
+        targets = range(len(rows)+1)
+        if self.preview.blank is not None:
+            targets = [-2-self.preview.blank]
+        elif grid.count > 48:
+            targets = [len(rows)-1, len(rows)]
+        self._pending_fits = self._fit_candidates(grid, rows, starts, targets, pairs)
+        self._continue_fits()
+
+    def _continue_fits(self):
+        deadline = monotonic() + .016
+        for _ in self._pending_fits:
+            if monotonic() >= deadline:
+                self._fit_timer.start()
+                return
+        self._pending_fits = None
+        if not self.choices.count():
+            self.choices.setPlaceholderText("Không có cỡ thư viện phù hợp tại vị trí đang xét")
+
+    def _fit_candidates(self, grid, rows, starts, targets, pairs):
+        for row in targets:
+            if row > len(rows):
+                continue
+            index = grid.count if row == len(rows) else starts[row]+len(rows[row])
+            for pair in sorted(pairs, key=lambda p: (-p[0]*p[1], p)):
+                yield
+                candidate = [r.copy() for r in rows]
+                if row == len(rows):
+                    candidate.append([])
+                candidate[row].append(pair)
+                draft = replace(self.settings, formula="", edits=(("rows", candidate, 1, 1),))
+                try:
+                    test = self.validate_draft(draft)
+                except ValueError:
+                    continue
+                if not test.active(index) or test.active_count != grid.count+1:
+                    continue
+                moved = any(test.rect(i + (i >= index)) != grid.rect(i) for i in range(grid.count))
+                size = " × ".join(f"{convert(x, 'mm', draft.slot_unit, draft.dpi):.5g}" for x in pair)
+                label = f"{test.display_address(index)} · {size} {draft.slot_unit}"
+                self.choices.addItem(label + (" · xếp lại" if moved else ""), (pair, row))
+                if self.choices.count() == 1:
+                    self.choices.setCurrentIndex(0)
+                    self.insert_choice.setEnabled(True)
+
+    def use_choice(self):
+        choice = self.choices.currentData()
+        if self.host:
+            self.host._redraw_timer.stop()
+            if not self.update_sheet() and not (self.empty and self.preview.grid):
+                return
+        if choice and any(self.choices.itemData(i) == choice for i in range(self.choices.count())):
+            pair, row = choice
+            self.place_size(pair, -2-row)
 
     def group_rows(self):
         grid = self.preview.grid
@@ -239,6 +342,8 @@ class RowActions:
                 rows[row].append(size)
                 self.new_rows(rows, [starts[row]+len(rows[row])-1])
         elif kind == "append":
+            if not rows:
+                return self.new_rows([[pair]], [0])
             candidate = rows[:-1] + [rows[-1] + [pair]]
             self.new_rows(candidate if fits(candidate) else rows + [[pair]], [count])
         elif kind == "mix":

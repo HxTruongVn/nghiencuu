@@ -87,8 +87,7 @@ def test_preset_updates_basic_and_advanced_fields():
         app.processEvents()
 
 
-def test_designer_preset_roundtrip(monkeypatch):
-    from PySide6.QtWidgets import QInputDialog
+def test_designer_preset_roundtrip():
     from studio.ui.nested_editor import checked_grid
     from studio.data.storage import load_presets
     app = QApplication.instance() or QApplication([])
@@ -96,15 +95,7 @@ def test_designer_preset_roundtrip(monkeypatch):
     w.tabs.setCurrentIndex(1)
     w.show()
     grid = w.grid_tab
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("Tờ 13", True))
     snapshots = []
-
-    def border():
-        d = app.activeModalWidget()
-        d.common[0].setValue(.05)
-        d.accept()
-        if d.isVisible():
-            d.reject()
 
     def edit():
         d = grid.designer
@@ -117,8 +108,13 @@ def test_designer_preset_roundtrip(monkeypatch):
             d.panels.setCurrentIndex(2)
             QTest.qWait(180)
             snapshots.append(d.preview.size_px)
-            QTimer.singleShot(20, border)
             grid.btn_spacing.click()
+            assert d.border_panel.window() is d and app.activeModalWidget() is d
+            d.border_panel.common[0].setValue(.05)
+            d.border_panel.common_style[1].setEditText("#aaccff")
+            d.border_panel.accept()
+            assert d.stack.currentWidget() is d.main
+            d.preset_name.setText("Tờ 13")
             snapshots.append(d.preview.grid.rect(0))
             d.save_copy.click()
         finally:
@@ -129,6 +125,7 @@ def test_designer_preset_roundtrip(monkeypatch):
     grid.edit_formula(page=1)
     assert snapshots == [(1300, 3000), (35,45,335,445)]
     data = load_presets()["Tờ 13"]
+    assert data["spacing"]["color"] == "#aaccff"
     assert data["spacing"]["border"] == [.5]*4
     assert "printer" not in data
     assert grid.settings().margins() == (.3,.4,.5,.6)
@@ -154,3 +151,40 @@ def test_designer_preset_roundtrip(monkeypatch):
     grid.edit_formula()
     assert snapshots[-1] is True and grid.settings() == s
     w.close()
+
+
+def test_new_layout_inline_controls():
+    app = QApplication.instance() or QApplication([])
+    w = HxTruongMainWindow()
+    w.tabs.setCurrentIndex(1)
+    w.show()
+    grid = w.grid_tab
+    checks = []
+
+    def edit():
+        d = grid.designer
+        try:
+            d.create.click()
+            d.edit_border()
+            panel = d.border_panel
+            panel.common_style[3].click()
+            app.processEvents()
+            palette = panel.common_style[4]
+            checks.append(palette.isVisible() and palette.window() is d)
+            panel.reject()
+            checks.append(d.empty and not d.apply.isEnabled())
+            d.insert_choice.click()
+            checks.append(d.preview.grid.count == 1)
+            d.preset_name.setText("Tờ mới")
+            d.save_copy.click()
+        finally:
+            if d.isVisible():
+                d.reject()
+
+    QTimer.singleShot(40, edit)
+    grid.edit_formula()
+    assert checks == [True]*3
+    assert grid.presets["Tờ mới"]["edits"][0][0] == "rows"
+    assert grid._preview_grid.count == 1
+    w.close()
+    app.processEvents()

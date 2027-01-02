@@ -2,10 +2,10 @@ import json
 from dataclasses import replace
 
 import pytest
-from PySide6.QtCore import QMimeData, Qt, QTimer
+from PySide6.QtCore import QMimeData, Qt
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDoubleSpinBox
+from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QDialogButtonBox
 
 from studio.layout.settings import Settings
 from studio.ui.nested_editor import FormulaDialog, checked_grid
@@ -73,12 +73,11 @@ def test_size_choice_and_gap(draft):
 
 
 def test_user_size_and_unit(draft):
-    def save():
-        dialog = QApplication.activeModalWidget()
-        dialog.findChildren(QDoubleSpinBox)[0].setValue(3.5)
-        dialog.accept()
-    QTimer.singleShot(0, save)
     draft.library.custom((30, 40))
+    panel = draft.library.inline
+    assert panel.window() is draft
+    panel.findChildren(QDoubleSpinBox)[0].setValue(3.5)
+    panel.findChild(QDialogButtonBox).button(QDialogButtonBox.Save).click()
     lib = SizeLibrary(replace(draft.settings, slot_unit="mm"))
     assert lib.pairs[-1] == (35, 40)
     assert lib.findChildren(SizeButton)[-1].text() == "35 × 40"
@@ -95,3 +94,60 @@ def test_repeat_and_links(draft):
     draft.check_links = blocked
     draft.mix.click()
     assert draft.preview.grid.count == 6 and "gán tay" in draft.summary.text()
+
+
+def test_new_blank_and_undo(draft):
+    d = draft
+    d.create.click()
+    assert d.preview.grid.count == 0 and not d.apply.isEnabled()
+    assert d.choices.currentText().startswith("A1")
+    d.insert_choice.click()
+    assert d.preview.grid.count == 1 and d.apply.isEnabled()
+    d.undo.click()
+    assert d.empty and not d.apply.isEnabled()
+    d.undo.click()
+    assert d.preview.grid.count == 6
+    d.redo.click()
+    d.place_size((30, 40))
+    assert d.sizes == [(3, 4)]
+
+
+def test_suggest_physical_fit(draft):
+    d = draft
+    # 72 - 2*3 margin - 2*2 borders - 2 gap = 60 mm
+    d.settings = replace(d.settings, cv_w=72, cv_h=48, dpi=254,
+                         spacing={"border": [1]*4})
+    d.create.click()
+    d.place_size((30, 40))
+    def choices():
+        while d._fit_timer.isActive():
+            QTest.qWait(10)
+        return [d.choices.itemData(i) for i in range(d.choices.count())]
+    assert ((30, 40), 0) in choices()
+    assert ((40, 30), 0) not in choices()
+    assert ((30, 20), 0) in choices()
+    assert all(row == 0 for pair, row in choices())
+    d.settings = replace(d.settings, margin_right=.4)
+    d.render()
+    assert ((30, 40), 0) not in choices()
+    d.settings = replace(d.settings, margin_right=.3)
+    d.render()
+    d.choices.setCurrentIndex(choices().index(((30, 40), 0)))
+    d.insert_choice.click()
+    assert choices() == []
+    assert d.preview.grid.count == 2 and not d.insert_choice.isEnabled()
+    assert d.preview.grid.extent() == (720, 480)
+
+
+def test_replace_pending_suggestions(draft, monkeypatch):
+    from itertools import count
+    from studio.ui import quick_sizes
+    ticks = count()
+    monkeypatch.setattr(quick_sizes, "monotonic", lambda: next(ticks))
+    draft.create.click()
+    assert draft._fit_timer.isActive()
+    draft.place_size((30, 40))
+    while draft._fit_timer.isActive():
+        QTest.qWait(10)
+    assert draft.choices.count()
+    assert all(not draft.choices.itemText(i).startswith("A1") for i in range(draft.choices.count()))
