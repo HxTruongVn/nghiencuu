@@ -98,10 +98,17 @@ class SheetView(QWidget):
             )
             painter.drawRect(box)
             painter.setPen(QColor("#16334f"))
-            title = self.grid.address(i)
-            if painter.fontMetrics().horizontalAdvance(title) + 8 > box.width():
-                title = title.split("/")[-1]
-            painter.drawText(box, Qt.AlignCenter, title)
+            title = self.grid.display_address(i)
+            painter.save()
+            font = painter.font()
+            for size in (12, 10, 8):
+                font.setPixelSize(size)
+                painter.setFont(font)
+                metrics = painter.fontMetrics()
+                if metrics.horizontalAdvance(title) + 2 <= box.width() and metrics.height() <= box.height():
+                    painter.drawText(box, Qt.AlignCenter, title)
+                    break
+            painter.restore()
         if self.start is not None:
             painter.setPen(QPen(QColor("#0091ff"), 1, Qt.DashLine))
             painter.drawRect(QRectF(self.start, self.end).normalized())
@@ -284,9 +291,12 @@ class FormulaDialog(QDialog):
             i = next(iter(self.preview.selected))
             l, t, r, b = self.preview.grid.rect(i)
             k = 25.4 / self.settings.dpi
-            info += f" · {self.preview.grid.address(i)} · {k * (r - l):.1f} × {k * (b - t):.1f} mm"
+            info += f" · {self.preview.grid.display_address(i)} · {k * (r - l):.1f} × {k * (b - t):.1f} mm"
         elif n:
             info += f" · Chọn {n} ô"
+            if n <= 6:
+                info += " · " + ", ".join(self.preview.grid.display_address(i)
+                                         for i in sorted(self.preview.selected))
         self.summary.setText(info)
 
     def resize_selection(self):

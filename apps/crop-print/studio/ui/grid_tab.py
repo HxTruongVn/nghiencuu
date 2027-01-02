@@ -859,7 +859,8 @@ class SlotGridTabWidget(QWidget):
         address = None
         if grid and grid.active(index):
             address = grid.base_addresses[index % len(grid.base_addresses)] if grid.nested else grid.address(index)
-        dialog = SpacingDialog(self, settings, address)
+        label = grid.display_address(index).split("/")[-1] if address else None
+        dialog = SpacingDialog(self, settings, address, label)
         if dialog.exec():
             self.spacing = dialog.result_spacing
             self._layout_flags_changed()
@@ -973,9 +974,15 @@ class SlotGridTabWidget(QWidget):
         for button in (self.btn_contents_left, self.btn_contents_right, self.btn_sheet_left, self.btn_sheet_right):
             button.setEnabled(active)
         if hasattr(self, "center_hint"):
+            label = str(index+1)
+            if selected and self._preview_grid:
+                label = self._preview_grid.display_address(index)
+                path = self._preview_grid.address(index)
+                if self.formula and path != label:
+                    label += f" (công thức {path})"
             self.center_hint.setText(
                 "Đang xuất phôi · chờ hoặc Esc để hủy" if self.working else
-                f"Ô {self._preview_grid.address(index) if self._preview_grid else index+1} đã chọn · thao tác bằng công cụ bên trái" if selected
+                f"Ô {label} đã chọn · thao tác bằng công cụ bên trái" if selected
                 else "Nhấp ô để chọn · dùng thanh công cụ để thao tác · Tab đổi ô")
 
     def cycle_slot(self, delta):

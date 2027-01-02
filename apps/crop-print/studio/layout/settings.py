@@ -183,6 +183,15 @@ class Grid:
     spacing_settings: Settings | None = None
     borders: tuple = ()
     border_colors: tuple = ()
+    display_labels: tuple[str, ...] = ()
+
+    def display_address(self, i: int) -> str:
+        """User-facing coordinate. Keep address() stable for links and presets."""
+        if not self.display_labels:
+            return self.address(i)
+        copy, index = divmod(i, len(self.display_labels))
+        label = self.display_labels[index]
+        return f"P{copy+1}/{label}" if self.copy_count > 1 else label
 
     @property
     def base_addresses(self):
@@ -270,6 +279,22 @@ class Grid:
         return left, top, right, bottom
 
 
+def _sheet_labels(tree: Layout) -> tuple[str, ...]:
+    """Number distinct left/top edges before raster spacing or repetition.
+
+    A cell spanning several tracks is named by its top-left track. A hidden
+    leaf has no rectangle and cannot introduce an extra row or column.
+    """
+    from studio.layout.visual import name
+    if not any("/" in path for path in tree.addresses):
+        return tree.addresses
+    origins = {(box[0], box[1]) for box, on in zip(tree.rects, tree.enabled) if on}
+    cols = {x: i for i, x in enumerate(sorted({x for x, _ in origins}), 1)}
+    rows = {y: i for i, y in enumerate(sorted({y for _, y in origins}), 1)}
+    return tuple(name(rows[box[1]], cols[box[0]]) if on else path
+                 for box, on, path in zip(tree.rects, tree.enabled, tree.addresses))
+
+
 def make_grid(s: Settings) -> Grid:
     validate_settings(s)
     if s.spacing is not None:
@@ -288,6 +313,7 @@ def make_grid(s: Settings) -> Grid:
         if s.arrange_mode in (MODE_COL_ASSIGN, MODE_ROW_ASSIGN):
             raise ValueError("Phôi lồng cần xếp tuần tự, mỗi ảnh một tờ hoặc một ảnh cho mọi ô.")
         tree = layout(source, u, d)
+        labels = _sheet_labels(tree)
         base_count = len(tree.addresses)
         copies = (1,1)
         if s.repeat_design:
@@ -297,7 +323,8 @@ def make_grid(s: Settings) -> Grid:
                                         to_px(s.gap_x,u,d), to_px(s.gap_y,u,d),
                                         s.spread_x, s.spread_y, not s.formula, s.repeat_limit)
         return Grid(sw, sh, 1, len(tree.addresses), ml, 0, 0, ml, mt, mr, mb,
-                    nested=tree, copies=copies, copy_count=len(tree.addresses) // base_count)
+                    nested=tree, copies=copies, copy_count=len(tree.addresses) // base_count,
+                    display_labels=labels)
     cw, ch = canvas_px(s) if s.spread_x or s.spread_y else (None, None)
     return Grid(
         sw,

@@ -26,7 +26,7 @@ Mở **Xếp phôi → Thiết kế phôi** bằng Ctrl+G. Xem [hướng dẫn v
 Các phần dưới đây là đề xuất nghiên cứu đầy đủ, bao gồm tính năng chưa triển khai.
 
 ## Mô hình
-- Tọa độ Excel: cột A..Z, AA..., hàng 1..n; mỗi container có hệ tọa độ riêng.
+- Công thức đánh địa chỉ riêng cho từng nhóm. Với phôi lồng, `Grid.display_address` lấy nhãn từ các mép trái và mép trên khác nhau trên cụm gốc, trước khi thêm viền hoặc lặp. Ô rộng mang nhãn góc trên trái. `Grid.address` giữ đường dẫn cho liên kết và preset. Kiểm tra bằng `python -m pytest tests/test_sheet_labels.py`.
 - Phôi đơn chứa ảnh và có kích thước vật lý W*H. Container chứa các phôi con, tự tính kích thước đệ quy từ dưới lên.
 - Định danh nội bộ bất biến, độc lập với tọa độ hiển thị; đường dẫn ví dụ A1/A1/B1.
 - Chỉ phôi lá nhận ảnh. Không tự kéo giãn hoặc thu nhỏ kích thước in.

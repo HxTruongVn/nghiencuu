@@ -48,6 +48,8 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 4. **Áp dụng** đưa bản nháp về tờ in. **Hủy** giữ bố cục trước khi sửa. Chọn **Lưu thành…** bên cạnh danh sách preset và nhập tên khác để giữ cả mẫu cũ. **Lưu preset** hỏi trước khi ghi đè. Để dùng lại lưới cơ bản, chọn **Lưới đang cấu hình** trong trình thiết kế. Kiểm tra lại thứ tự ảnh trước khi xuất bằng F2.
 5. Dùng **Q/E** chọn ô trước/sau. **Tuần tự mỗi ô 1 ảnh** dùng nguồn khác nhau, **1 ảnh cho tất cả ô** lặp ảnh trên nhiều kích thước. Mẫu hai mặt thẻ cần hai ảnh riêng theo thứ tự trước, sau.
 
+**Đọc tọa độ sau khi chia.** Tách B1 của lưới 2 cột × 7 hàng thành hai ô ngang thì hàng đầu hiện A1, B1, C1. Ô rộng ở hàng dưới vẫn mang nhãn B2 theo góc trên trái. Nhãn trong sơ đồ và xem trước dùng chung lưới của cụm. Khi lặp, P2/C1 là ô C1 của cụm thứ hai. Công thức giữ đường dẫn phân cấp để đọc lại preset. Nhãn không in lên ảnh.
+
 **Sửa mẫu đã lưu.** Chọn preset, nhấp ô trên tờ rồi nhấn **Ctrl+G**. Sửa **Rộng** hoặc **Cao** theo đơn vị phôi, nhấn **Đổi cỡ từng ô** để xem trước rồi **Áp dụng**. Có thể khoanh nhiều ô cùng lúc. Nếu chọn hai ô 6×4 và 3×4, giữ rộng ở **Giữ riêng** và nhập cao 5 sẽ được 6×5 và 3×5. Nhập 0 để giữ riêng chiều tương ứng. Với lưới đã chia, rộng và cao ở bảng tổng vẫn chỉnh được kích thước gốc. Với mẫu dựng sẵn hoặc công thức, dùng Ctrl+G để sửa trực tiếp từng ô.
 
 **Ví dụ bằng chuột.** Đặt đơn vị cm, khe ngang 0,3 và khe dọc 0 (tắt giãn đều). Chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Hoặc bắt đầu từ hai ô rộng 12,6 cm, cao 4 cm, một cột. Trong **Thiết kế phôi**, chọn hết rồi **Chia cột 2:1:1**. Hai hàng chiếm 12,6 × 8 cm chưa tính lề. Gộp hai ô nhỏ hàng đầu được một ô 6,3 × 4 cm.

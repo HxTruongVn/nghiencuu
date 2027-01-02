@@ -270,6 +270,7 @@ def compose_preview(
     prev = Image.new("RGB", (pw, ph), (255, 255, 255) if bg == BG_WHITE else (203, 213, 225))
     d = ImageDraw.Draw(prev)
     slot_boxes = []
+    annotations = {}
     for i in range(g.count):
         l, t, r, b = g.rect(i)
         x0, y0, x1, y1 = (round(v * sc) for v in (l, t, r, b))
@@ -280,7 +281,6 @@ def compose_preview(
         if x1 <= x0 or y1 <= y0:
             continue
         paint_border(prev, g, i, sc, preview=True)
-        label = g.nested.addresses[i] if g.nested else str(i + 1)
         rot_deg = int(rot_fn(i, paths[i])) % 360 if (rot_fn and i < len(paths)) else 0
         p_item = paths[i] if i < len(paths) else None
         if p_item is not None:
@@ -295,33 +295,31 @@ def compose_preview(
             else:
                 d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(120, 120, 120))
             rot_tag = f" ↻{rot_deg}°" if rot_deg else ""
-            label = f"{label}:T{page_of.get(p_item, '?')}{rot_tag}"
+            annotations[i] = f"{g.display_address(i)}:T{page_of.get(p_item, '?')}{rot_tag}"
         elif paths:
             d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(226, 232, 240))
-            if not g.nested:
-                label = ""
         else:
             d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(216, 230, 243))
         outline_col = (250, 204, 21) if (i == hovered_slot and p_item is not None) else ((56, 189, 248) if i == hovered_slot else (112, 144, 172))
         d.rectangle([x0, y0, x1 - 1, y1 - 1], outline=outline_col, width=2 if i == hovered_slot else 1)
-        if label and p_item is not None:
-            # Annotation must stay inside its slot, never spill into the
-            # paper margins or adjacent gap when the preview is small.
-            tx0, ty0, tx1, ty1 = d.textbbox((0, 0), label)
-            text_w, text_h = tx1 - tx0, ty1 - ty0
-            if w >= text_w + 4 and h >= text_h + 3:
-                d.rectangle([x0, y0, x0 + text_w + 3, y0 + text_h + 2], fill=(15, 23, 42))
-                d.text((x0 + 2 - tx0, y0 + 1 - ty0), label, fill=(255, 255, 255))
-
     prev = rotate_layout(prev, layout_rot_deg)
     slot_boxes = [rotate_box(box, pw, ph, layout_rot_deg) for box in slot_boxes]
     # Coordinates are a screen overlay, upright even on a rotated sheet.
     draw = ImageDraw.Draw(prev)
     fonts = {}
     for i,(l,t,r,b) in enumerate(slot_boxes):
-        if not g.active(i) or (i < len(paths) and paths[i] is not None):
+        if not g.active(i):
             continue
-        label = g.address(i)
+        label = g.display_address(i)
+        if i in annotations:
+            for caption in (annotations[i], label):
+                x0,y0,x1,y1 = draw.textbbox((0,0), caption)
+                tw, th = x1-x0, y1-y0
+                if tw+4 <= r-l and th+3 <= (b-t)//2:
+                    draw.rectangle((l,t,l+tw+3,t+th+2), fill=(15,23,42))
+                    draw.text((l+2-x0,t+1-y0),caption,fill=(255,255,255))
+                    break
+            continue
         for size in (17,13,10):
             if size not in fonts:
                 fonts[size] = ImageFont.load_default(size=size)

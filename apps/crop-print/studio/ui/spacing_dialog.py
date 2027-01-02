@@ -12,7 +12,7 @@ from studio.ui.nested_editor import checked_grid
 
 
 class SpacingDialog(QDialog):
-    def __init__(self, parent, settings, address):
+    def __init__(self, parent, settings, address, label=None):
         super().__init__(parent)
         self.setWindowTitle("Viền ngoài và khe bổ sung")
         self.settings = settings
@@ -89,12 +89,13 @@ class SpacingDialog(QDialog):
         self.common_style = style_row(options, self.common)
         self.styles = dict(options.get("styles", {}))
         if address:
-            self.local = QCheckBox(f"Viền riêng ô {address} · Áp dụng cho mọi bản lặp")
+            label = label or address
+            self.local = QCheckBox(f"Viền riêng ô {label} · Áp dụng cho mọi bản lặp")
             self.local.setChecked(address in self.overrides)
             form.addWidget(self.local)
             grid = QGridLayout()
             form.addLayout(grid)
-            self.edges = fields(1, address, labels, self.overrides.get(address, default))
+            self.edges = fields(1, label, labels, self.overrides.get(address, default))
             self.local_style = style_row(self.styles.get(address, options), self.edges)
             for field in (*self.edges, *self.local_style):
                 field.setEnabled(self.local.isChecked())
