@@ -2,7 +2,7 @@
 from dataclasses import replace
 
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QPushButton,
-                               QScrollArea, QTabWidget)
+                               QScrollArea, QTabWidget, QWidget, QVBoxLayout)
 
 from studio.layout.settings import canvas_px
 
@@ -22,7 +22,24 @@ class SheetDraft:
         self.panels.setDocumentMode(True)
         self.panels.tabBar().setExpanding(True)
         self.workspace.addWidget(self.panels)
-        self.panels.addTab(self.slot_panel, "Ô phôi")
+        slot_body = QWidget()
+        slot_layout = QVBoxLayout(slot_body)
+        slot_layout.addWidget(self.slot_panel)
+        source = host.design_pages[1][1].layout()
+        self.spacing_home = source
+        self.spacing_index = source.indexOf(host.btn_spacing)
+        slot_layout.addWidget(host.btn_spacing)
+        host.btn_spacing.setAutoDefault(False)
+        self.gap_index = next(i for i in range(source.count()) if source.itemAt(i).layout() is not None)
+        gaps = source.takeAt(self.gap_index).layout()
+        gaps.setParent(None)
+        slot_layout.addLayout(gaps)
+        self.slot_layout = slot_layout
+        slot_scroll = QScrollArea()
+        slot_scroll.setWidgetResizable(True)
+        slot_scroll.setFrameShape(QScrollArea.NoFrame)
+        slot_scroll.setWidget(slot_body)
+        self.panels.addTab(slot_scroll, "Ô phôi")
         self.scrollers = []
         for title, body in host.design_pages:
             scroll = QScrollArea()
@@ -31,7 +48,7 @@ class SheetDraft:
             scroll.setWidget(body)
             body.show()
             self.scrollers.append(scroll)
-            self.panels.addTab(scroll, title)
+            self.panels.addTab(scroll, "Xếp phôi" if body is host.design_pages[1][1] else title)
         card = host.grid_section.parentWidget()
         self.home = card.parentWidget().layout()
         self.home_index = self.home.indexOf(card)
@@ -73,6 +90,10 @@ class SheetDraft:
         self.home.insertWidget(self.home_index, card)
         card.show()
         host.btn_max.show()
+        gaps = self.slot_layout.takeAt(2).layout()
+        gaps.setParent(None)
+        self.spacing_home.insertLayout(self.gap_index, gaps)
+        self.spacing_home.insertWidget(self.spacing_index, host.btn_spacing)
         for scroll in self.scrollers:
             page = scroll.takeWidget()
             page.setParent(host)
