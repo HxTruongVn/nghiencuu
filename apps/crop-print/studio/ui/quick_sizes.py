@@ -318,6 +318,10 @@ class RowActions:
             self.summary.setText(str(exc))
 
     def _row_action(self, kind, pair):
+        if kind == "remove":
+            return self.delete_slots(self.preview.selected)
+        if kind == "append":
+            return self.add_slots(pair, 1)
         rows, starts = self.group_rows()
         selected = self.preview.selected
         count = self.preview.grid.count
@@ -330,22 +334,13 @@ class RowActions:
             except ValueError:
                 return False
 
-        if kind == "remove":
-            keep = [[p for j, p in enumerate(row, start) if j not in selected]
-                    for start, row in zip(starts, rows)]
-            self.new_rows([row for row in keep if row], [])
-        elif kind == "insert":
+        if kind == "insert":
             size, row = pair
             if row == len(rows):
                 self.new_rows(rows + [[size]], [count])
             else:
                 rows[row].append(size)
                 self.new_rows(rows, [starts[row]+len(rows[row])-1])
-        elif kind == "append":
-            if not rows:
-                return self.new_rows([[pair]], [0])
-            candidate = rows[:-1] + [rows[-1] + [pair]]
-            self.new_rows(candidate if fits(candidate) else rows + [[pair]], [count])
         elif kind == "mix":
             self.new_rows(rows + [MIX], range(count, count+len(MIX)))
         else:

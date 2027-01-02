@@ -67,6 +67,8 @@ def test_size_choice_and_gap(draft):
     assert d.sizes[1] == (3, 4) and v.selected == {1}
     d.select_all()
     d.remove.click()
+    assert v.grid.count == 0
+    d.undo.click()
     assert v.grid.count == 5
     d.undo.click()
     assert v.grid.count == 4
@@ -151,3 +153,101 @@ def test_replace_pending_suggestions(draft, monkeypatch):
         QTest.qWait(10)
     assert draft.choices.count()
     assert all(not draft.choices.itemText(i).startswith("A1") for i in range(draft.choices.count()))
+
+
+def test_live_count_regular_and_template(draft):
+    d = draft
+    d.sample(1)
+    d.plus.click()
+    assert d.quantity.value() == d.preview.grid.count == 3
+    d.undo.click()
+    assert d.quantity.value() == 2
+    d.sample(2)
+    d.quantity.setFocus()
+    d.quantity.selectAll()
+    QTest.keyClicks(d.quantity, "9")
+    QTest.keyClick(d.quantity, Qt.Key_Return)
+    assert d.isVisible() and d.quantity.value() == d.preview.grid.count == 9
+    d.minus.click()
+    assert d.quantity.value() == 8
+    d.preview.selected = {0, 1}
+    d.selection()
+    d.preview.setFocus()
+    QTest.keyClick(d.preview, Qt.Key_Delete)
+    assert d.quantity.value() == 6
+    d.quantity.setValue(0)
+    assert d.empty
+    d.plus.click()
+    assert d.quantity.value() == 1
+
+
+def test_delete_split_and_refill(draft):
+    d = draft
+    d.sample(1)
+    v = d.preview
+    v.selected = {0}
+    d.selection()
+    d.divide.click()
+    assert d.quantity.value() == 3
+    before = [v.grid.rect(i) for i in range(3)]
+    v.selected = {1}
+    d.selection()
+    w, h = d.sizes[1]
+    d.remove.click()
+    assert d.quantity.value() == 2
+    assert [v.grid.rect(i) for i in range(2)] == [before[0], before[2]]
+    d.width_input.setValue(w)
+    d.height_input.setValue(h)
+    d.append.click()
+    assert d.quantity.value() == 3 and v.grid.rect(2) == before[1]
+    d.undo.click()
+    d.undo.click()
+    assert d.edits[-1][0] == "split"
+
+
+def test_delete_preserves_personal_border(draft):
+    d = draft
+    d.sample(1)
+    d.settings = replace(d.settings, cv_w=150, spacing={"border":[0]*4, "slots":{"B1":[1]*4}})
+    d.render()
+    d.preview.selected = {0}
+    d.selection()
+    d.remove.click()
+    assert d.quantity.value() == 1
+    assert d.settings.spacing["slots"] == {"A1":[1]*4}
+    d.undo.click()
+    assert d.settings.spacing["slots"] == {"B1":[1]*4}
+
+
+def test_oversize_draft_can_shrink(draft):
+    draft.settings = replace(draft.settings, cv_h=50)
+    draft.render()
+    assert not draft.apply.isEnabled()
+    for n in (5, 4, 3):
+        draft.minus.click()
+        assert draft.quantity.value() == n
+    assert draft.apply.isEnabled()
+    draft.plus.click()
+    assert draft.quantity.value() == 3
+
+
+def test_delete_regular_keeps_other_rows(draft):
+    draft.sample(1)
+    draft.quantity.setValue(4)
+    draft.preview.selected = {0}
+    draft.selection()
+    draft.remove.click()
+    assert draft.quantity.value() == 3
+    assert [len(r) for r in draft.group_rows()[0]] == [1, 2]
+    draft.undo.click()
+    assert not draft.edits and draft.quantity.value() == 4
+
+
+def test_plus_selects_new_slot(draft):
+    draft.settings = replace(draft.settings, cv_w=210)
+    draft.render()
+    draft.plus.click()
+    assert draft.preview.selected == {6}
+    draft.all.click()
+    QTest.keyClick(draft.all, Qt.Key_Delete)
+    assert draft.empty

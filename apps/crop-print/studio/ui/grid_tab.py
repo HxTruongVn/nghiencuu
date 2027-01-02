@@ -485,6 +485,10 @@ class SlotGridTabWidget(QWidget):
         add_line(gs, 0, 0, "Rộng phôi", "slot_w", s_def.slot_w, 68)
         add_line(gs, 0, 2, "Cao phôi", "slot_h", s_def.slot_h, 68)
         add_line(gs, 2, 0, "Số phôi", "count", s_def.count, 68)
+        # The designer has a single live count above the canvas. The seed
+        # remains available for replaying split operations and old presets.
+        for column in (0, 1):
+            gs.itemAtPosition(2, column).widget().hide()
         add_line(gs, 2, 2, "Số cột", "cols", s_def.cols, 68)
         add_line(gaps, 0, 0, "Khe ngang", "gap_x", s_def.gap_x, 68)
         add_line(gaps, 0, 2, "Khe dọc", "gap_y", s_def.gap_y, 68)

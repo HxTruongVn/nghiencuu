@@ -79,6 +79,10 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 
 Mở **Xếp phôi → Thiết kế phôi** bằng **Ctrl+G**. Chỉnh lưới hiện tại, chọn mẫu hoặc bấm **Tạo mới** để bắt đầu bằng tờ trống. Tờ mới giữ giấy, lề, viền chung và khe, bỏ viền riêng của ô cũ và tắt lặp cụm. Chọn cỡ để đặt A1 trước khi áp dụng hoặc lưu. **Hoàn tác** cho phép quay lại bố cục trước đó.
 
+Trên thanh trên cùng, **Số phôi** hiển thị số ô trong một cụm trước khi lặp. Nhấn **−** để bớt ô cuối, **+** để thêm, hoặc nhập số rồi nhấn **Enter**. Lưới đều giữ số cột. Bố cục theo hàng dùng cỡ đang nhập, nối cuối hàng rồi xuống hàng mới. Nếu giấy không đủ, kiểm tra thông báo dưới bản xem trước.
+
+Chọn một hoặc nhiều ô rồi dùng **Xóa ô đã chọn** hoặc **Delete**. Các ô còn lại trong hàng dồn sang trái. Chọn hết rồi xóa hoặc đặt số phôi về 0 để trở về tờ trống. Cần ít nhất một ô và bố cục vừa giấy để áp dụng hoặc lưu. Có thể giảm dần số lượng kể cả khi tờ đang vượt khổ.
+
 **Gợi ý phần giấy trống** thử cả hai hướng của từng cỡ trong thư viện ở cuối mỗi hàng và đầu hàng mới. Mỗi phương án được kiểm tra bằng cách dựng thử cả tờ với lề, viền, khe và DPI hiện tại. Chọn tọa độ và cỡ rồi bấm **Đặt ô**. Nhãn **xếp lại** báo trước có ô cũ sẽ dịch chuyển. Thêm vào hàng phía trên có thể đổi thứ tự ảnh ở hàng sau.
 
 Nhấp dấu **+** để giới hạn gợi ý tại một vị trí. Với hơn 48 ô, mặc định chỉ xét hàng cuối và hàng mới để giảm thời gian chờ. Gợi ý dùng cho bố cục theo hàng, hiện đủ ô, chưa lặp cụm và không có viền riêng. Khoảng trống nằm giữa các nhóm lồng chưa được xét.
@@ -87,7 +91,7 @@ Nhấp dấu **+** để giới hạn gợi ý tại một vị trí. Với hơn
 - **Đặt thêm.** Chọn dấu **+** có địa chỉ rồi nhấp một cỡ hoặc thả lên dấu **+**. Dấu này chỉ vị trí nối ở cuối hàng hoặc đầu hàng mới. Khi thả vào khoảng trắng khác, ứng dụng thử nối cuối hàng cuối rồi xuống hàng mới nếu thiếu chiều rộng. Có thể nhập rộng và cao rồi dùng **Thêm phôi kế tiếp**. Nếu vượt giấy, ứng dụng giữ nguyên bố cục và báo lỗi.
 - **Lặp hàng.** Chọn một ô trong hàng mẫu rồi nhấn **Lặp thêm 1 hàng** hoặc **M** để nối nhiều bản tới khi hết chỗ. M trong cửa sổ thiết kế tuân theo trạng thái phím đơn F8. Ngoài cửa sổ này, M vẫn điều khiển cả cụm. Nút cụm bên trái nối một hàng gồm một phôi 6 × 4 và hai phôi 3 × 4 cm.
 - **Quản lý cỡ.** Dùng **Thêm cỡ…** để lưu kích thước. Nhấp phải một cỡ để sửa, đổi thứ tự hoặc bỏ khỏi thư viện. Cỡ được lưu riêng trên máy trong `%APPDATA%/SlotGrid/session.json` theo mm, hiển thị theo **Hiển thị → Đơn vị**. Hủy bản nháp hoặc hoàn tác bố cục vẫn giữ thay đổi của thư viện.
-- **Giữ liên kết.** Thêm, bỏ và lặp hàng áp dụng cho lưới và mẫu theo hàng. Phôi có nhóm chia/gộp, công thức riêng, ô ẩn hay viền riêng từng ô cần giữ địa chỉ. Khi đó các lệnh đổi cấu trúc hàng bị khóa. Vẫn có thể chọn ô để đặt kích thước. Bỏ ô sẽ dồn các ô sau trong hàng, cần giữ tối thiểu một ô. Nếu đang gán ảnh hoặc xoay thủ công, ứng dụng kiểm tra địa chỉ trước khi đổi.
+- **Giữ liên kết.** Với ô đã chia, gộp, có công thức hoặc viền riêng, thêm hoặc xóa từng ô chuyển bản nháp sang tọa độ cố định theo mm. Cấu trúc nhóm cũ được thay bằng từng ô. Nhấn **Hoàn tác** để khôi phục. Hiện đủ các ô trước khi sửa nhóm ẩn. Gán ảnh và xoay thủ công được kiểm tra trước khi đổi địa chỉ.
 - **Lưu bố cục.** Nhập tên và bấm **Lưu preset mới** ngay trong cửa sổ thiết kế. Khi mở lại, rộng và cao từng ô được giữ theo kích thước in, khe và lề theo thiết lập của tờ.
 
 Ví dụ với giấy 13 × 30 cm, lề 0,3 cm mỗi cạnh, khe 0,2 cm, viền 0 và tắt giãn đều, chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Nhấp B1 rồi nhấn M để được 7 hàng, mỗi hàng 3 ô.

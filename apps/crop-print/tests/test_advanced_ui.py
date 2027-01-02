@@ -188,3 +188,40 @@ def test_new_layout_inline_controls():
     assert grid._preview_grid.count == 1
     w.close()
     app.processEvents()
+
+
+def test_preset_quantity_reload():
+    app = QApplication.instance() or QApplication([])
+    w = HxTruongMainWindow()
+    w.tabs.setCurrentIndex(1)
+    w.show()
+    grid = w.grid_tab
+    counts = []
+
+    def edit():
+        d = grid.designer
+        try:
+            if not counts:
+                d.create.click()
+                d.quantity.setValue(5)
+                counts.append(d.preview.grid.count)
+                d.preset_name.setText("Năm ô")
+                d.save_copy.click()
+            else:
+                d.minus.click()
+                counts.append(d.preview.grid.count)
+                d.accept()
+        finally:
+            if d.isVisible():
+                d.reject()
+
+    for _ in range(2):
+        QTimer.singleShot(30, edit)
+        grid.edit_formula(page=1)
+    assert counts == [5, 4]
+    assert grid._preview_grid.count == 4
+    grid.apply_preset()
+    grid.redraw()
+    assert grid._preview_grid.count == 5
+    w.close()
+    app.processEvents()
