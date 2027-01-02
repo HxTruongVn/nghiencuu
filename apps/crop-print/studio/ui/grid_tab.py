@@ -376,6 +376,8 @@ class SlotGridTabWidget(QWidget):
         self.btn_sheet_right = tool("↷ Tờ", "rotate-cw", "Xoay cả tờ phải 90°", "Xoay cả tờ phải", "Shift+C", lambda: self.rotate_sheet(90), "Xoay giấy, lưới và lề.")
         tools.addStretch(1)
         workspace.addLayout(tools)
+        arrange_tools = QHBoxLayout()
+        center_lay.addLayout(arrange_tools)
         workspace.addWidget(self.pv_widget, 1)
         center_lay.addLayout(workspace, 1)
         bind_local(self.pv_widget, "Tab", "Chọn ô phôi tiếp theo", lambda: self.cycle_slot(1))
@@ -562,6 +564,45 @@ class SlotGridTabWidget(QWidget):
         note.setWordWrap(True)
         gl.addWidget(note, 1, 0, 1, 2)
         section(layout_lay, "spread", "Giãn đều và bật/tắt ô", grp_spread, True)
+        def toggle_tool(check, icon, title):
+            button = QPushButton()
+            button.setCheckable(True)
+            button.setChecked(check.isChecked())
+            button.setFixedSize(36, 30)
+            set_icon(button, icon, title, description=check.toolTip(), only=True)
+            button.toggled.connect(check.setChecked)
+            check.toggled.connect(button.setChecked)
+            check.setVisible(False)
+            arrange_tools.addWidget(button)
+            return button
+        for key, icon, title in (
+            ("spread_x", "arrow-right", "Giãn ngang"),
+            ("spread_y", "arrow-down", "Giãn dọc"),
+            ("odd_cols", "layout-grid", "Cột lẻ"),
+            ("even_cols", "layout-grid", "Cột chẵn"),
+            ("odd_rows", "layout-grid", "Hàng lẻ"),
+            ("even_rows", "layout-grid", "Hàng chẵn"),
+        ):
+            toggle_tool(self.layout_flags[key], icon, title)
+        both = QPushButton()
+        both.setCheckable(True)
+        both.setFixedSize(36, 30)
+        set_icon(both, "maximize", "Giãn đều 4 hướng", only=True)
+        def sync_both(*_):
+            both.blockSignals(True)
+            both.setChecked(all(self.layout_flags[k].isChecked() for k in ("spread_x", "spread_y")))
+            both.blockSignals(False)
+        def spread_both(on):
+            for k in ("spread_x", "spread_y"):
+                self.layout_flags[k].setChecked(on)
+            sync_both()
+        both.clicked.connect(spread_both)
+        for k in ("spread_x", "spread_y"):
+            self.layout_flags[k].toggled.connect(sync_both)
+        sync_both()
+        arrange_tools.insertWidget(2, both)
+        toggle_tool(self.chk_auto_rotate, "rotate-cw", "Tự xoay ảnh khớp chiều ô")
+        arrange_tools.addStretch(1)
 
         for key in LENGTHS:
             step = 0.5 if key in PAPER else 0.1
