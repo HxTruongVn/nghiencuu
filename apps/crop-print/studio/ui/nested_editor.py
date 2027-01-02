@@ -366,8 +366,9 @@ class FormulaDialog(SheetDraft, SlotCount, RowActions, QDialog):
         row = QHBoxLayout()
         form.addLayout(row)
         self.all = button(row, "Chọn hết", self.select_all)
+        row.addWidget(QLabel("Chia ô thành:"))
         self.rows, self.cols = QSpinBox(), QSpinBox()
-        for label, spin, value in (("Hàng", self.rows, 1), ("Cột", self.cols, 2)):
+        for label, spin, value in (("Dòng", self.rows, 1), ("Cột", self.cols, 2)):
             row.addWidget(QLabel(label))
             spin.setRange(1, 32)
             spin.setValue(value)
