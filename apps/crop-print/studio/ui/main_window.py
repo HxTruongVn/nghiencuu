@@ -232,7 +232,7 @@ class HxTruongMainWindow(QMainWindow):
         m_grid = mb.addMenu("Xếp &phôi")
         self._tab_menus[1].append(m_grid)
         add(m_grid, "Thiết kế phôi…", self.grid_tab.edit_formula, "Ctrl+G", tab=1)
-        add(m_grid, "Viền ngoài và khe…", self.grid_tab.edit_spacing, tab=1)
+        add(m_grid, "Viền ngoài và khe…", lambda: self.grid_tab.edit_formula(page=2), tab=1)
         add(m_grid, "Lưu thành mẫu mới…", self.grid_tab.save_as_preset, tab=1)
         add(m_grid, "Xếp tối đa / bật tắt lặp cụm", self.grid_tab.fill_max, "M", tab=1)
         m_grid.addSeparator()
@@ -359,6 +359,9 @@ class HxTruongMainWindow(QMainWindow):
 
     def _show_advanced(self):
         tab = self.tabs.currentWidget()
+        if tab is self.grid_tab:
+            tab.edit_formula(page=1)
+            return
         tab.advanced.setChecked(True)
         tab.advanced_pages.tabBar().setFocus()
         tab.settings_scroll.ensureWidgetVisible(tab.advanced.parentWidget(), 0, 6)
@@ -368,7 +371,8 @@ class HxTruongMainWindow(QMainWindow):
         self._show_sources(True)
         for tab in (self.crop_tab, self.grid_tab):
             tab.splitter.setSizes([265, 720, 360])
-            tab.advanced_pages.setCurrentIndex(0)
+            if tab is self.crop_tab:
+                tab.advanced_pages.setCurrentIndex(0)
             for toggle in tab.findChildren(QToolButton, "section"):
                 toggle.setChecked(toggle.property("initial"))
             tab.settings_scroll.verticalScrollBar().setValue(0)

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import QCheckBox
 from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QGridLayout
-from studio.ui.design import advanced_panel, section
+from studio.ui.design import section
 from studio.ui.units import LENGTHS, PAPER, bind_formula, convert, read_length, write_length
 from PySide6.QtWidgets import QGroupBox
 from PySide6.QtWidgets import QHBoxLayout
@@ -172,6 +172,7 @@ class SettingsScroll(QScrollArea):
 class SlotGridTabWidget(QWidget):
     def __init__(self, get_cropped=None, parent=None):
         super().__init__(parent)
+        self.designer = None
         self.unit = "cm"
         self.shared_unit = False
         self.formula = ""
@@ -476,7 +477,8 @@ class SlotGridTabWidget(QWidget):
         self.paper_dimensions = [gc.itemAtPosition(1, c).widget() for c in range(4)]
         cb_paper.currentTextChanged.connect(self._show_custom_paper)
         self._show_custom_paper(cb_paper.currentText())
-        self.paper_section = section(settings_lay, "cv", "Khổ giấy · cm", grp_cv, True)
+        self.paper_section = section(paper_lay, "cv", "Khổ giấy · cm", grp_cv, True)
+        paper_lay.insertWidget(0, self.paper_section.parentWidget())
 
         grp_grid = QGroupBox("KÍCH THƯỚC && BỐ TRÍ PHÔI")
         gs = QGridLayout(grp_grid)
@@ -495,7 +497,7 @@ class SlotGridTabWidget(QWidget):
         set_icon(btn_max, "layout-grid", "Xếp tối đa theo khổ giấy", refs="Xếp tối đa / bật tắt lặp cụm", description="Lưới đều xếp tối đa. Phôi thiết kế lặp cả cụm theo lề và khe. Nhấn M lần nữa để về một cụm.")
         self.btn_max = btn_max
         self.btn_formula = QPushButton("Thiết kế / đổi cỡ ô…  Ctrl+G")
-        self.btn_formula.setToolTip("Chọn ô để đổi cỡ, chia, gộp bằng chuột hoặc nhập công thức (Ctrl+G)")
+        self.btn_formula.setToolTip("Thiết kế phôi, giấy, lề, viền, khe và preset (Ctrl+G)")
         self.btn_formula.clicked.connect(self.edit_formula)
         preview_header.addWidget(self.btn_formula)
         btn_max.clicked.connect(self.fill_max)
@@ -603,14 +605,22 @@ class SlotGridTabWidget(QWidget):
         btn_print_last.clicked.connect(self.print_last)
         gp.addWidget(QLabel("Số bản"), 2, 0)
         gp.addWidget(self.ed_copies, 2, 1)
-        gp.addWidget(btn_print_last, 2, 2, 1, 2)
         section(output_lay, "print", "Máy in", grp_print, True)
-        layout_lay.addLayout(source_actions)
+        local_note = QLabel("Tên tệp, máy in, kiểu in và số bản chỉ lưu trên máy này.")
+        local_note.setWordWrap(True)
+        output_lay.addWidget(local_note)
+        options.addLayout(source_actions)
+        self.settings_scroll = settings_scroll
+        self.design_pages = [("Giấy và lề", paper_page), ("Viền và khe", layout_page),
+                             ("Xuất và in", output_page)]
+        for _, page in self.design_pages:
+            page.setParent(self)
+            page.hide()
+        self.sheet_button = QPushButton("Thiết kế giấy, lề, viền và khe…   Ctrl+,")
+        self.sheet_button.clicked.connect(lambda: self.edit_formula(page=1))
+        settings_lay.addWidget(self.sheet_button)
         for page in (paper_lay, layout_lay, output_lay):
             page.addStretch(1)
-        self.advanced = advanced_panel(self, settings_scroll, settings_lay, "grid_advanced", [
-            ("Giấy và lề", paper_page), ("Viền và ô", layout_page), ("Xuất và in", output_page),
-        ])
         self.advanced_summary = QLabel()
         self.advanced_summary.setWordWrap(True)
         settings_lay.addWidget(self.advanced_summary)
@@ -630,7 +640,10 @@ class SlotGridTabWidget(QWidget):
         set_icon(self.btn_cancel, "x", "Hủy tác vụ xuất/in", refs="Hủy xuất/in đang chạy", fallback_keys=("Esc",))
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.clicked.connect(self.cancel_event.set)
-        output_lay.insertWidget(output_lay.count()-1, btn_tpl)
+        output_actions = QHBoxLayout()
+        output_actions.addWidget(btn_tpl)
+        output_actions.addWidget(btn_print_last)
+        settings_lay.addLayout(output_actions)
         self.btn_cancel.hide()
         self.prog_bar = QProgressBar()
         self.prog_bar.setValue(0)
@@ -647,16 +660,25 @@ class SlotGridTabWidget(QWidget):
         splitter.setSizes([300, 800, 380])
 
     def _layout_flags_changed(self, _checked=None):
+        self._sync_layout_flags()
+        self._redraw_timer.start()
+
+    def _sync_layout_flags(self):
+        formula, edits, repeat = self.formula, self.edits, self.repeat_design
+        if self.designer:
+            formula, edits, repeat = self.designer.formula, self.designer.edits, self.designer.repeat_design
         mode = (self.spacing or {}).get("mode")
         managed = mode in ("total", "auto")
         for axis in ("x", "y"):
             spread = self.layout_flags["spread_" + axis]
-            spread.setEnabled(not managed and (not self.formula or self.repeat_design))
-            editable = not self.formula or bool(self.edits) or self.repeat_design
+            spread.setEnabled(not managed and (not formula or repeat))
+            editable = not formula or bool(edits) or repeat
             self.inputs["gap_" + axis].setEnabled(editable and not managed and not spread.isChecked())
+        for key, widget in self.layout_flags.items():
+            if not key.startswith("spread_"):
+                widget.setEnabled(not (formula or edits))
         self.btn_spacing.setText({"auto": "Viền · Giãn theo lề…", "total": "Viền · Trần tổng…"}
                                  .get(mode, "Viền ngoài và khe…"))
-        self._redraw_timer.start()
 
     def _unit_titles(self):
         self.paper_section.setText("Khổ giấy · " + self.unit)
@@ -667,7 +689,7 @@ class SlotGridTabWidget(QWidget):
         if self.unit == "px" and self._get_val("paper") != CUSTOM:
             try:
                 self.fill_paper()
-            except ValueError:
+            except (ValueError, OverflowError):
                 pass  # Allow incomplete DPI while the user types.
 
     def plan_unit(self, target):
@@ -781,7 +803,12 @@ class SlotGridTabWidget(QWidget):
             return
         a, b = PAPERS[key]
         land = self._get_val("orient") == LANDSCAPE
-        dpi = int(num(self._get_val("dpi")))
+        try:
+            dpi = int(num(self._get_val("dpi")))
+            if not 10 <= dpi <= 2400:
+                return
+        except (ValueError, OverflowError):
+            return
         for key, mm in zip(PAPER, sorted((a, b), reverse=land)):
             write_length(self.inputs[key], convert(mm, "mm", self.unit, dpi), self.unit)
         self._redraw_timer.start()
@@ -804,6 +831,12 @@ class SlotGridTabWidget(QWidget):
         if addresses != self._addresses and (self.custom_slots or self.slot_rotations):
             raise ValueError("Địa chỉ ô sẽ thay đổi. Hãy lưu kết quả rồi bỏ gán tay và đặt lại xoay trước khi đổi cấu trúc.")
 
+    def _base_fields(self, text, edits):
+        for widget in self.base_sizes:
+            widget.setVisible(not text and not (edits and edits[0][0] in ("template", "rows")))
+        for key in ("count", "cols"):
+            self.inputs[key].setEnabled(not (text or edits))
+
     def _set_formula(self, text, grid, edits=(), repeat=False, limit=0):
         self._check_links(grid)
         self.formula = text
@@ -811,10 +844,7 @@ class SlotGridTabWidget(QWidget):
         designed = bool(text or edits)
         self._addresses = grid.base_addresses
         self.btn_formula.setText("Sửa phôi / đổi cỡ ô…  Ctrl+G" if designed else "Thiết kế / đổi cỡ ô…  Ctrl+G")
-        for widget in self.base_sizes:
-            widget.setVisible(not text and not (edits and edits[0][0] in ("template", "rows")))
-        for key in ("count", "cols"):
-            self.inputs[key].setEnabled(not designed)
+        self._base_fields(text, edits)
         for key, flag in self.layout_flags.items():
             flag.setEnabled(not designed or (key.startswith("spread_") and not text))
         self.repeat_design = bool(designed and repeat)
@@ -876,6 +906,9 @@ class SlotGridTabWidget(QWidget):
         self._emit_status(f"{target} cụm · {grid.active_count} ô hiện · M thêm một cụm")
 
     def edit_spacing(self):
+        if self.designer:
+            self.designer.edit_border()
+            return
         from studio.ui.spacing_dialog import SpacingDialog
         if self.working:
             return
@@ -898,21 +931,31 @@ class SlotGridTabWidget(QWidget):
             self.pv_widget.setFocus()
         dialog.deleteLater()
 
-    def edit_formula(self):
-        if self.working:
+    def edit_formula(self, checked=False, *, page=0):
+        if self.working or self.designer:
             self._emit_status("Chờ xuất xong trước khi sửa phôi.")
             return
         try:
-            dialog = FormulaDialog(self, self.settings(), self._check_links)
-            if dialog.exec():
-                settings = replace(self.settings(), formula=dialog.formula, edits=dialog.edits,
-                                   repeat_design=dialog.repeat_design)
-                self._set_formula(dialog.formula, checked_grid(settings), dialog.edits, settings.repeat_design, settings.repeat_limit)
-                self.redraw()
-                self.pv_widget.setFocus()
-            dialog.deleteLater()
-        except ValueError as exc:
+            original = self.settings()
+        except (ValueError, OverflowError) as exc:
             self._emit_status(str(exc))
+            return
+        dialog = FormulaDialog(self, original, self._check_links)
+        self.designer = dialog
+        self._redraw_timer.stop()
+        try:
+            dialog.attach_sheet(self, page)
+            if dialog.exec():
+                settings = dialog.result_settings()
+                self._set_formula(settings.formula, checked_grid(settings), settings.edits,
+                                  settings.repeat_design, settings.repeat_limit)
+        finally:
+            self.designer = None
+            dialog.detach_sheet()
+            dialog.deleteLater()
+            self._layout_flags_changed()
+            self.redraw()
+            self.pv_widget.setFocus()
 
     def fill_max(self):
         if self.formula or self.edits:
@@ -1200,6 +1243,9 @@ class SlotGridTabWidget(QWidget):
 
     def redraw(self):
         self._redraw_timer.stop()
+        if self.designer:
+            self.designer.update_sheet()
+            return
         try:
             s = self.settings()
             g = checked_grid(s)
@@ -1275,7 +1321,10 @@ class SlotGridTabWidget(QWidget):
             summary.append("Tự xoay")
         if g.active_count < g.count:
             summary.append(f"Ẩn {g.count-g.active_count} ô")
-        self.advanced_summary.setText(" · ".join(summary))
+        self.advanced_summary.setText(
+            f"{s.paper} · {s.cv_w:.6g} × {s.cv_h:.6g} {s.cv_unit}\n"
+            f"Lề trái / trên / phải / dưới · {' / '.join(f'{v:.5g}' for v in s.margins())} {s.slot_unit}\n"
+            + " · ".join(summary))
         self.lbl_grid_info.setText(
             f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · {description} · bật {g.active_count}/{g.count} ô · cần {gw}x{gh}px{warn}{note}{err}\n"
             f"Lề tới khung ({s.slot_unit}): Trái {left:g} · Phải {right:g} · Trên {top:g} · Dưới {bottom:g}")
@@ -1454,12 +1503,12 @@ class SlotGridTabWidget(QWidget):
     def save_preset(self):
         self._save_named(self.ed_preset_name.text().strip(), False)
 
-    def _save_named(self, name, new):
+    def _save_named(self, name, new, draft=None):
         if not name:
             self._emit_status("Hãy nhập tên preset trước khi lưu.")
             return
         try:
-            settings = self.settings()
+            settings = draft if draft is not None else self.settings()
             if settings.formula or settings.edits:
                 checked_grid(settings)
             if new and any(n.casefold() == name.casefold() for n in self.presets):
@@ -1474,6 +1523,8 @@ class SlotGridTabWidget(QWidget):
             self.presets = updated
             self.ed_preset_name.setText(name)
         except (ValueError, OSError) as e:
+            if draft is not None:
+                raise
             self._emit_status(f"Lỗi: {e}")
             return
         self.cb_preset.blockSignals(True)

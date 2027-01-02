@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from studio.layout.settings import CUSTOM, MODE_ONE_FOR_ALL, MODE_SEQUENCE
@@ -29,24 +29,36 @@ def test_workspace_setup():
         assert grid.cb_preset.isVisible() and grid.btn_save_as.isVisible()
         assert not grid.inputs["margin_left"].isVisible()
         assert not grid.inputs["cv_w"].isVisible()
-        grid.inputs["paper"].setCurrentText(CUSTOM)
-        assert grid.inputs["cv_w"].isVisible()
-        grid.inputs["paper"].setCurrentText("A4")
         old = grid.settings()
+        checks = []
+
+        def inspect():
+            d = grid.designer
+            try:
+                checks.append(d.panels.currentIndex() == 1)
+                grid.inputs["paper"].setCurrentText(CUSTOM)
+                checks.append(grid.inputs["cv_w"].isVisible())
+                grid.inputs["paper"].setCurrentText("A4")
+                for i, widget in enumerate((grid.inputs["margin_left"], grid.btn_spacing, grid.cb_printer)):
+                    d.panels.setCurrentIndex(i+1)
+                    QTest.qWait(30)
+                    checks.append(widget.isVisible())
+                    checks.append(d.scrollers[i].horizontalScrollBar().maximum() == 0)
+                checks.append(not grid.inputs["quality"].isVisible())
+                grid.inputs["fmt"].setCurrentText("JPG")
+                checks.append(grid.inputs["quality"].isVisible())
+                grid.inputs["dpi"].setText("254")
+                grid.ed_copies.setText("3")
+            finally:
+                d.reject()
+
+        QTimer.singleShot(50, inspect)
         QTest.keyClick(w, Qt.Key_Comma, Qt.ControlModifier)
-        for i, widget in enumerate((grid.inputs["margin_left"], grid.btn_spacing, grid.cb_printer)):
-            grid.advanced_pages.setCurrentIndex(i)
-            QTest.qWait(30)
-            assert widget.isVisible()
-            assert grid.settings_scroll.horizontalScrollBar().maximum() == 0
-        assert grid.settings() == old
-        assert not grid.inputs["quality"].isVisible()
-        grid.inputs["fmt"].setCurrentText("JPG")
-        assert grid.inputs["quality"].isVisible()
+        assert len(checks) == 10 and all(checks)
+        assert grid.settings() == old and grid.ed_copies.text() == "1"
         grid.inputs["dpi"].setText("254")
         w._reset_layout()
-        assert not grid.advanced.isChecked() and not crop.advanced.isChecked()
-        assert grid.advanced_pages.currentIndex() == 0
+        assert not crop.advanced.isChecked()
         assert grid.settings().dpi == 254
         assert grid.settings_scroll.verticalScrollBar().value() == 0
     finally:
@@ -73,3 +85,72 @@ def test_preset_updates_basic_and_advanced_fields():
     finally:
         w.close()
         app.processEvents()
+
+
+def test_designer_preset_roundtrip(monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+    from studio.ui.nested_editor import checked_grid
+    from studio.data.storage import load_presets
+    app = QApplication.instance() or QApplication([])
+    w = HxTruongMainWindow()
+    w.tabs.setCurrentIndex(1)
+    w.show()
+    grid = w.grid_tab
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("Tờ 13", True))
+    snapshots = []
+
+    def border():
+        d = app.activeModalWidget()
+        d.common[0].setValue(.05)
+        d.accept()
+        if d.isVisible():
+            d.reject()
+
+    def edit():
+        d = grid.designer
+        try:
+            grid.inputs["paper"].setCurrentText(CUSTOM)
+            for key, value in dict(cv_w=13, cv_h=30, slot_w=3, slot_h=4, count=6, cols=3,
+                                   margin_left=.3, margin_top=.4, margin_right=.5, margin_bottom=.6,
+                                   gap_x=.2, gap_y=.25, dpi=254).items():
+                grid.inputs[key].setText(str(value))
+            d.panels.setCurrentIndex(2)
+            QTest.qWait(180)
+            snapshots.append(d.preview.size_px)
+            QTimer.singleShot(20, border)
+            grid.btn_spacing.click()
+            snapshots.append(d.preview.grid.rect(0))
+            d.save_copy.click()
+        finally:
+            if d.isVisible():
+                d.reject()
+
+    QTimer.singleShot(30, edit)
+    grid.edit_formula(page=1)
+    assert snapshots == [(1300, 3000), (35,45,335,445)]
+    data = load_presets()["Tờ 13"]
+    assert data["spacing"]["border"] == [.5]*4
+    assert "printer" not in data
+    assert grid.settings().margins() == (.3,.4,.5,.6)
+    w.close()
+    w = HxTruongMainWindow()
+    grid = w.grid_tab
+    w.set_unit("mm")
+    grid.cb_preset.setCurrentText("Tờ 13")
+    s = grid.settings()
+    assert s.margins() == (3,4,5,6) and (s.gap_x,s.gap_y) == (2,2.5)
+    assert checked_grid(s).rect(0) == snapshots[1]
+
+    def invalid():
+        d = grid.designer
+        try:
+            grid.inputs["cv_w"].setText("50")
+            d.accept()
+            snapshots.append(d.isVisible())
+        finally:
+            if d.isVisible():
+                d.reject()
+    QTimer.singleShot(30, invalid)
+    grid.edit_formula()
+    assert snapshots[-1] is True and grid.settings() == s
+    w.close()

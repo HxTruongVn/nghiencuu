@@ -1,0 +1,179 @@
+"""Mount sheet controls in the modal designer, with rollback on dismissal."""
+from dataclasses import replace
+
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QInputDialog, QPushButton,
+                               QScrollArea, QTabWidget)
+
+from studio.layout.settings import canvas_px
+
+
+class SheetDraft:
+    host = None
+
+    def attach_sheet(self, host, page):
+        self.host = host
+        self.original = host.settings()
+        self.output = (host.ed_base.text(), host.cb_print_mode.currentIndex(),
+                       host.cb_printer.currentText(), host.ed_copies.text())
+        self.panels = QTabWidget()
+        self.panels.setObjectName("advancedPages")
+        self.panels.setMinimumWidth(364)
+        self.panels.setMaximumWidth(410)
+        self.panels.setDocumentMode(True)
+        self.panels.tabBar().setExpanding(True)
+        self.workspace.addWidget(self.panels)
+        self.panels.addTab(self.slot_panel, "Ô phôi")
+        self.scrollers = []
+        for title, body in host.design_pages:
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QScrollArea.NoFrame)
+            scroll.setWidget(body)
+            body.show()
+            self.scrollers.append(scroll)
+            self.panels.addTab(scroll, title)
+        card = host.grid_section.parentWidget()
+        self.home = card.parentWidget().layout()
+        self.home_index = self.home.indexOf(card)
+        host.design_pages[0][1].layout().insertWidget(3, card)
+        card.show()
+        host.btn_max.hide()
+        host.repeat_mode.hide()
+        host.less.hide()
+        self.panels.setCurrentIndex(page)
+        self.panels.currentChanged.connect(self._switch_panel)
+        self.save_copy = self.buttons.addButton("Lưu thành preset…", QDialogButtonBox.ActionRole)
+        self.save_copy.setAutoDefault(False)
+        self.save_copy.clicked.connect(self.save_design)
+        for body in self.scrollers:
+            for button in body.findChildren(QPushButton):
+                button.setAutoDefault(False)
+        self.resize(min(1120, self.screen().availableGeometry().width()-24), self.height())
+        self.sync_controls()
+        self.update_sheet()
+
+    def _switch_panel(self, index):
+        if index and self.apply.isEnabled() and self.preview.selected:
+            if not self.resize_selection():
+                self.panels.setCurrentIndex(0)
+                return
+        if self.host._redraw_timer.isActive():
+            self.host._redraw_timer.stop()
+            self.update_sheet()
+
+    def sync_controls(self):
+        host = self.host
+        host._base_fields(self.formula, self.edits)
+        host._sync_layout_flags()
+        self.save_copy.setEnabled(self.apply.isEnabled())
+
+    def detach_sheet(self):
+        host = self.host
+        card = host.grid_section.parentWidget()
+        self.home.insertWidget(self.home_index, card)
+        card.show()
+        host.btn_max.show()
+        for scroll in self.scrollers:
+            page = scroll.takeWidget()
+            page.setParent(host)
+            page.hide()
+        if self.result() != QDialog.Accepted:
+            for key in host.inputs:
+                host._set_val(key, str(getattr(self.original, key)))
+            host.spacing = self.original.spacing
+            for key, check in host.layout_flags.items():
+                check.setChecked(getattr(self.original, key))
+            host.chk_auto_rotate.setChecked(self.original.auto_rotate)
+            base, mode, printer, copies = self.output
+            host.ed_base.setText(base)
+            host.cb_print_mode.setCurrentIndex(mode)
+            host.cb_printer.setCurrentText(printer)
+            host.ed_copies.setText(copies)
+            host._base_fields(host.formula, host.edits)
+        host._repeat_controls()
+        self.host = None
+
+    def result_settings(self):
+        return replace(self.settings, formula=self.formula, edits=self.edits,
+                       repeat_design=self.repeat_design)
+
+    def update_sheet(self):
+        if self.timer.isActive():
+            self.refresh()
+        try:
+            draft = replace(self.host.settings(), repeat_design=False)
+        except (ValueError, OverflowError) as exc:
+            self.summary.setText(f"Kiểm tra thông số tờ · {exc}")
+            self.apply.setEnabled(False)
+            self.save_copy.setEnabled(False)
+            return False
+        if draft.dpi != self.settings.dpi:
+            self.library.dpi = draft.dpi
+            self.library.refresh()
+            self.update_cluster(draft)
+        changed = draft != self.settings
+        self.settings = draft
+        if self.editor.toPlainText().strip() != self.last_source:
+            self.refresh()
+            if not self.preview.grid:
+                self.save_copy.setEnabled(False)
+                return False
+        if changed or not self.apply.isEnabled():
+            selected = self.preview.selected.copy()
+            self.render()
+            if self.preview.grid:
+                self.preview.selected = {i for i in selected if self.preview.grid.active(i)}
+                self.selection()
+                self.preview.update()
+        self.save_copy.setEnabled(self.apply.isEnabled())
+        return self.apply.isEnabled()
+
+    def edit_border(self):
+        from studio.ui.spacing_dialog import SpacingDialog
+        self.host._redraw_timer.stop()
+        self.update_sheet()
+        grid = self.preview.grid
+        address = label = None
+        if grid and len(self.preview.selected) == 1:
+            i = next(iter(self.preview.selected))
+            address, label = grid.address(i), grid.display_address(i)
+        dialog = SpacingDialog(self, replace(self.result_settings(), repeat_design=False), address, label)
+        if dialog.exec():
+            self.host.spacing = dialog.result_spacing
+            self.host._sync_layout_flags()
+            self.update_sheet()
+        dialog.deleteLater()
+
+    def prepare_design(self):
+        self.host._redraw_timer.stop()
+        if not self.update_sheet() or not self.resize_selection() or not self.apply.isEnabled():
+            return False
+        try:
+            settings = self.result_settings()
+            self.validate_draft(settings)
+            if ((self.host.custom_slots or self.host.slot_rotations)
+                    and not self.preview.grid.nested
+                    and (settings.count, settings.cols) != (self.original.count, self.original.cols)):
+                raise ValueError("Bỏ gán tay và đặt lại xoay trước khi thay đổi số ô hoặc cột.")
+            grid = self.preview.grid
+            if not grid.active_count or any(x > y for x, y in zip(grid.extent(), canvas_px(settings))):
+                raise ValueError("Kiểm tra ô đang bật, khổ giấy, lề và khe trước khi áp dụng.")
+        except ValueError as exc:
+            self.summary.setText(str(exc))
+            return False
+        return True
+
+    def save_design(self):
+        if not self.prepare_design():
+            return
+        base = self.host.cb_preset.currentText()
+        name, ok = QInputDialog.getText(self, "Lưu thành preset mới", "Tên preset",
+                                        text=f"{base} - bản sao" if base else "")
+        if not ok or not name.strip():
+            return
+        try:
+            self.host._save_named(name.strip(), True, self.result_settings())
+        except (ValueError, OSError) as exc:
+            self.summary.setText(str(exc))
+            return
+        QDialog.accept(self)

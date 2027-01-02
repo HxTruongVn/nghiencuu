@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from studio.ui.sheet_draft import SheetDraft
 from studio.ui.quick_sizes import RowActions, SizeLibrary, dropped
 from studio.ui.units import convert
 from studio.layout.settings import canvas_px, make_grid
@@ -127,9 +128,25 @@ class SheetView(QWidget):
         if not boxes:
             return
         painter.fillRect(self.paper, QColor("white"))
+        scale = self.paper.width()/self.size_px[0]
+        ml, mt, mr, mb = self.grid.margins()
+        inside = self.paper.adjusted(ml*scale, mt*scale, -mr*scale, -mb*scale)
+        if inside.isValid() and any((ml, mt, mr, mb)):
+            painter.fillRect(self.paper, QColor("#e0e4eb"))
+            painter.fillRect(inside, QColor("white"))
+            painter.setPen(QPen(QColor("#8493a6"), 1, Qt.DashLine))
+            painter.drawRect(inside)
         for i, box in enumerate(boxes):
             if box.isEmpty():
                 continue
+            if self.grid.borders:
+                l, t, r, b = self.grid.borders[i]
+                color = self.grid.border_colors[i]
+                outer = box.adjusted(-l*scale, -t*scale, r*scale, b*scale)
+                if any((l,t,r,b)):
+                    painter.fillRect(outer, QColor(color if color.startswith("#") else "white"))
+                    painter.setPen(QPen(QColor("#8293a5"), 1, Qt.DotLine))
+                    painter.drawRect(outer)
             chosen = i in self.selected if self.hover_slot is None else i == self.hover_slot
             painter.fillRect(box, QColor("#99d9ff" if chosen else "#e6eff6"))
             painter.setPen(
@@ -233,11 +250,12 @@ class SheetView(QWidget):
         self.update()
 
 
-class FormulaDialog(RowActions, QDialog):
+class FormulaDialog(SheetDraft, RowActions, QDialog):
     def __init__(self, parent, settings, check_links):
         super().__init__(parent)
         self.settings, self.check_links = replace(settings, repeat_design=False), check_links
         self.formula, self.edits = settings.formula, tuple(settings.edits)
+        self.last_source = ""
         self.history, self.future = [], []
         self.setWindowTitle("Thiết kế phôi")
         self.resize(970, 650)
@@ -295,7 +313,7 @@ class FormulaDialog(RowActions, QDialog):
         self.preview.changed.connect(self.selection)
         self.preview.setFocusPolicy(Qt.ClickFocus)
         self.preview.placed.connect(self.place_size)
-        workspace = QHBoxLayout()
+        self.workspace = workspace = QHBoxLayout()
         form.addLayout(workspace, 1)
         self.library = SizeLibrary(settings)
         self.library.setMaximumWidth(210)
@@ -304,13 +322,12 @@ class FormulaDialog(RowActions, QDialog):
         left = self.library.layout_box
         button(left, "+ Thêm cỡ…", lambda: self.library.custom(self.entered_size() or (30, 40)))
         left.addWidget(QLabel("<b>Cụm phôi</b>"))
-        def dimension(mm):
-            return f"{convert(mm, 'mm', settings.slot_unit, settings.dpi):.4g}"
-        cluster = f"{dimension(60)}×{dimension(40)} + 2 ô {dimension(30)}×{dimension(40)}"
-        self.mix = button(left, cluster, lambda: self.row_action("mix"))
+        self.mix = button(left, "", lambda: self.row_action("mix"))
+        self.update_cluster(settings)
         workspace.addWidget(self.preview, 1)
-        right = QVBoxLayout()
-        workspace.addLayout(right)
+        self.slot_panel = QWidget()
+        right = QVBoxLayout(self.slot_panel)
+        workspace.addWidget(self.slot_panel)
         self.position = QLabel()
         right.addWidget(self.position)
         self.paper_info = QLabel()
@@ -365,7 +382,7 @@ class FormulaDialog(RowActions, QDialog):
         self.summary.setTextFormat(Qt.PlainText)
         self.summary.setWordWrap(True)
         form.addWidget(self.summary)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.buttons = buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.apply = buttons.button(QDialogButtonBox.Ok)
         self.apply.setText("Áp dụng")
         self.apply.setObjectName("run")
@@ -384,9 +401,14 @@ class FormulaDialog(RowActions, QDialog):
             self.preview.selected = {initial}
             self.selection()
 
+    def update_cluster(self, settings):
+        def dimension(mm):
+            return f"{convert(mm, 'mm', settings.slot_unit, settings.dpi):.4g}"
+        self.mix.setText(f"{dimension(60)}×{dimension(40)} + 2 ô {dimension(30)}×{dimension(40)}")
+
     def keyPressEvent(self, event):
         mode = getattr(self.parent().window(), "shortcut_mode", None) if self.parent() else None
-        if (event.key() == Qt.Key_M and not event.modifiers() and self.fill_row.isEnabled()
+        if (self.slot_panel.isVisible() and event.key() == Qt.Key_M and not event.modifiers() and self.fill_row.isEnabled()
                 and getattr(mode, "enabled", True) and not self.editor.hasFocus()
                 and not any(w.hasFocus() for w in (self.width_input, self.height_input, self.rows, self.cols))):
             if not event.isAutoRepeat():
@@ -542,6 +564,8 @@ class FormulaDialog(RowActions, QDialog):
     def pending(self):
         self.repeat.setEnabled(False)
         self.apply.setEnabled(False)
+        if self.host:
+            self.save_copy.setEnabled(False)
         self.preview.set_grid(None, None)
         self.note = "Đang kiểm tra công thức…"
         self.selection()
@@ -571,6 +595,7 @@ class FormulaDialog(RowActions, QDialog):
             self.editor.blockSignals(True)
             try:
                 source = resolve(draft)
+                self.last_source = source
                 if self.editor.toPlainText().strip() != source:
                     self.editor.setPlainText(source)
             finally:
@@ -610,8 +635,14 @@ class FormulaDialog(RowActions, QDialog):
             self.preview.set_grid(None, None)
             self.note = str(exc)
         self.selection()
+        if self.host:
+            self.sync_controls()
 
     def accept(self):
+        if self.host:
+            if self.prepare_design():
+                super().accept()
+            return
         if self.timer.isActive():
             self.refresh()
         if self.apply.isEnabled() and self.resize_selection() and self.apply.isEnabled():
