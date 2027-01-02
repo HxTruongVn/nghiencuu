@@ -271,6 +271,7 @@ class HxTruongMainWindow(QMainWindow):
         self.source_action.setChecked(load_session().get("show_sources", True))
         self._show_sources(self.source_action.isChecked())
         settings = mb.addMenu("Cài đặt")
+        add(settings, "Thiết lập nâng cao", self._show_advanced, "Ctrl+,")
         add(settings, "Quản lý mô hình…", self.crop_tab.manage_models)
         add(settings, "Khôi phục bố cục", self._reset_layout, "F9")
         add(settings, "Bật/tắt phím đơn", self.shortcut_mode.toggle, "F8")
@@ -310,13 +311,21 @@ class HxTruongMainWindow(QMainWindow):
         if self.isVisible():
             save_session({"show_sources": visible})
 
+    def _show_advanced(self):
+        tab = self.tabs.currentWidget()
+        tab.advanced.setChecked(True)
+        tab.advanced_pages.tabBar().setFocus()
+        tab.settings_scroll.ensureWidgetVisible(tab.advanced.parentWidget(), 0, 6)
+
     def _reset_layout(self):
         self.source_action.setChecked(True)
         self._show_sources(True)
         for tab in (self.crop_tab, self.grid_tab):
             tab.splitter.setSizes([265, 720, 360])
+            tab.advanced_pages.setCurrentIndex(0)
             for toggle in tab.findChildren(QToolButton, "section"):
                 toggle.setChecked(toggle.property("initial"))
+            tab.settings_scroll.verticalScrollBar().setValue(0)
         self.status_action.setChecked(True)
         self._toggle_status(True)
 

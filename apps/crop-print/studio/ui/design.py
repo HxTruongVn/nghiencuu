@@ -1,6 +1,6 @@
 """Shared controls for both workspaces. Themes are local to Crop Print."""
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QToolButton, QWidget, QVBoxLayout, QSizePolicy
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QToolButton, QWidget, QVBoxLayout, QSizePolicy, QTabWidget
 from studio.data.storage import load_session, save_session
 from studio.ui.theme import THEMES
 
@@ -38,6 +38,56 @@ def section(layout, key, title, body, default=True):
     return toggle
 
 
+class AdvancedPages(QTabWidget):
+    """Only the selected page contributes to the sidebar height."""
+
+    def _fit_height(self, size, content):
+        size.setHeight(content.height() + self.tabBar().sizeHint().height() + 6)
+        return size
+
+    def sizeHint(self):
+        page = self.currentWidget()
+        size = super().sizeHint()
+        return self._fit_height(size, page.sizeHint()) if page else size
+
+    def minimumSizeHint(self):
+        page = self.currentWidget()
+        size = super().minimumSizeHint()
+        return self._fit_height(size, page.minimumSizeHint()) if page else size
+
+
+def advanced_panel(owner, scroll, layout, key, pages):
+    """Keep each workspace's live editors in one collapsible panel."""
+    tabs = AdvancedPages()
+    tabs.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    tabs.setObjectName("advancedPages")
+    tabs.setDocumentMode(True)
+    tabs.tabBar().setExpanding(True)
+    for label, page in pages:
+        tabs.addTab(page, label)
+    owner.advanced_pages = tabs
+    owner.settings_scroll = scroll
+    toggle = section(layout, key, "Thiết lập nâng cao", tabs, False)
+    toggle.setToolTip("Thiết lập nâng cao (Ctrl+,) · " + " / ".join(name for name, _ in pages))
+    def reveal():
+        if toggle.isChecked() and tabs.isVisible():
+            scroll.verticalScrollBar().setValue(toggle.parentWidget().y() - 6)
+
+    def fit_page(*_):
+        for index in range(tabs.count()):
+            current = tabs.currentIndex() == index
+            page = tabs.widget(index)
+            page.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred if current else QSizePolicy.Ignored)
+            page.updateGeometry()
+        tabs.updateGeometry()
+        QTimer.singleShot(0, toggle, reveal)
+
+    fit_page()
+    tabs.currentChanged.connect(fit_page)
+    toggle.toggled.connect(fit_page)
+    return toggle
+
+
 def style(key):
     t = THEMES[key]
     return """
@@ -56,6 +106,10 @@ def style(key):
     QLabel#brand {font-size:18px;font-weight:700;}
     QLabel#tag {font-weight:600; padding:5px 10px; background:%(titlebar)s;border-radius:5px;}
     QTabWidget::pane,QScrollArea,QGroupBox:flat {border:0;margin:0;padding:0;}
+    QTabWidget#advancedPages QTabBar::tab {background:%(titlebar)s; color:%(text)s;
+        padding:6px 5px; border-bottom:2px solid transparent;}
+    QTabWidget#advancedPages QTabBar::tab:selected {border-bottom-color:%(accent)s;
+        background:%(input_bg)s; font-weight:600;}
     QSplitter::handle {background:%(bg)s;width:7px;}
     QSplitter::handle:hover {background:%(accent)s;}
     QPushButton,QToolButton {background:%(titlebar)s;border:1px solid transparent;

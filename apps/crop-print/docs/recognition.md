@@ -22,7 +22,7 @@ Khi mở ảnh, hãy xác định **muốn in vật nào**. Một tờ A4 có ha
 
 ## Điều khiển và bảo vệ thao tác
 
-- **Tinh chỉnh nâng cao → Tìm sâu** có ba lựa chọn. **Chỉ khi khung yếu** là mặc định. **Luôn kiểm tra** cho phép xét lại cả khung đơn có điểm cao. **Tắt · dùng kết quả gốc** giữ cách nhận diện trước khi bổ sung bước này. Lựa chọn được ghi nhớ.
+- **Thiết lập nâng cao → Nhận diện → Tìm sâu** có ba lựa chọn. **Chỉ khi khung yếu** là mặc định. **Luôn kiểm tra** cho phép xét lại cả khung đơn có điểm cao. **Tắt · dùng kết quả gốc** giữ cách nhận diện trước khi bổ sung bước này. Lựa chọn được ghi nhớ.
 - **Tìm sâu** chạy một lần trên ảnh hiện tại, kể cả khi chế độ tự tìm sâu đang tắt. Ở Original ratio, nút này kiểm tra mép trang. Khi có tỷ lệ mục tiêu, nút kiểm tra khung theo tỷ lệ đó. Khi đã có đề xuất mới, **Trở lại kết quả ban đầu** khôi phục danh sách và ghi chú cũ trước khi chỉnh hoặc tách.
 - Khung vàng là khung đang chọn, khung phụ có nét đứt. Xem **Phân tích khung** để đọc cảnh báo và mức hỗ trợ từng cạnh. Các khung cùng mô tả một tờ là phương án thay thế. Nút **Tách N tài liệu để duyệt** xuất hiện khi có nhóm tự nhận diện hoặc nhiều khung vẽ riêng biệt.
 - Bấm nút tách trước khi lưu nếu cần tất cả các mặt. Mỗi dòng có thể chỉnh, xoay, lưu bằng **F2** hoặc bỏ qua bằng **W**. F2 trên ảnh chưa tách chỉ lưu vùng đang chọn.

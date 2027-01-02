@@ -2,6 +2,21 @@
 
 Thanh công cụ dùng bộ SVG [Lucide](https://lucide.dev/) (ISC/Feather MIT, kèm giấy phép gốc trong app), có sẵn trong gói, không tải qua mạng khi chạy. Rê chuột lên biểu tượng để xem tên công cụ, phím tắt hiện hành và mô tả ngắn. Phím chú thích lấy từ bộ điều phối đang đăng ký lệnh. Icon tự đổi màu theo theme, có trạng thái bật/tắt; các thao tác chính như Mở ảnh, Cắt & lưu, Xuất phôi vẫn giữ chữ để dễ nhận biết.
 
+## Thiết lập nâng cao
+
+Nhấn **Ctrl+,** (Ctrl và phím dấu phẩy) hoặc mở **Cài đặt → Thiết lập nâng cao**. Bảng bên phải mở đúng nhóm của tab hiện tại. Mọi thay đổi có hiệu lực ngay trong phiên. Thu gọn bảng vẫn giữ các giá trị đang dùng.
+
+| Tab | Nhóm | Nội dung |
+|---|---|---|
+| Cắt ảnh | Kích thước | DPI, lân cận khung và kích thước ép buộc |
+| Cắt ảnh | Nhận diện | Ngưỡng tự lưu, đường biên, ghi dữ liệu huấn luyện, IS-Net, tìm sâu và đặt lại trọng số khi bật học |
+| Cắt ảnh | Ánh sáng | Độ sáng, tương phản, tự cân sáng và đặt lại |
+| Xếp phôi | Giấy và lề | DPI, nền tờ, lề trái, phải, trên, dưới và sao chép lề trái |
+| Xếp phôi | Viền và ô | Viền, khe, trần tổng, giãn đều, hàng cột chẵn lẻ, tự xoay, đặt lại xoay và xóa gán tay |
+| Xếp phôi | Xuất và in | Định dạng, chất lượng JPG, tên tệp, kiểu in, máy in, số bản, in lại và xuất lưới mẫu |
+
+Chọn **Tùy chọn** trong Khổ giấy để hiện chiều rộng, chiều cao và đơn vị giấy. Dòng dưới bảng nâng cao tóm tắt các thiết lập đang dùng. Khi bật ghi dữ liệu huấn luyện, trạng thái vẫn hiện cả khi thu gọn. Trong lúc xuất phôi, **Hủy** nằm cạnh thanh tiến trình. Nhấn **F9** để khôi phục bố cục và đóng bảng nâng cao, giữ nguyên thông số xử lý.
+
 ## Phím tắt
 
 Nhấn **F1** để tra phím theo tab và lọc theo nhóm. **Ctrl+K** tìm chức năng bằng tên có dấu, không dấu hoặc phím. Nhấn Enter để chạy lệnh đã chọn.
@@ -27,10 +42,10 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 
 ## Xếp nhiều kích thước trên cùng tờ
 
-1. Trong **Xếp phôi**, mở **Mẫu đã lưu** để chọn preset, hoặc đặt khổ giấy, lề, kích thước ô, số ô và số cột. Ô trống có tọa độ ở giữa. Tọa độ chỉ hiện khi xem trước.
+1. Trong **Xếp phôi**, chọn preset ở đầu bảng bên phải, hoặc đặt khổ giấy, lề, kích thước ô, số ô và số cột. Ô trống có tọa độ ở giữa. Tọa độ chỉ hiện khi xem trước.
 2. Nhấp ô cần sửa, mở **Thiết kế phôi** cạnh tiêu đề xem trước hoặc nhấn **Ctrl+G**. Có thể bắt đầu bằng một mẫu trong hộp **Phôi cơ bản**. Nhấp để chọn một ô, kéo khoanh nhiều ô, giữ Ctrl và nhấp để thêm hoặc bỏ ô.
 3. **Chia đều** theo số hàng và cột đã chọn. **Chia cột 2:1:1** tạo ba cột với cột đầu rộng gấp đôi. Chọn các ô liền nhau thành hình chữ nhật rồi nhấn **Gộp ô** để lấy cả phần khe trong vùng. Có thể hoàn tác hoặc làm lại trong cửa sổ thiết kế.
-4. **Áp dụng** đưa bản nháp về tờ in. **Hủy** giữ bố cục trước khi sửa. Chọn **Lưu thành…** trong **Mẫu đã lưu** và nhập tên khác để giữ cả mẫu cũ. **Lưu preset** hỏi trước khi ghi đè. Để dùng lại lưới cơ bản, chọn **Lưới đang cấu hình** trong trình thiết kế. Kiểm tra lại thứ tự ảnh trước khi xuất bằng F2.
+4. **Áp dụng** đưa bản nháp về tờ in. **Hủy** giữ bố cục trước khi sửa. Chọn **Lưu thành…** bên cạnh danh sách preset và nhập tên khác để giữ cả mẫu cũ. **Lưu preset** hỏi trước khi ghi đè. Để dùng lại lưới cơ bản, chọn **Lưới đang cấu hình** trong trình thiết kế. Kiểm tra lại thứ tự ảnh trước khi xuất bằng F2.
 5. Dùng **Q/E** chọn ô trước/sau. **Tuần tự mỗi ô 1 ảnh** dùng nguồn khác nhau, **1 ảnh cho tất cả ô** lặp ảnh trên nhiều kích thước. Mẫu hai mặt thẻ cần hai ảnh riêng theo thứ tự trước, sau.
 
 **Sửa mẫu đã lưu.** Chọn preset, nhấp ô trên tờ rồi nhấn **Ctrl+G**. Sửa **Rộng** hoặc **Cao** theo đơn vị phôi, nhấn **Đổi cỡ từng ô** để xem trước rồi **Áp dụng**. Có thể khoanh nhiều ô cùng lúc. Nếu chọn hai ô 6×4 và 3×4, giữ rộng ở **Giữ riêng** và nhập cao 5 sẽ được 6×5 và 3×5. Nhập 0 để giữ riêng chiều tương ứng. Với lưới đã chia, rộng và cao ở bảng tổng vẫn chỉnh được kích thước gốc. Với mẫu dựng sẵn hoặc công thức, dùng Ctrl+G để sửa trực tiếp từng ô.
@@ -39,7 +54,7 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 
 ### Viền ngoài và khoảng cách giữa ảnh
 
-Mở **Xếp phôi → Kích thước và bố trí phôi → Viền ngoài và khe…**. Muốn sửa riêng một ô, chọn ô trên tờ trước khi mở rồi bật **Viền riêng ô**. Mọi bản lặp của ô đó dùng chung thiết lập. Viền nằm ngoài vùng ảnh và không làm ảnh nhỏ đi.
+Mở **Xếp phôi → Thiết lập nâng cao → Viền và ô → Viền ngoài và khe…**. Muốn sửa riêng một ô, chọn ô trên tờ trước khi mở rồi bật **Viền riêng ô**. Mọi bản lặp của ô đó dùng chung thiết lập. Viền nằm ngoài vùng ảnh và không làm ảnh nhỏ đi.
 
 1. Chọn **mm** hoặc **% cạnh ngắn**. Với ảnh 4 × 6 cm, nhập 2,5 ở chế độ % để có viền 1 mm mỗi bên. Bỏ **Đều 4 cạnh** để chỉnh riêng. Tỷ lệ được tính lại theo từng ô khi đổi kích thước.
 2. Chọn **Theo nền**, trắng, đen, trong suốt hoặc **Chọn màu…**. Khe vẫn mang màu nền tờ. PNG và TIFF giữ độ trong suốt, JPG ghép nền trắng. Xem trước hiện viền cả ở ô trống để dễ thiết kế. Khi xuất ảnh, chỉ ô có ảnh được tô viền.
@@ -96,9 +111,9 @@ Nhấp đúp **Lưu vào** để chọn thư mục của tab đang dùng. Khi m�
 
 Trong **Xếp phôi**, chuột trái chỉ chọn ô phôi; chuột phải, Ctrl+click và click vùng giấy trống không tự xoay/gán gì. Thanh công cụ dọc cạnh bản xem trước gồm Gán ô/Bỏ gán tay, Xoay ô đã chọn (X/C), Xoay nội dung mọi ô (Alt+X/C), Xoay cả tờ giấy (Shift+X/C). Tab/Shift+Tab chuyển ô khi focus vùng xem trước, T gán ảnh nguồn đã chọn, Delete chỉ bỏ gán tay ô đang chọn. Bỏ gán không xóa ảnh nguồn. Esc bỏ chọn hoặc hủy xuất đang chạy.
 
-Trong **Xếp phôi → Lề giấy**, nhập riêng **Trái / Phải / Trên / Dưới**, cùng đơn vị với kích thước phôi. Nút **Đều 4 cạnh theo Trái** sao chép giá trị lề trái sang ba cạnh còn lại, nhưng vẫn cho sửa từng ô. Lề giấy không phải khe giữa các phôi: lưới bắt đầu ở trái/trên; phải/dưới là phần giấy tối thiểu chừa lại. Khi không bật giãn đều, nếu lưới không dùng hết tờ thì phần dư vẫn ở phải/dưới. Xem dòng **Lề tới khung** dưới bản xem trước để thấy lề thực tế, kể cả sau khi xoay cả tờ. Preset cũ có một giá trị lề được nạp thành bốn cạnh bằng nhau. Preview, Xếp tối đa, lưới mẫu và ảnh xuất dùng cùng một phép tính.
+Trong **Xếp phôi → Thiết lập nâng cao → Giấy và lề → Lề giấy**, nhập riêng **Trái / Phải / Trên / Dưới**, cùng đơn vị với kích thước phôi. Nút **Đều 4 cạnh theo Trái** sao chép giá trị lề trái sang ba cạnh còn lại, nhưng vẫn cho sửa từng ô. Lề giấy không phải khe giữa các phôi: lưới bắt đầu ở trái/trên; phải/dưới là phần giấy tối thiểu chừa lại. Khi không bật giãn đều, nếu lưới không dùng hết tờ thì phần dư vẫn ở phải/dưới. Xem dòng **Lề tới khung** dưới bản xem trước để thấy lề thực tế, kể cả sau khi xoay cả tờ. Preset cũ có một giá trị lề được nạp thành bốn cạnh bằng nhau. Preview, Xếp tối đa, lưới mẫu và ảnh xuất dùng cùng một phép tính.
 
-Trong **Xếp phôi → Giãn đều và bật/tắt ô**:
+Trong **Xếp phôi → Thiết lập nâng cao → Viền và ô → Giãn đều và bật/tắt ô**
 - **Hai mép dọc** chia đều khe ngang từ lề trái tới lề phải; **Hai mép ngang** chia đều khe dọc từ lề trên tới lề dưới. Bật cả hai giãn theo bốn hướng. Không thay đổi kích thước phôi. Nếu chỉ có một hàng/cột thì đặt giữa vùng của hai lề tương ứng. Khi tắt giãn, khe nhập tay ban đầu được dùng lại. Xếp tối đa tính sức chứa với khe có thể bằng 0 trên trục đang giãn.
 - **Cột lẻ/chẵn**, **Hàng lẻ/chẵn** là bốn công tắc độc lập, tính từ 1 trên lưới gốc. Chỉ ô thỏa cả công tắc hàng và cột mới hiện và được xuất. Tắt một nhóm chỉ để trống các ô đó; không đổi tọa độ, số thứ tự, số tờ, ảnh gán tay hoặc góc xoay. Bật lại trả đúng các ô/ảnh trước đó. Sau khi xoay cả tờ, mặt nạ ô xoay cùng tờ.
 - Tab/Shift+Tab bỏ qua ô tắt, không thể gán/xoay riêng ô tắt. Lề báo theo toàn bộ lưới cố định, không theo riêng ảnh đang bật. Không xuất nếu mọi ô đều tắt hoặc lưới vượt giấy. Lưu mẫu nhớ cả sáu công tắc; mẫu cũ mặc định không giãn và bật đủ hàng/cột.
@@ -204,7 +219,7 @@ Nhấn **F6**, rồi **Tab** / **Shift+Tab** để duyệt các khung, kể cả
 - Khi chưa bật mô hình tài liệu, Tự động dùng Silueta trước. Nếu khung thiếu, có cảnh báo hoặc mô hình lỗi, chương trình thử U²-NetP. Nếu cả hai chưa cho khung không cảnh báo đạt điểm 0,90, chương trình thử IS-Net. Ngưỡng 0,90 để dừng thử mô hình là cố định, ngưỡng lưu loạt do người dùng đặt riêng. Tệp U²-Net nạp trực tiếp được thử cuối khi chưa có kết quả đủ điều kiện. Ưu tiên khung đủ cạnh đo được rồi xét cảnh báo và điểm. Giảm ngưỡng điểm không bỏ qua cảnh báo.
 - Thủ công cho phép đặt và kéo khung. Chế độ này tắt xử lý loạt. “Ảnh đã cắt sẵn” chủ động dùng toàn ảnh, bỏ qua nhận diện.
 - Chọn CCCD chỉ khi cần khổ thẻ. Có thể chọn A3 đến A6, tỉ lệ gốc hoặc nhập kích thước riêng. Nếu hai cạnh đối diện gần song song và mặt nạ chạm hai đầu ảnh, chương trình có thể đề xuất hai cạnh còn lại dựa trên khổ đích hoặc mép ảnh. Đây là ước lượng, cần duyệt. Hai cạnh không xác định được đầy đủ phối cảnh và vị trí phần bị mất. Có thể kéo góc ra ngoài ảnh để bù trắng.
-- Kiểm tra bản xem trước rồi nhấn Enter để cắt. Ctrl+B xử lý loạt, F tới ảnh cần duyệt. Trong mục nâng cao có hiển thị phân tích biên và ghi dữ liệu huấn luyện. Chỉ bật ghi khi được phép lưu bản thu nhỏ cùng nhãn góc trong HxTruong_Dataset ở thư mục người dùng.
+- Kiểm tra bản xem trước rồi nhấn Enter để cắt. Ctrl+B xử lý loạt, F tới ảnh cần duyệt. Trong **Thiết lập nâng cao → Nhận diện** có hiển thị phân tích biên và ghi dữ liệu huấn luyện. Chỉ bật ghi khi được phép lưu bản thu nhỏ cùng nhãn góc trong HxTruong_Dataset ở thư mục người dùng.
 - Xếp phôi giữ ở tab thứ hai. Không cần Photoshop.
 
 ## Xoay tờ trong Xếp phôi
