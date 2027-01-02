@@ -176,6 +176,7 @@ class SlotGridTabWidget(QWidget):
         self.edits = ()
         self.repeat_design = False
         self.repeat_limit = 0
+        self.spacing = None
         self._addresses = ()
         self._preview_grid = None
         self.get_cropped = get_cropped
@@ -501,6 +502,10 @@ class SlotGridTabWidget(QWidget):
         self.repeat_mode.hide()
         self.less.hide()
         gs.addWidget(btn_max, 5, 0, 1, 4)
+        self.btn_spacing = QPushButton("Viền ngoài và khe…")
+        self.btn_spacing.setToolTip("Chọn ô để sửa viền riêng hoặc chỉnh mặc định toàn tờ.")
+        self.btn_spacing.clicked.connect(self.edit_spacing)
+        gs.addWidget(self.btn_spacing, 8, 0, 1, 4)
         # Separate the four paper edges from the gaps between photo slots.
         grp_margin = QGroupBox()
         gm = QGridLayout(grp_margin)
@@ -669,6 +674,7 @@ class SlotGridTabWidget(QWidget):
     def settings(self) -> Settings:
         s = Settings(
             formula=self.formula, edits=self.edits, repeat_design=self.repeat_design, repeat_limit=self.repeat_limit,
+            spacing=self.spacing,
             slot_w=num(self._get_val("slot_w")),
             slot_h=num(self._get_val("slot_h")),
             slot_unit=self._get_val("slot_unit"),
@@ -798,6 +804,27 @@ class SlotGridTabWidget(QWidget):
         self.redraw()
         self.pv_widget.setFocus()
         self._emit_status(f"{target} cụm · {grid.active_count} ô hiện · M thêm một cụm")
+
+    def edit_spacing(self):
+        from studio.ui.spacing_dialog import SpacingDialog
+        if self.working:
+            return
+        try:
+            settings = self.settings()
+        except ValueError as exc:
+            self._emit_status(str(exc))
+            return
+        index = self.pv_widget.selected_slot
+        grid = self._preview_grid
+        address = None
+        if grid and grid.active(index):
+            address = grid.base_addresses[index % len(grid.base_addresses)] if grid.nested else grid.address(index)
+        dialog = SpacingDialog(self, settings, address)
+        if dialog.exec():
+            self.spacing = dialog.result_spacing
+            self.redraw()
+            self.pv_widget.setFocus()
+        dialog.deleteLater()
 
     def edit_formula(self):
         if self.working:
@@ -1171,6 +1198,8 @@ class SlotGridTabWidget(QWidget):
         if self.repeat_design:
             nx,ny = reversed(g.copies) if sideways else g.copies
             description = f"Lặp {g.copy_count} cụm" if self.repeat_limit else f"Lặp {nx}×{ny} cụm"
+        if s.spacing:
+            description += f" · Khe {g.gap_x*25.4/s.dpi:.2f} × {g.gap_y*25.4/s.dpi:.2f} mm"
         self.lbl_grid_info.setText(
             f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · {description} · bật {g.active_count}/{g.count} ô · cần {gw}x{gh}px{warn}{note}{err}\n"
             f"Lề tới khung ({s.slot_unit}): Trái {left:g} · Phải {right:g} · Trên {top:g} · Dưới {bottom:g}")
@@ -1407,9 +1436,10 @@ class SlotGridTabWidget(QWidget):
                 if not isinstance(value, bool):
                     raise ValueError(f"Giá trị bật/tắt không hợp lệ: {key}")
                 flag.setChecked(value)
-            candidate = replace(self.settings(), formula=data.get("formula", ""), edits=data.get("edits", ()),
+            candidate = replace(self.settings(), spacing=data.get("spacing"), formula=data.get("formula", ""), edits=data.get("edits", ()),
                                 repeat_design=data.get("repeat_design", False), repeat_limit=data.get("repeat_limit", 0))
             self._set_formula(candidate.formula, checked_grid(candidate), candidate.edits, candidate.repeat_design, candidate.repeat_limit)
+            self.spacing = candidate.spacing
         except Exception as exc:
             for k, v in old.items():
                 self._set_val(k, v)

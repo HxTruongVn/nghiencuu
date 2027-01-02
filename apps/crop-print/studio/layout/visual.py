@@ -275,7 +275,7 @@ def resolve(settings):
         raise ValueError("Mỗi thiết kế hỗ trợ tối đa 64 thao tác chỉnh phôi.")
     if not ops:
         return settings.formula
-    base = make_grid(replace(settings, edits=(), formula=""))
+    base = make_grid(replace(settings, edits=(), formula="", spacing=None))
     text = settings.formula
     scale = {"mm": 1, "cm": 10, "px": F(254, 10 * settings.dpi)}[settings.slot_unit]
     gaps = []

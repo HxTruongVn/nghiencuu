@@ -76,3 +76,9 @@ A1(A1=(10*10);B1=(10*10);A2=(10*10);B2=(10*10))[hideCols=B;hideRows=2;hideMode=c
 6. Kiểm kê phím tắt theo shortcut-plan.md; không gán trùng, tuân thủ F8 và ưu tiên nhập văn bản/IME. Chưa chốt tổ hợp phím mới.
 
 Đối chiếu phần đang dùng ở đầu tài liệu trước khi mở rộng đặc tả.
+
+## Viền và khe
+
+- `Settings.spacing` mặc định là null để giữ bố cục cũ. `border` và `slots` dùng thứ tự trái, trên, phải, dưới theo mm. `caps` gồm trần ngang và dọc theo mm. Không có caps thì khe thủ công giữ cố định, chế độ giãn đều dùng toàn bộ khoảng trống.
+- `studio/layout/spacing.py` lấy kích thước mỗi ảnh từ lưới gốc, dành chỗ cho viền và tìm khe lớn nhất vừa vùng in trong giới hạn cho phép. Giới hạn được tính trên từng trục sau khi trừ lề. Khoảng trắng do ảnh khác tỷ lệ ở chế độ Vừa khung nằm bên trong vùng ảnh, tách riêng với viền ngoài.
+- Cùng một `Grid.rect` phục vụ xem trước, xuất ảnh và bản đồ phôi. Kiểm tra bằng `python -m pytest tests/test_spacing.py`.

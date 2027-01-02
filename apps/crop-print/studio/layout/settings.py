@@ -94,6 +94,7 @@ class Settings:
     formula: str = ""
     edits: tuple = ()
     repeat_design: bool = False
+    spacing: dict | None = None
     repeat_limit: int = 0  # zero fills the sheet, positive values count the original too
 
     def margins(self) -> tuple[float, float, float, float]:
@@ -178,6 +179,8 @@ class Grid:
     copies: tuple[int,int] = (1,1)
 
     copy_count: int = 1
+    placed: Layout | None = None
+    spacing_settings: Settings | None = None
 
     @property
     def base_addresses(self):
@@ -230,8 +233,8 @@ class Grid:
         return self.nested.addresses[i] if self.nested else name(i//self.cols+1, i%self.cols+1)
 
     def rect(self, i: int):
-        if self.nested:
-            x, y, r, b = self.nested.rects[i]
+        if self.nested or self.placed:
+            x, y, r, b = (self.nested or self.placed).rects[i]
             ml, mt, _, _ = self.margins()
             return ml+x, mt+y, ml+r, mt+b
         col, row = i % self.cols, i // self.cols
@@ -241,9 +244,10 @@ class Grid:
         return left, top, left + self.slot_w, top + self.slot_h
 
     def bounds(self):
-        if self.nested:
+        if self.nested or self.placed:
             ml, mt, _, _ = self.margins()
-            return ml, mt, ml+self.nested.width, mt+self.nested.height
+            tree = self.nested or self.placed
+            return ml, mt, ml+tree.width, mt+tree.height
         # Bounds of the entire lattice, including disabled positions.
         left, top, _, _ = self.rect(0)
         _, _, right, _ = self.rect(self.used_cols - 1)
@@ -266,6 +270,9 @@ class Grid:
 
 def make_grid(s: Settings) -> Grid:
     validate_settings(s)
+    if s.spacing is not None:
+        from .spacing import spaced_grid
+        return spaced_grid(s)
     d, u = s.dpi, s.slot_unit
     sw, sh = to_px(s.slot_w, u, d), to_px(s.slot_h, u, d)
     if min(sw, sh) < 1:
@@ -318,6 +325,9 @@ def canvas_px(s: Settings):
 
 def max_slots(cw: int, ch: int, g: Grid):
     ml, mt, mr, mb = g.margins()
+    if g.spacing_settings:
+        from .spacing import capacity
+        return capacity(g.spacing_settings, cw-ml-mr, ch-mt-mb)
     gx = 0 if g.spread_width is not None else g.gap_x
     gy = 0 if g.spread_height is not None else g.gap_y
     cols = (cw - ml - mr + gx) // (g.slot_w + gx)

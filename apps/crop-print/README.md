@@ -37,6 +37,15 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 
 **Ví dụ bằng chuột.** Đặt đơn vị cm, khe ngang 0,3 và khe dọc 0 (tắt giãn đều). Chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Hoặc bắt đầu từ hai ô rộng 12,6 cm, cao 4 cm, một cột. Trong **Thiết kế phôi**, chọn hết rồi **Chia cột 2:1:1**. Hai hàng chiếm 12,6 × 8 cm chưa tính lề. Gộp hai ô nhỏ hàng đầu được một ô 6,3 × 4 cm.
 
+### Viền ngoài và khe bổ sung
+
+Trong **Xếp phôi → Kích thước & bố trí phôi → Viền ngoài và khe…**, nhập bốn viền mặc định bằng mm. Đây là khoảng trống ngoài vùng ảnh, theo màu nền tờ. Kích thước ảnh và lề giấy giữ nguyên. Để sửa riêng, chọn ô trên tờ trước khi mở hộp thoại rồi bật **Viền riêng ô…**. Các bản lặp dùng chung viền của ô gốc.
+
+- Hai ô liền kề có viền phải 1 mm và viền trái 2 mm, khe 3 mm thì hai vùng ảnh cách nhau 6 mm. Đặt khe 0 vẫn cách 3 mm. Muốn hai vùng ảnh chạm nhau, đặt cả hai viền tiếp giáp và khe về 0, đồng thời tắt giãn đều trên trục đó.
+- **Khe linh động** cho phép thu khe từ giá trị ưu tiên trên bảng tổng về 0 khi thiếu chỗ. Bật giãn đều để nới khe tới trần của từng trục. Phần dư sau khi chạm trần chia về hai mép. Cả hai chế độ M đều tính viền trước khi xếp cụm.
+- Với công thức nhập tay, giữ khe và khoảng đệm đã khai báo bên trong. Trần khe điều khiển khoảng cách giữa các cụm lặp. Khi thay đổi cấu trúc bằng chia, gộp hoặc đổi mẫu, hãy kiểm tra lại viền riêng vì chúng gắn với địa chỉ ô.
+- **Lưu thành…** giữ cấu hình trong preset mới. **Đặt lại toàn bộ** rồi **Áp dụng** bỏ các viền riêng, viền chung và trần khe. Preset cũ chưa đặt viền vẫn dùng cách xếp cũ.
+
 ### Lặp cụm khi tờ còn chỗ
 
 Sau khi thiết kế phôi, chọn cách lặp trong **Kích thước & bố trí phôi** rồi nhấn **M** tại vùng xem trước.
