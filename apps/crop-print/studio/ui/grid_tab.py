@@ -492,6 +492,9 @@ class SlotGridTabWidget(QWidget):
         for column in (0, 1):
             gs.itemAtPosition(2, column).widget().hide()
         add_line(gs, 2, 2, "Số cột", "cols", s_def.cols, 68)
+        # Grid dimensions are edited only in the designer header.
+        for column in (2, 3):
+            gs.itemAtPosition(2, column).widget().hide()
         add_line(gaps, 0, 0, "Khe ngang", "gap_x", s_def.gap_x, 68)
         add_line(gaps, 0, 2, "Khe dọc", "gap_y", s_def.gap_y, 68)
         add_combo(gs, 1, 0, "Cách đặt", "fit", [FIT_COVER, FIT_CONTAIN], s_def.fit, 96)
