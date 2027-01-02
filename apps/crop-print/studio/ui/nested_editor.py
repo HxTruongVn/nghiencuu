@@ -294,19 +294,25 @@ class FormulaDialog(SheetDraft, SlotCount, RowActions, QDialog):
 
         self.create = button(row, "Tạo mới", self.new_layout)
         row.insertWidget(0, self.create)
-        row.addWidget(QLabel("Số phôi"))
         self.quantity = QSpinBox()
-        self.quantity.setAccessibleName("Số phôi trong một cụm")
-        self.quantity.setKeyboardTracking(False)
-        self.quantity.setButtonSymbols(QSpinBox.NoButtons)
-        self.quantity.valueChanged.connect(self.set_quantity)
-        self.minus = button(row, "−", self.quantity.stepDown)
-        row.addWidget(self.quantity)
-        self.plus = button(row, "+", self.quantity.stepUp)
-        self.minus.setToolTip("Bớt ô cuối")
-        self.plus.setToolTip("Thêm một ô")
-        for control in (self.minus, self.plus):
-            control.setFixedWidth(32)
+        self.quantity.hide()
+        self.minus = QPushButton(self)
+        self.plus = QPushButton(self)
+        self.minus.hide()
+        self.plus.hide()
+        self.grid_rows, self.grid_cols = QSpinBox(), QSpinBox()
+        for label, spin in (("Số dòng", self.grid_rows), ("Số cột", self.grid_cols)):
+            row.addWidget(QLabel(label))
+            spin.setRange(1, 99)
+            spin.setKeyboardTracking(False)
+            spin.setButtonSymbols(QSpinBox.NoButtons)
+            spin.setFixedWidth(48)
+            button(row, "−", spin.stepDown).setFixedWidth(26)
+            row.addWidget(spin)
+            button(row, "+", spin.stepUp).setFixedWidth(26)
+            spin.valueChanged.connect(self.set_grid_dimensions)
+        self.total_slots = QLabel()
+        row.addWidget(self.total_slots)
         self.undo = button(
             row, "Hoàn tác", lambda: self.restore(self.history, self.future)
         )
@@ -596,8 +602,48 @@ class FormulaDialog(SheetDraft, SlotCount, RowActions, QDialog):
 
         return grid
 
+    def sync_quantity(self):
+        super().sync_quantity()
+        grid = self.preview.grid
+        if not hasattr(self, "grid_rows"):
+            return
+        regular = bool(grid is not None and not grid.nested and not (self.settings.spacing or {}).get("slots"))
+        cols = max(1, self.settings.cols)
+        rows = max(1, (grid.count + cols - 1) // cols) if grid else 1
+        for spin, value in ((self.grid_rows, rows), (self.grid_cols, cols)):
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.setEnabled(regular)
+            spin.setToolTip("Lưới đều" if regular else "Bố cục tùy chỉnh: dùng công cụ chia, gộp hoặc thêm ô.")
+            spin.blockSignals(False)
+        self.total_slots.setText(f"{grid.count if grid else 0} ô")
+
+    def set_grid_dimensions(self, *_):
+        grid = self.preview.grid
+        if grid is None or grid.nested or (self.settings.spacing or {}).get("slots"):
+            return
+        rows, cols = self.grid_rows.value(), self.grid_cols.value()
+        draft = replace(self.settings, count=rows*cols, cols=cols, formula="", edits=())
+        try:
+            test = self.validate_draft(draft)
+            if any(x > y for x, y in zip(test.extent(), self.preview.size_px)):
+                raise ValueError("Lưới vượt khổ giấy.")
+        except ValueError as exc:
+            self.summary.setText(str(exc))
+            self.sync_quantity()
+            return
+        self.history.append(self.snapshot())
+        self.future.clear()
+        self.empty = False
+        self.settings = draft
+        self.formula, self.edits = "", ()
+        if self.host:
+            self.host._set_val("cols", str(cols))
+        self.set_base(draft.count, draft.spacing)
+        self.render()
+
     def snapshot(self):
-        return self.formula, self.edits, self.empty, self.settings.spacing, self.repeat.isChecked(), self.settings.count
+        return self.formula, self.edits, self.empty, self.settings.spacing, self.repeat.isChecked(), self.settings.count, self.settings.cols
 
     def new_layout(self):
         self.history.append(self.snapshot())
@@ -635,7 +681,10 @@ class FormulaDialog(SheetDraft, SlotCount, RowActions, QDialog):
 
     def restore(self, stack, other):
         other.append(self.snapshot())
-        self.formula, self.edits, self.empty, spacing, repeat, count = stack.pop()
+        self.formula, self.edits, self.empty, spacing, repeat, count, cols = stack.pop()
+        self.settings = replace(self.settings, cols=cols)
+        if self.host:
+            self.host._set_val("cols", str(cols))
         self.set_base(count, spacing)
         self.repeat.setChecked(repeat)
         self.render()
