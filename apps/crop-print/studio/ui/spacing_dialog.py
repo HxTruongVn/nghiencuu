@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from studio.ui.nested_editor import checked_grid
+from studio.ui.units import convert
 
 
 class SpacingDialog(QDialog):
@@ -24,15 +25,20 @@ class SpacingDialog(QDialog):
         grid = QGridLayout()
         form.addLayout(grid)
 
-        def fields(row, title, labels, values):
+        def fields(row, title, labels, values, style=None):
+            percent = (style or {}).get("unit") == "%"
             grid.addWidget(QLabel(title), row, 0)
             result = []
             for col, (label, value) in enumerate(zip(labels, values), 1):
                 spin = QDoubleSpinBox()
-                spin.setRange(0, 99999)
-                spin.setDecimals(3)
-                spin.setSingleStep(0.1)
-                spin.setValue(value)
+                spin.setDecimals(5)
+                spin.setRange(0, 9999999)
+                spin.setSingleStep(0.1 if percent or settings.slot_unit == "cm" else 1)
+                spin.setSuffix(" %" if percent else " " + settings.slot_unit)
+                spin.setValue(value if percent else convert(value, "mm", settings.slot_unit, settings.dpi))
+                spin.setProperty("initial", spin.value())
+                spin.setProperty("stored", value)
+                spin.setProperty("percent", percent)
                 spin.setAccessibleName(title + " " + label)
                 grid.addWidget(QLabel(label), row-1, col)
                 grid.addWidget(spin, row, col)
@@ -42,10 +48,15 @@ class SpacingDialog(QDialog):
         def style_row(style, fields):
             row = QHBoxLayout()
             form.addLayout(row)
-            unit = QComboBox()
-            unit.addItems(["mm", "% cạnh ngắn"])
-            unit.setCurrentIndex(int(style.get("unit") == "%"))
-            row.addWidget(unit)
+            percent = QCheckBox("Theo % cạnh ngắn")
+            percent.setChecked(style.get("unit") == "%")
+            row.addWidget(percent)
+
+            def toggle_percent(enabled):
+                for field in fields:
+                    field.setSuffix(" %" if enabled else " " + settings.slot_unit)
+                    field.setSingleStep(0.1 if enabled or settings.slot_unit == "cm" else 1)
+            percent.toggled.connect(toggle_percent)
             link = QCheckBox("Đều 4 cạnh")
             link.setChecked(len({f.value() for f in fields}) == 1)
             row.addWidget(link)
@@ -81,11 +92,11 @@ class SpacingDialog(QDialog):
                     color.setCurrentIndex(color.findData(value))
             choose.clicked.connect(pick)
             row.addWidget(choose)
-            return unit, color, link, choose
+            return percent, color, link, choose
 
         labels = ["Trái", "Trên", "Phải", "Dưới"]
         default = options.get("border", [0]*4)
-        self.common = fields(1, "Mặc định", labels, default)
+        self.common = fields(1, "Mặc định", labels, default, options)
         self.common_style = style_row(options, self.common)
         self.styles = dict(options.get("styles", {}))
         if address:
@@ -95,7 +106,7 @@ class SpacingDialog(QDialog):
             form.addWidget(self.local)
             grid = QGridLayout()
             form.addLayout(grid)
-            self.edges = fields(1, label, labels, self.overrides.get(address, default))
+            self.edges = fields(1, label, labels, self.overrides.get(address, default), self.styles.get(address, options))
             self.local_style = style_row(self.styles.get(address, options), self.edges)
             for field in (*self.edges, *self.local_style):
                 field.setEnabled(self.local.isChecked())
@@ -114,7 +125,7 @@ class SpacingDialog(QDialog):
         form.addWidget(self.mode)
         grid = QGridLayout()
         form.addLayout(grid)
-        self.caps = fields(1, "Trần (mm)", ["Ngang", "Dọc"], options.get("caps", [5,5]))
+        self.caps = fields(1, "Trần", ["Ngang", "Dọc"], options.get("caps", [5,5]))
 
         def update_mode():
             self.mode.setEnabled(self.flex.isChecked())
@@ -143,7 +154,7 @@ class SpacingDialog(QDialog):
     def reset(self):
         self.overrides.clear()
         self.styles.clear()
-        self.common_style[0].setCurrentIndex(0)
+        self.common_style[0].setChecked(False)
         self.common_style[1].setCurrentIndex(0)
         self.mode.setCurrentIndex(0)
         for field in self.common:
@@ -153,15 +164,25 @@ class SpacingDialog(QDialog):
         self.flex.setChecked(False)
 
     def accept(self):
-        border = [f.value() for f in self.common]
+        def values(fields, percent=False):
+            result = []
+            for field in fields:
+                value = field.value()
+                if value == field.property("initial") and percent == field.property("percent"):
+                    result.append(field.property("stored"))
+                else:
+                    result.append(value if percent else convert(value, self.settings.slot_unit, "mm", self.settings.dpi))
+            return result
+
+        border = values(self.common, self.common_style[0].isChecked())
         slots = dict(self.overrides)
         if self.address:
             if self.local.isChecked():
-                slots[self.address] = [f.value() for f in self.edges]
+                slots[self.address] = values(self.edges, self.local_style[0].isChecked())
             else:
                 slots.pop(self.address, None)
         def style(controls):
-            return {"unit": "%" if controls[0].currentIndex() else "mm",
+            return {"unit": "%" if controls[0].isChecked() else "mm",
                     "color": controls[1].currentData()}
 
         styles = dict(self.styles)
@@ -176,7 +197,7 @@ class SpacingDialog(QDialog):
             if mode != "legacy":
                 options["mode"] = mode
             if mode != "auto":
-                options["caps"] = [f.value() for f in self.caps]
+                options["caps"] = values(self.caps)
         elif not any(border) and not slots:
             options = {}
         self.result_spacing = options or None

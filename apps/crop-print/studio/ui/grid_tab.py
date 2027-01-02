@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QGridLayout
 from studio.ui.design import advanced_panel, section
+from studio.ui.units import LENGTHS, PAPER, bind_formula, convert, read_length, write_length
 from PySide6.QtWidgets import QGroupBox
 from PySide6.QtWidgets import QHBoxLayout
 from PySide6.QtWidgets import QLabel
@@ -171,6 +172,8 @@ class SettingsScroll(QScrollArea):
 class SlotGridTabWidget(QWidget):
     def __init__(self, get_cropped=None, parent=None):
         super().__init__(parent)
+        self.unit = "cm"
+        self.shared_unit = False
         self.formula = ""
         self.edits = ()
         self.repeat_design = False
@@ -436,7 +439,7 @@ class SlotGridTabWidget(QWidget):
         gaps = QGridLayout()
         layout_lay.addLayout(gaps)
         section(settings_lay, "arrange", "Cách xếp ảnh", arrange)
-        s_def = Settings()
+        s_def = Settings(cv_w=21, cv_h=29.7, cv_unit=self.unit)
 
         def add_line(layout, r, c, label, key, default_val, w=68):
             layout.addWidget(QLabel(label), r, c)
@@ -468,25 +471,22 @@ class SlotGridTabWidget(QWidget):
         ed_ch = add_line(gc, 1, 2, "Cao", "cv_h", s_def.cv_h, 72)
         ed_cw.textEdited.connect(lambda _t: self._set_val("paper", CUSTOM))
         ed_ch.textEdited.connect(lambda _t: self._set_val("paper", CUSTOM))
-        add_combo(gc, 2, 0, "Đơn vị", "cv_unit", ["mm", "cm", "px"], s_def.cv_unit, 72)
         add_line(paper_options, 0, 0, "DPI", "dpi", s_def.dpi, 72)
         add_combo(paper_options, 0, 2, "Nền", "bg", [BG_WHITE, BG_TRANSPARENT], s_def.bg, 110)
         self.paper_dimensions = [gc.itemAtPosition(1, c).widget() for c in range(4)]
-        self.paper_dimensions.extend(gc.itemAtPosition(2, c).widget() for c in (0, 1))
         cb_paper.currentTextChanged.connect(self._show_custom_paper)
         self._show_custom_paper(cb_paper.currentText())
-        section(settings_lay, "cv", "Khổ giấy", grp_cv, True)
+        self.paper_section = section(settings_lay, "cv", "Khổ giấy · cm", grp_cv, True)
 
         grp_grid = QGroupBox("KÍCH THƯỚC && BỐ TRÍ PHÔI")
         gs = QGridLayout(grp_grid)
         add_line(gs, 0, 0, "Rộng phôi", "slot_w", s_def.slot_w, 68)
         add_line(gs, 0, 2, "Cao phôi", "slot_h", s_def.slot_h, 68)
-        add_combo(gs, 1, 0, "Đơn vị", "slot_unit", ["cm", "mm", "px"], s_def.slot_unit, 68)
         add_line(gs, 2, 0, "Số phôi", "count", s_def.count, 68)
         add_line(gs, 2, 2, "Số cột", "cols", s_def.cols, 68)
         add_line(gaps, 0, 0, "Khe ngang", "gap_x", s_def.gap_x, 68)
         add_line(gaps, 0, 2, "Khe dọc", "gap_y", s_def.gap_y, 68)
-        add_combo(gs, 1, 2, "Cách đặt", "fit", [FIT_COVER, FIT_CONTAIN], s_def.fit, 96)
+        add_combo(gs, 1, 0, "Cách đặt", "fit", [FIT_COVER, FIT_CONTAIN], s_def.fit, 96)
         self.chk_auto_rotate = QCheckBox("Tự xoay ảnh khớp chiều ô")
         self.chk_auto_rotate.setToolTip("Tự xoay 90° khi chiều ảnh ngược với khung phôi")
         self.chk_auto_rotate.toggled.connect(lambda _c: self._redraw_timer.start())
@@ -530,9 +530,8 @@ class SlotGridTabWidget(QWidget):
         self.margin_section = section(paper_lay, "margins", "Lề giấy · cm", grp_margin, True)
         self.margin_section.setToolTip("Lề theo khổ giấy gốc. Xoay cả tờ sẽ xoay các lề. "
                                        "Khi không giãn đều, phần giấy dư nằm ở phải/dưới.")
-        self.inputs["slot_unit"].currentTextChanged.connect(
-            lambda unit: self.margin_section.setText("Lề giấy · " + unit))
-        section(settings_lay, "grid", "Kích thước và bố trí phôi", grp_grid, True)
+        self.grid_section = section(settings_lay, "grid", "Kích thước và bố trí phôi · cm", grp_grid, True)
+        self.inputs["dpi"].textChanged.connect(self._dpi_changed)
 
         # Independent switches: both distribution axes = four directions;
         # row/column masks reserve their original numbered positions.
@@ -558,12 +557,9 @@ class SlotGridTabWidget(QWidget):
         gl.addWidget(note, 1, 0, 1, 2)
         section(layout_lay, "spread", "Giãn đều và bật/tắt ô", grp_spread, True)
 
-        def unit_step(unit_key, cm, mm=1):
-            return lambda: {"cm": cm, "mm": mm}.get(self._get_val(unit_key), 1)
-        for key in ("cv_w", "cv_h"):
-            NumberSpin(self.inputs[key], unit_step("cv_unit", 0.5), 0)
-        for key in ("slot_w", "slot_h", "margin_left", "margin_top", "margin_right", "margin_bottom", "gap_x", "gap_y"):
-            NumberSpin(self.inputs[key], unit_step("slot_unit", 0.1), 0)
+        for key in LENGTHS:
+            step = 0.5 if key in PAPER else 0.1
+            NumberSpin(self.inputs[key], lambda step=step: step if self.unit == "cm" else 1, 0)
         NumberSpin(self.inputs["dpi"], 50, 10, 2400)
         NumberSpin(self.inputs["count"], 1, 1, 999)
         NumberSpin(self.inputs["cols"], 1, 1, 99)
@@ -663,8 +659,37 @@ class SlotGridTabWidget(QWidget):
                                  .get(mode, "Viền ngoài và khe…"))
         self._redraw_timer.start()
 
+    def _unit_titles(self):
+        self.paper_section.setText("Khổ giấy · " + self.unit)
+        self.grid_section.setText("Kích thước và bố trí phôi · " + self.unit)
+        self.margin_section.setText("Lề giấy · " + self.unit)
+
+    def _dpi_changed(self):
+        if self.unit == "px" and self._get_val("paper") != CUSTOM:
+            try:
+                self.fill_paper()
+            except ValueError:
+                pass  # Allow incomplete DPI while the user types.
+
+    def plan_unit(self, target):
+        dpi = int(num(self._get_val("dpi")))
+        values = {key: convert(read_length(self.inputs[key]), self.unit, target, dpi)
+                  for key in LENGTHS}
+        return values, bind_formula(self.formula, self.unit, target)
+
+    def apply_unit(self, target, plan):
+        values, self.formula = plan
+        self.unit = target
+        self.shared_unit = True
+        for key, value in values.items():
+            write_length(self.inputs[key], value, target)
+        self._unit_titles()
+        self.redraw()
+
     def _get_val(self, key: str) -> str:
         w = self.inputs[key]
+        if key in LENGTHS and w.text() == w.property("convertedText"):
+            return str(read_length(w))
         if isinstance(w, QComboBox):
             return w.currentText()
         return w.text()
@@ -681,8 +706,14 @@ class SlotGridTabWidget(QWidget):
                 self._show_quality(w.currentText())
         else:
             w.blockSignals(True)
-            w.setText(val)
-            w.blockSignals(False)
+            if key in LENGTHS:
+                try:
+                    write_length(w, num(val), self.unit)
+                finally:
+                    w.blockSignals(False)
+            else:
+                w.setText(val)
+                w.blockSignals(False)
 
     def _emit_status(self, msg: str):
         win = self.window()
@@ -709,7 +740,7 @@ class SlotGridTabWidget(QWidget):
             spacing=self.spacing,
             slot_w=num(self._get_val("slot_w")),
             slot_h=num(self._get_val("slot_h")),
-            slot_unit=self._get_val("slot_unit"),
+            slot_unit=self.unit,
             count=int(num(self._get_val("count"))),
             cols=int(num(self._get_val("cols"))),
             margin=num(self._get_val("margin_left")),
@@ -725,7 +756,7 @@ class SlotGridTabWidget(QWidget):
             orient=self._get_val("orient"),
             cv_w=num(self._get_val("cv_w")),
             cv_h=num(self._get_val("cv_h")),
-            cv_unit=self._get_val("cv_unit"),
+            cv_unit=self.unit,
             dpi=int(num(self._get_val("dpi"))),
             bg=self._get_val("bg"),
             overflow=self._get_val("overflow"),
@@ -751,9 +782,9 @@ class SlotGridTabWidget(QWidget):
             return
         a, b = PAPERS[key]
         land = self._get_val("orient") == LANDSCAPE
-        self._set_val("cv_w", str(max(a, b) if land else min(a, b)))
-        self._set_val("cv_h", str(min(a, b) if land else max(a, b)))
-        self._set_val("cv_unit", "mm")
+        dpi = int(num(self._get_val("dpi")))
+        for key, mm in zip(PAPER, sorted((a, b), reverse=land)):
+            write_length(self.inputs[key], convert(mm, "mm", self.unit, dpi), self.unit)
         self._redraw_timer.start()
 
     def change_orient(self):
@@ -1233,12 +1264,12 @@ class SlotGridTabWidget(QWidget):
             description = f"Lặp {g.copy_count} cụm" if self.repeat_limit else f"Lặp {nx}×{ny} cụm"
         mode = (s.spacing or {}).get("mode")
         if mode == "total":
-            cx, cy = s.spacing["caps"]
-            description += f" · Trần tổng {cx:g} × {cy:g} mm"
+            cx, cy = (convert(v, "mm", self.unit, s.dpi) for v in s.spacing["caps"])
+            description += f" · Trần tổng {cx:g} × {cy:g} {self.unit}"
         elif mode == "auto":
             description += " · Giãn theo lề"
         elif s.spacing:
-            description += f" · Khe {g.gap_x*25.4/s.dpi:.2f} × {g.gap_y*25.4/s.dpi:.2f} mm"
+            description += f" · Khe {g.gap_x*mul:.3g} × {g.gap_y*mul:.3g} {self.unit}"
         summary = [f"{s.dpi} DPI", s.fmt, self.btn_spacing.text().rstrip("…") if s.spacing else
                    f"Khe {s.gap_x:g} × {s.gap_y:g} {s.slot_unit}" if not (s.spread_x or s.spread_y) else "Giãn đều"]
         if s.auto_rotate:
@@ -1459,6 +1490,7 @@ class SlotGridTabWidget(QWidget):
         if not isinstance(data, dict) or not data:
             return
         old = {k: self._get_val(k) for k in self.inputs}
+        old_unit = self.unit
         old_rotate = self.chk_auto_rotate.isChecked()
         old_flags = {key: flag.isChecked() for key, flag in self.layout_flags.items()}
         # Migrate old uniform-margin presets without rewriting saved files.
@@ -1471,6 +1503,17 @@ class SlotGridTabWidget(QWidget):
                 if data.get(key) is None:
                     data[key] = uniform
         try:
+            dpi = int(num(data.get("dpi", self._get_val("dpi"))))
+            source = data.get("slot_unit", self.unit)
+            target = self.unit if self.shared_unit else source
+            for key in LENGTHS:
+                unit = data.get("cv_unit", "mm") if key in PAPER else source
+                if key in data:
+                    data[key] = convert(data[key], unit, target, dpi)
+                elif target != self.unit:
+                    data[key] = convert(self._get_val(key), self.unit, target, dpi)
+            data["formula"] = bind_formula(data.get("formula", ""), source, target)
+            self.unit = target
             for k, v in data.items():
                 if k in self.inputs:
                     self._set_val(k, str(v))
@@ -1485,9 +1528,11 @@ class SlotGridTabWidget(QWidget):
             candidate = replace(self.settings(), spacing=data.get("spacing"), formula=data.get("formula", ""), edits=data.get("edits", ()),
                                 repeat_design=data.get("repeat_design", False), repeat_limit=data.get("repeat_limit", 0))
             self._set_formula(candidate.formula, checked_grid(candidate), candidate.edits, candidate.repeat_design, candidate.repeat_limit)
+            self._unit_titles()
             self.spacing = candidate.spacing
             self._layout_flags_changed()
         except Exception as exc:
+            self.unit = old_unit
             for k, v in old.items():
                 self._set_val(k, v)
             self.chk_auto_rotate.setChecked(old_rotate)

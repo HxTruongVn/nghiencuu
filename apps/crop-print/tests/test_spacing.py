@@ -71,7 +71,8 @@ def test_saved_spacing_and_reset():
     def edit():
         d = app.activeModalWidget()
         d.local.click()
-        d.edges[2].setValue(1.5)
+        assert d.edges[2].suffix() == " cm"
+        d.edges[2].setValue(0.15)  # 1.5 mm in the shared display unit
         d.flex.click()
         d.accept()
     QTimer.singleShot(0,edit)
@@ -175,7 +176,7 @@ def test_edit_style_and_old_caps():
     d.accept()
     assert make_grid(replace(settings, spacing=d.result_spacing)).rect(1) == make_grid(settings).rect(1)
     d.mode.setCurrentIndex(1)
-    d.common_style[0].setCurrentIndex(1)
+    d.common_style[0].setChecked(True)
     d.common[0].setValue(2.5)
     d.common_style[1].setCurrentIndex(2)
     d.accept()

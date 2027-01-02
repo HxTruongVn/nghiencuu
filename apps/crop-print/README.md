@@ -15,7 +15,9 @@ Nhấn **Ctrl+,** (Ctrl và phím dấu phẩy) hoặc mở **Cài đặt → Th
 | Xếp phôi | Viền và ô | Viền, khe, trần tổng, giãn đều, hàng cột chẵn lẻ, tự xoay, đặt lại xoay và xóa gán tay |
 | Xếp phôi | Xuất và in | Định dạng, chất lượng JPG, tên tệp, kiểu in, máy in, số bản, in lại và xuất lưới mẫu |
 
-Chọn **Tùy chọn** trong Khổ giấy để hiện chiều rộng, chiều cao và đơn vị giấy. Dòng dưới bảng nâng cao tóm tắt các thiết lập đang dùng. Khi bật ghi dữ liệu huấn luyện, trạng thái vẫn hiện cả khi thu gọn. Trong lúc xuất phôi, **Hủy** nằm cạnh thanh tiến trình. Nhấn **F9** để khôi phục bố cục và đóng bảng nâng cao, giữ nguyên thông số xử lý.
+Trên thanh menu tổng, mở **Đơn vị · cm** để chọn **cm**, **mm** hoặc **px** cho cả **Cắt ảnh** và **Xếp phôi**. Ứng dụng nhớ lựa chọn khi mở lại. Kích thước cắt tùy chỉnh, giấy, phôi, lề, khe, viền và trần khoảng cách tự quy đổi. Mỗi tab dùng DPI riêng khi đổi sang px. Ví dụ, 6 cm tương ứng 60 mm hay khoảng 709 px ở 300 DPI. Đổi đơn vị giữ nguyên bố cục và tỷ lệ viền theo phần trăm. Preset cũ được quy đổi khi mở.
+
+Chọn **Tùy chọn** trong Khổ giấy để hiện chiều rộng và chiều cao. Dòng dưới bảng nâng cao tóm tắt các thiết lập đang dùng. Khi bật ghi dữ liệu huấn luyện, trạng thái vẫn hiện cả khi thu gọn. Trong lúc xuất phôi, **Hủy** nằm cạnh thanh tiến trình. Nhấn **F9** để khôi phục bố cục và đóng bảng nâng cao, giữ nguyên thông số xử lý.
 
 ## Phím tắt
 
@@ -58,9 +60,9 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 
 Mở **Xếp phôi → Thiết lập nâng cao → Viền và ô → Viền ngoài và khe…**. Muốn sửa riêng một ô, chọn ô trên tờ trước khi mở rồi bật **Viền riêng ô**. Mọi bản lặp của ô đó dùng chung thiết lập. Viền nằm ngoài vùng ảnh và không làm ảnh nhỏ đi.
 
-1. Chọn **mm** hoặc **% cạnh ngắn**. Với ảnh 4 × 6 cm, nhập 2,5 ở chế độ % để có viền 1 mm mỗi bên. Bỏ **Đều 4 cạnh** để chỉnh riêng. Tỷ lệ được tính lại theo từng ô khi đổi kích thước.
+1. Dùng đơn vị chung hoặc bật **Theo % cạnh ngắn**. Với ảnh 4 × 6 cm, nhập 2,5 ở chế độ % để có viền 1 mm mỗi bên. Bỏ **Đều 4 cạnh** để chỉnh riêng. Tỷ lệ được tính lại theo từng ô khi đổi kích thước.
 2. Chọn **Theo nền**, trắng, đen, trong suốt hoặc **Chọn màu…**. Khe vẫn mang màu nền tờ. PNG và TIFF giữ độ trong suốt, JPG ghép nền trắng. Xem trước hiện viền cả ở ô trống để dễ thiết kế. Khi xuất ảnh, chỉ ô có ảnh được tô viền.
-3. Bật **Điều tiết khoảng cách theo lề giấy**. Chọn **Chỉ định trần tổng** để giới hạn khoảng cách ngang và dọc tính bằng mm, hoặc **Tự động** để giãn theo phần giấy còn lại sau bốn lề. Tắt điều tiết để dùng lại khe và các nút giãn đều ở bảng tổng.
+3. Bật **Điều tiết khoảng cách theo lề giấy**. Chọn **Chỉ định trần tổng** để giới hạn khoảng cách ngang và dọc theo đơn vị chung, hoặc **Tự động** để giãn theo phần giấy còn lại sau bốn lề. Tắt điều tiết để dùng lại khe và các nút giãn đều ở bảng tổng.
 4. Chọn **Áp dụng** rồi dùng **Lưu thành…** nếu muốn giữ cả mẫu cũ. **Đặt lại toàn bộ** xóa thiết lập viền và trần trong bản nháp.
 
 Khoảng cách sàn bằng tổng hai viền tiếp giáp. Ví dụ, viền phải 1 mm, viền trái 2 mm và trần tổng 5 mm cho phép khe từ 0 đến 2 mm. Khi thiếu chỗ, app thu khe trước. Khi chạm trần, phần giấy dư chia về hai mép. Nếu sàn vượt trần, hãy tăng trần hoặc đổi sang tự động. Kích thước thực tế làm tròn theo pixel ở DPI đang chọn.

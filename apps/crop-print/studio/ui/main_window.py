@@ -5,7 +5,8 @@ from typing import Optional
 from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 from studio.data.storage import load_session, save_session
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QActionGroup
+from studio.ui.units import UNITS
 from PySide6.QtWidgets import QButtonGroup, QComboBox, QToolButton
 from studio.ui.design import style, THEMES
 from studio.ui.icon_set import set_icon, refresh_icons
@@ -270,6 +271,15 @@ class HxTruongMainWindow(QMainWindow):
         self.source_action.setCheckable(True)
         self.source_action.setChecked(load_session().get("show_sources", True))
         self._show_sources(self.source_action.isChecked())
+        self.unit_menu = mb.addMenu("Đơn vị")
+        self.unit_choices = QActionGroup(self)
+        for unit in UNITS:
+            action = self.unit_menu.addAction(unit)
+            action.setCheckable(True)
+            self.unit_choices.addAction(action)
+        self.unit_choices.triggered.connect(lambda a: self.set_unit(a.text()))
+        saved_unit = load_session().get("display_unit", "cm")
+        self.set_unit(saved_unit if saved_unit in UNITS else "cm", remember=False)
         settings = mb.addMenu("Cài đặt")
         add(settings, "Thiết lập nâng cao", self._show_advanced, "Ctrl+,")
         add(settings, "Quản lý mô hình…", self.crop_tab.manage_models)
@@ -310,6 +320,23 @@ class HxTruongMainWindow(QMainWindow):
             tab.sources.setVisible(visible)
         if self.isVisible():
             save_session({"show_sources": visible})
+
+    def set_unit(self, unit, remember=True):
+        try:
+            # Validate both tabs before committing either set of values.
+            grid = self.grid_tab.plan_unit(unit)
+            crop = self.crop_tab.plan_unit(unit)
+        except (ValueError, OverflowError):
+            unit = self.grid_tab.unit
+            self.statusBar().showMessage("Chưa đổi đơn vị. Kiểm tra DPI và các ô kích thước ở hai tab.", 5000)
+        else:
+            self.grid_tab.apply_unit(unit, grid)
+            self.crop_tab.apply_unit(unit, crop)
+            if remember:
+                save_session({"display_unit": unit})
+        self.unit_menu.setTitle("Đơn vị · " + unit)
+        for action in self.unit_choices.actions():
+            action.setChecked(action.text() == unit)
 
     def _show_advanced(self):
         tab = self.tabs.currentWidget()

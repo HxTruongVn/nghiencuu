@@ -289,9 +289,8 @@ class FormulaDialog(QDialog):
         info = self.note
         if n == 1:
             i = next(iter(self.preview.selected))
-            l, t, r, b = self.preview.grid.rect(i)
-            k = 25.4 / self.settings.dpi
-            info += f" · {self.preview.grid.display_address(i)} · {k * (r - l):.1f} × {k * (b - t):.1f} mm"
+            w, h = self.sizes[i]
+            info += f" · {self.preview.grid.display_address(i)} · {w:g} × {h:g} {self.settings.slot_unit}"
         elif n:
             info += f" · Chọn {n} ô"
             if n <= 6:

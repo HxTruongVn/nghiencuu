@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QGridLayout
 from studio.ui.design import advanced_panel, section
+from studio.ui.units import convert, read_length, write_length
 from studio.ui.shortcut_mode import bind_local
 from studio.ui.icon_set import set_icon
 from PySide6.QtWidgets import QGroupBox
@@ -341,12 +342,13 @@ class CropTabWidget(FrameTools, QWidget):
         lbl_margin = QLabel("Lân cận (%)")
         g2.addWidget(lbl_margin, 1, 0)
         g2.addWidget(self.ed_margin, 1, 1, 1, 2)
+        self.unit = "cm"
         self.ed_tw = QLineEdit()
         self.ed_tw.setPlaceholderText("Rộng cm")
         self.ed_th = QLineEdit()
         self.ed_th.setPlaceholderText("Cao cm")
-        lbl_custom_size = QLabel("Kích thước ép buộc (cm)")
-        g2.addWidget(lbl_custom_size, 2, 0, 1, 3)
+        self.lbl_custom_size = QLabel("Kích thước ép buộc (cm)")
+        g2.addWidget(self.lbl_custom_size, 2, 0, 1, 3)
         g2.addWidget(self.ed_tw, 3, 0)
         g2.addWidget(self.ed_th, 3, 1, 1, 2)
         self.ed_thr = QLineEdit("0.90")
@@ -401,8 +403,8 @@ class CropTabWidget(FrameTools, QWidget):
         detect.addWidget(self.reset_votes, 13, 0, 1, 3)
         NumberSpin(self.cb_dpi, 50, 10, 2400)
         NumberSpin(self.ed_margin, 1, 0, 50)
-        NumberSpin(self.ed_tw, 0.1, 0.5, 200)
-        NumberSpin(self.ed_th, 0.1, 0.5, 200)
+        for field in (self.ed_tw, self.ed_th):
+            NumberSpin(field, lambda: 0.1 if self.unit == "cm" else 1, 0)
         NumberSpin(self.ed_thr, 0.01, 0.5, 1.0)
         g2.setRowStretch(4, 1)
         tone.setRowStretch(9, 1)
@@ -416,7 +418,7 @@ class CropTabWidget(FrameTools, QWidget):
         def summarize(*_):
             values = [f"{self.cb_dpi.currentText()} DPI"]
             if self.ed_tw.text() or self.ed_th.text():
-                values.append(f"{self.ed_tw.text() or '?'} × {self.ed_th.text() or '?'} cm")
+                values.append(f"{self.ed_tw.text() or '?'} × {self.ed_th.text() or '?'} {self.unit}")
             if self.chk_log.isChecked():
                 values.append("Đang ghi dữ liệu huấn luyện")
             if self.chk_isnet.isChecked():
@@ -426,6 +428,7 @@ class CropTabWidget(FrameTools, QWidget):
         for signal in (self.cb_dpi.currentTextChanged, self.ed_tw.textChanged, self.ed_th.textChanged,
                        self.chk_log.toggled, self.chk_isnet.toggled):
             signal.connect(summarize)
+        self.summarize_options = summarize
         summarize()
         detail = QGroupBox()
         QVBoxLayout(detail).addWidget(self.lbl_info)
@@ -642,6 +645,23 @@ class CropTabWidget(FrameTools, QWidget):
     def _model_key(self) -> str:
         return str(self.cb_model.currentData() or "auto")
 
+    def plan_unit(self, target):
+        dpi = int(self.cb_dpi.currentText().strip() or "300")
+        return [(field, convert(read_length(field), self.unit, target, dpi))
+                for field in (self.ed_tw, self.ed_th) if field.text().strip()]
+
+    def apply_unit(self, target, plan):
+        self.unit = target
+        self.lbl_custom_size.setText(f"Kích thước ép buộc ({target})")
+        self.ed_tw.setPlaceholderText("Rộng " + target)
+        self.ed_th.setPlaceholderText("Cao " + target)
+        for field, value in plan:
+            blocked = field.blockSignals(True)
+            write_length(field, value, target)
+            field.blockSignals(blocked)
+        self.summarize_options()
+        self._preview_timer.start()
+
     def read_options(self):
         try:
             dpi = int(self.cb_dpi.currentText().strip() or "300")
@@ -661,10 +681,9 @@ class CropTabWidget(FrameTools, QWidget):
         if not tw or not th:
             raise DocumentScanError("Kích thước ép buộc phải nhập đủ rộng và cao.")
         try:
-            w_cm, h_cm = float(tw.replace(",", ".")), float(th.replace(",", "."))
-            w, h = to_px(w_cm, "cm", dpi), to_px(h_cm, "cm", dpi)
+            w, h = (to_px(read_length(field), self.unit, dpi) for field in (self.ed_tw, self.ed_th))
         except ValueError as exc:
-            raise DocumentScanError("Kích thước phải là số, đơn vị cm (vd: 8,56 và 5,4).") from exc
+            raise DocumentScanError(f"Kích thước phải là số, đơn vị {self.unit}.") from exc
         if w < 2 or h < 2:
             raise DocumentScanError("Kích thước quá nhỏ.")
         return dpi, margin, (w, h)
