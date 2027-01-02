@@ -631,8 +631,15 @@ class SlotGridTabWidget(QWidget):
         splitter.setSizes([300, 800, 380])
 
     def _layout_flags_changed(self, _checked=None):
-        self.inputs["gap_x"].setEnabled((not self.formula or bool(self.edits) or self.repeat_design) and not self.layout_flags["spread_x"].isChecked())
-        self.inputs["gap_y"].setEnabled((not self.formula or bool(self.edits) or self.repeat_design) and not self.layout_flags["spread_y"].isChecked())
+        mode = (self.spacing or {}).get("mode")
+        managed = mode in ("total", "auto")
+        for axis in ("x", "y"):
+            spread = self.layout_flags["spread_" + axis]
+            spread.setEnabled(not managed and (not self.formula or self.repeat_design))
+            editable = not self.formula or bool(self.edits) or self.repeat_design
+            self.inputs["gap_" + axis].setEnabled(editable and not managed and not spread.isChecked())
+        self.btn_spacing.setText({"auto": "Viền · Giãn theo lề…", "total": "Viền · Trần tổng…"}
+                                 .get(mode, "Viền ngoài và khe…"))
         self._redraw_timer.start()
 
     def _get_val(self, key: str) -> str:
@@ -822,6 +829,7 @@ class SlotGridTabWidget(QWidget):
         dialog = SpacingDialog(self, settings, address)
         if dialog.exec():
             self.spacing = dialog.result_spacing
+            self._layout_flags_changed()
             self.redraw()
             self.pv_widget.setFocus()
         dialog.deleteLater()
@@ -1198,7 +1206,13 @@ class SlotGridTabWidget(QWidget):
         if self.repeat_design:
             nx,ny = reversed(g.copies) if sideways else g.copies
             description = f"Lặp {g.copy_count} cụm" if self.repeat_limit else f"Lặp {nx}×{ny} cụm"
-        if s.spacing:
+        mode = (s.spacing or {}).get("mode")
+        if mode == "total":
+            cx, cy = s.spacing["caps"]
+            description += f" · Trần tổng {cx:g} × {cy:g} mm"
+        elif mode == "auto":
+            description += " · Giãn theo lề"
+        elif s.spacing:
             description += f" · Khe {g.gap_x*25.4/s.dpi:.2f} × {g.gap_y*25.4/s.dpi:.2f} mm"
         self.lbl_grid_info.setText(
             f"{view_w}x{view_h}px @{s.dpi}dpi · {layout_deg}° · {description} · bật {g.active_count}/{g.count} ô · cần {gw}x{gh}px{warn}{note}{err}\n"
@@ -1440,6 +1454,7 @@ class SlotGridTabWidget(QWidget):
                                 repeat_design=data.get("repeat_design", False), repeat_limit=data.get("repeat_limit", 0))
             self._set_formula(candidate.formula, checked_grid(candidate), candidate.edits, candidate.repeat_design, candidate.repeat_limit)
             self.spacing = candidate.spacing
+            self._layout_flags_changed()
         except Exception as exc:
             for k, v in old.items():
                 self._set_val(k, v)

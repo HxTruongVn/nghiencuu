@@ -164,6 +164,25 @@ def new_sheet(cw: int, ch: int, bg: str):
     return Image.new("RGB", (cw, ch), (255, 255, 255))
 
 
+def paint_border(canvas, grid, index, scale=1, preview=False):
+    """Paint only the four outer strips, leaving contain padding and gaps alone."""
+    if not grid.borders:
+        return
+    k = index % len(grid.borders)
+    color = grid.border_colors[k]
+    if color == "paper":
+        return
+    if color == "transparent":
+        color = (203, 213, 225) if preview else (0, 0, 0, 0)
+    x, y, r, b = grid.rect(index)
+    lpad, tpad, rpad, bpad = grid.borders[k]
+    left, top, right, bottom = x-lpad, y-tpad, r+rpad, b+bpad
+    for strip in ((left,top,right,y), (left,b,right,bottom),
+                  (left,y,x,b), (r,y,right,b)):
+        if strip[2] > strip[0] and strip[3] > strip[1]:
+            canvas.paste(color, tuple(round(v*scale) for v in strip))
+
+
 def _tile_memory_bytes(tile: Image.Image) -> int:
     return tile.width * tile.height * len(tile.getbands())
 
@@ -172,11 +191,14 @@ def render_sheet(paths, g: Grid, cw: int, ch: int, bg: str, fit: str, cache=None
     if cache is None:
         cache = {}
     sheet = new_sheet(cw, ch, bg)
+    if sheet.mode == "RGB" and "transparent" in g.border_colors:
+        sheet = sheet.convert("RGBA")
     cache_bytes = sum(_tile_memory_bytes(tile) for tile, _ in cache.values())
 
     for i, p in enumerate(paths):
         if p is None or not g.active(i):
             continue
+        paint_border(sheet, g, i)
         left, top, right, bottom = g.rect(i)
         width, height = right-left, bottom-top
         path = Path(p)
@@ -257,6 +279,7 @@ def compose_preview(
         w, h = max(1, x1 - x0), max(1, y1 - y0)
         if x1 <= x0 or y1 <= y0:
             continue
+        paint_border(prev, g, i, sc, preview=True)
         label = g.nested.addresses[i] if g.nested else str(i + 1)
         rot_deg = int(rot_fn(i, paths[i])) % 360 if (rot_fn and i < len(paths)) else 0
         p_item = paths[i] if i < len(paths) else None

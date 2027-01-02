@@ -1,7 +1,9 @@
 """Edit blank space without changing the physical image size."""
 from dataclasses import replace
 
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QComboBox, QColorDialog, QHBoxLayout,
     QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QGridLayout,
     QLabel, QPushButton, QVBoxLayout,
 )
@@ -18,7 +20,7 @@ class SpacingDialog(QDialog):
         options = settings.spacing or {}
         self.overrides = dict(options.get("slots", {}))
         form = QVBoxLayout(self)
-        form.addWidget(QLabel("Viền để trống bên ngoài ảnh (mm) · Không thu nhỏ ảnh"))
+        form.addWidget(QLabel("Viền ngoài ảnh · Tỷ lệ % tính theo cạnh ngắn của từng ô"))
         grid = QGridLayout()
         form.addLayout(grid)
 
@@ -37,9 +39,55 @@ class SpacingDialog(QDialog):
                 result.append(spin)
             return result
 
+        def style_row(style, fields):
+            row = QHBoxLayout()
+            form.addLayout(row)
+            unit = QComboBox()
+            unit.addItems(["mm", "% cạnh ngắn"])
+            unit.setCurrentIndex(int(style.get("unit") == "%"))
+            row.addWidget(unit)
+            link = QCheckBox("Đều 4 cạnh")
+            link.setChecked(len({f.value() for f in fields}) == 1)
+            row.addWidget(link)
+
+            def sync(value):
+                if link.isChecked():
+                    for field in fields:
+                        field.blockSignals(True)
+                        field.setValue(value)
+                        field.blockSignals(False)
+
+            for field in fields:
+                field.valueChanged.connect(sync)
+            link.clicked.connect(lambda: sync(fields[0].value()))
+            color = QComboBox()
+            for title, value in (("Theo nền", "paper"), ("Trắng", "#ffffff"),
+                                 ("Đen", "#000000"), ("Trong suốt", "transparent")):
+                color.addItem(title, value)
+            value = style.get("color", "paper")
+            if color.findData(value) < 0:
+                color.addItem(value, value)
+            color.setCurrentIndex(color.findData(value))
+            row.addWidget(color)
+            choose = QPushButton("Chọn màu…")
+
+            def pick():
+                initial = QColor(color.currentData())
+                picked = QColorDialog.getColor(initial if initial.isValid() else QColor("white"), self)
+                if picked.isValid():
+                    value = picked.name()
+                    if color.findData(value) < 0:
+                        color.addItem(value, value)
+                    color.setCurrentIndex(color.findData(value))
+            choose.clicked.connect(pick)
+            row.addWidget(choose)
+            return unit, color, link, choose
+
         labels = ["Trái", "Trên", "Phải", "Dưới"]
         default = options.get("border", [0]*4)
         self.common = fields(1, "Mặc định", labels, default)
+        self.common_style = style_row(options, self.common)
+        self.styles = dict(options.get("styles", {}))
         if address:
             self.local = QCheckBox(f"Viền riêng ô {address} · Áp dụng cho mọi bản lặp")
             self.local.setChecked(address in self.overrides)
@@ -47,24 +95,35 @@ class SpacingDialog(QDialog):
             grid = QGridLayout()
             form.addLayout(grid)
             self.edges = fields(1, address, labels, self.overrides.get(address, default))
-            for field in self.edges:
+            self.local_style = style_row(self.styles.get(address, options), self.edges)
+            for field in (*self.edges, *self.local_style):
                 field.setEnabled(self.local.isChecked())
                 self.local.toggled.connect(field.setEnabled)
         else:
             form.addWidget(QLabel("Chọn ô trên tờ trước khi mở hộp này để đặt viền riêng."))
-        self.flex = QCheckBox("Khe linh động · Có thể giảm tới 0 mm, giữ nguyên viền")
-        self.flex.setChecked("caps" in options)
+        self.flex = QCheckBox("Điều tiết khoảng cách theo lề giấy")
+        self.flex.setChecked("caps" in options or bool(options.get("mode")))
         form.addWidget(self.flex)
+        self.mode = QComboBox()
+        self.mode.addItem("Chỉ định trần tổng · Hai viền + khe", "total")
+        self.mode.addItem("Tự động · Giãn hết vùng trong lề", "auto")
+        if "caps" in options and "mode" not in options:
+            self.mode.addItem("Giữ trần khe bổ sung của preset cũ", "legacy")
+        self.mode.setCurrentIndex(self.mode.findData(options.get("mode", "legacy" if "caps" in options else "total")))
+        form.addWidget(self.mode)
         grid = QGridLayout()
         form.addLayout(grid)
-        unit = {"cm": 10, "mm": 1, "px": 25.4/settings.dpi}[settings.slot_unit]
-        preferred = [v * unit for v in (settings.gap_x, settings.gap_y)]
-        self.caps = fields(1, "Trần khe (mm)", ["Ngang", "Dọc"],
-                           options.get("caps", [max(5, round(v, 3)) for v in preferred]))
-        for field in self.caps:
-            field.setEnabled(self.flex.isChecked())
-            self.flex.toggled.connect(field.setEnabled)
-        form.addWidget(QLabel(f"Khe ưu tiên {preferred[0]:g} × {preferred[1]:g} mm · Bật giãn đều để nới khe."))
+        self.caps = fields(1, "Trần (mm)", ["Ngang", "Dọc"], options.get("caps", [5,5]))
+
+        def update_mode():
+            self.mode.setEnabled(self.flex.isChecked())
+            for field in self.caps:
+                field.setEnabled(self.flex.isChecked() and self.mode.currentData() != "auto")
+
+        self.mode.currentIndexChanged.connect(update_mode)
+        self.flex.toggled.connect(update_mode)
+        update_mode()
+        form.addWidget(QLabel("Khe có thể thu về 0. Viền nằm ngoài kích thước ảnh."))
         if settings.formula:
             form.addWidget(QLabel("Giữ khe bên trong công thức. Trần khe chỉ áp dụng giữa các cụm."))
         self.note = QLabel()
@@ -82,6 +141,10 @@ class SpacingDialog(QDialog):
 
     def reset(self):
         self.overrides.clear()
+        self.styles.clear()
+        self.common_style[0].setCurrentIndex(0)
+        self.common_style[1].setCurrentIndex(0)
+        self.mode.setCurrentIndex(0)
         for field in self.common:
             field.setValue(0)
         if self.address:
@@ -96,9 +159,25 @@ class SpacingDialog(QDialog):
                 slots[self.address] = [f.value() for f in self.edges]
             else:
                 slots.pop(self.address, None)
-        options = {"border": border, "slots": slots} if any(border) or slots else {}
+        def style(controls):
+            return {"unit": "%" if controls[0].currentIndex() else "mm",
+                    "color": controls[1].currentData()}
+
+        styles = dict(self.styles)
+        if self.address:
+            if self.local.isChecked():
+                styles[self.address] = style(self.local_style)
+            else:
+                styles.pop(self.address, None)
+        options = {"border": border, "slots": slots, "styles": styles, **style(self.common_style)}
         if self.flex.isChecked():
-            options["caps"] = [f.value() for f in self.caps]
+            mode = self.mode.currentData()
+            if mode != "legacy":
+                options["mode"] = mode
+            if mode != "auto":
+                options["caps"] = [f.value() for f in self.caps]
+        elif not any(border) and not slots:
+            options = {}
         self.result_spacing = options or None
         try:
             checked_grid(replace(self.settings, spacing=self.result_spacing))

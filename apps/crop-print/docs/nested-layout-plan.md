@@ -79,6 +79,7 @@ A1(A1=(10*10);B1=(10*10);A2=(10*10);B2=(10*10))[hideCols=B;hideRows=2;hideMode=c
 
 ## Viền và khe
 
-- `Settings.spacing` mặc định là null để giữ bố cục cũ. `border` và `slots` dùng thứ tự trái, trên, phải, dưới theo mm. `caps` gồm trần ngang và dọc theo mm. Không có caps thì khe thủ công giữ cố định, chế độ giãn đều dùng toàn bộ khoảng trống.
-- `studio/layout/spacing.py` lấy kích thước mỗi ảnh từ lưới gốc, dành chỗ cho viền và tìm khe lớn nhất vừa vùng in trong giới hạn cho phép. Giới hạn được tính trên từng trục sau khi trừ lề. Khoảng trắng do ảnh khác tỷ lệ ở chế độ Vừa khung nằm bên trong vùng ảnh, tách riêng với viền ngoài.
-- Cùng một `Grid.rect` phục vụ xem trước, xuất ảnh và bản đồ phôi. Kiểm tra bằng `python -m pytest tests/test_spacing.py`.
+- `Settings.spacing` mặc định null. Khi thiếu `mode`, giữ cách tính cũ, bao gồm trần khe bổ sung nếu có `caps`. Khi `mode=total`, hai số trong `caps` giới hạn khoảng cách giữa các mép ảnh theo mm. Khi `mode=auto`, giãn theo vùng giấy sau bốn lề.
+- `border` và `slots` lưu viền trái, trên, phải, dưới. `unit` nhận mm hoặc % cạnh ngắn. `color` nhận paper, transparent hoặc #RRGGBB. `styles` lưu đơn vị và màu của ô có thiết lập riêng. `Grid.borders` và `Grid.border_colors` chứa dữ liệu cụm gốc, tra theo vị trí trong cụm khi lặp.
+- `studio/layout/spacing.py` tìm khoảng cách lớn nhất vừa vùng in, giữ kích thước ảnh và sàn do hai viền quyết định. Hai cạnh làm tròn riêng có thể lệch một pixel so với tổng làm tròn một lần. Công thức nhập tay giữ khe nội bộ và đệm.
+- `paint_border` vẽ bốn dải ngoài ảnh trước khi xoay tờ. Khoảng trắng trong ô khi dùng Vừa khung tách biệt với viền. Bản đồ phôi vẫn chỉ đánh dấu vùng đặt ảnh. Kiểm tra bằng `python -m pytest tests/test_spacing.py`.

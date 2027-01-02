@@ -181,6 +181,8 @@ class Grid:
     copy_count: int = 1
     placed: Layout | None = None
     spacing_settings: Settings | None = None
+    borders: tuple = ()
+    border_colors: tuple = ()
 
     @property
     def base_addresses(self):

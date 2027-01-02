@@ -37,14 +37,20 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 
 **Ví dụ bằng chuột.** Đặt đơn vị cm, khe ngang 0,3 và khe dọc 0 (tắt giãn đều). Chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Hoặc bắt đầu từ hai ô rộng 12,6 cm, cao 4 cm, một cột. Trong **Thiết kế phôi**, chọn hết rồi **Chia cột 2:1:1**. Hai hàng chiếm 12,6 × 8 cm chưa tính lề. Gộp hai ô nhỏ hàng đầu được một ô 6,3 × 4 cm.
 
-### Viền ngoài và khe bổ sung
+### Viền ngoài và khoảng cách giữa ảnh
 
-Trong **Xếp phôi → Kích thước & bố trí phôi → Viền ngoài và khe…**, nhập bốn viền mặc định bằng mm. Đây là khoảng trống ngoài vùng ảnh, theo màu nền tờ. Kích thước ảnh và lề giấy giữ nguyên. Để sửa riêng, chọn ô trên tờ trước khi mở hộp thoại rồi bật **Viền riêng ô…**. Các bản lặp dùng chung viền của ô gốc.
+Mở **Xếp phôi → Kích thước và bố trí phôi → Viền ngoài và khe…**. Muốn sửa riêng một ô, chọn ô trên tờ trước khi mở rồi bật **Viền riêng ô**. Mọi bản lặp của ô đó dùng chung thiết lập. Viền nằm ngoài vùng ảnh và không làm ảnh nhỏ đi.
 
-- Hai ô liền kề có viền phải 1 mm và viền trái 2 mm, khe 3 mm thì hai vùng ảnh cách nhau 6 mm. Đặt khe 0 vẫn cách 3 mm. Muốn hai vùng ảnh chạm nhau, đặt cả hai viền tiếp giáp và khe về 0, đồng thời tắt giãn đều trên trục đó.
-- **Khe linh động** cho phép thu khe từ giá trị ưu tiên trên bảng tổng về 0 khi thiếu chỗ. Bật giãn đều để nới khe tới trần của từng trục. Phần dư sau khi chạm trần chia về hai mép. Cả hai chế độ M đều tính viền trước khi xếp cụm.
-- Với công thức nhập tay, giữ khe và khoảng đệm đã khai báo bên trong. Trần khe điều khiển khoảng cách giữa các cụm lặp. Khi thay đổi cấu trúc bằng chia, gộp hoặc đổi mẫu, hãy kiểm tra lại viền riêng vì chúng gắn với địa chỉ ô.
-- **Lưu thành…** giữ cấu hình trong preset mới. **Đặt lại toàn bộ** rồi **Áp dụng** bỏ các viền riêng, viền chung và trần khe. Preset cũ chưa đặt viền vẫn dùng cách xếp cũ.
+1. Chọn **mm** hoặc **% cạnh ngắn**. Với ảnh 4 × 6 cm, nhập 2,5 ở chế độ % để có viền 1 mm mỗi bên. Bỏ **Đều 4 cạnh** để chỉnh riêng. Tỷ lệ được tính lại theo từng ô khi đổi kích thước.
+2. Chọn **Theo nền**, trắng, đen, trong suốt hoặc **Chọn màu…**. Khe vẫn mang màu nền tờ. PNG và TIFF giữ độ trong suốt, JPG ghép nền trắng. Xem trước hiện viền cả ở ô trống để dễ thiết kế. Khi xuất ảnh, chỉ ô có ảnh được tô viền.
+3. Bật **Điều tiết khoảng cách theo lề giấy**. Chọn **Chỉ định trần tổng** để giới hạn khoảng cách ngang và dọc tính bằng mm, hoặc **Tự động** để giãn theo phần giấy còn lại sau bốn lề. Tắt điều tiết để dùng lại khe và các nút giãn đều ở bảng tổng.
+4. Chọn **Áp dụng** rồi dùng **Lưu thành…** nếu muốn giữ cả mẫu cũ. **Đặt lại toàn bộ** xóa thiết lập viền và trần trong bản nháp.
+
+Khoảng cách sàn bằng tổng hai viền tiếp giáp. Ví dụ, viền phải 1 mm, viền trái 2 mm và trần tổng 5 mm cho phép khe từ 0 đến 2 mm. Khi thiếu chỗ, app thu khe trước. Khi chạm trần, phần giấy dư chia về hai mép. Nếu sàn vượt trần, hãy tăng trần hoặc đổi sang tự động. Kích thước thực tế làm tròn theo pixel ở DPI đang chọn.
+
+Hai chế độ **M** đều dành chỗ cho viền trước khi lặp. Với công thức nhập tay, app giữ nguyên khe và đệm đã khai báo bên trong. Trần mới chỉ áp dụng giữa các cụm đó. Khi chia, gộp hoặc đổi mẫu, kiểm tra lại các viền riêng vì chúng gắn với địa chỉ ô.
+
+Preset cũ có trần khe vẫn dùng **Giữ trần khe bổ sung của preset cũ** cho tới khi bạn chủ động đổi chế độ. Trần cũ chỉ giới hạn phần khe, còn trần tổng đã bao gồm hai viền.
 
 ### Lặp cụm khi tờ còn chỗ
 

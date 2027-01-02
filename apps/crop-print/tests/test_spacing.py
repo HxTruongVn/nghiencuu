@@ -103,3 +103,84 @@ def test_split_merge_and_unequal_rows():
     assert merged.rect(1)[2]-merged.rect(1)[0] == 630
     with pytest.raises(ValueError):
         checked_grid(replace(s, spacing={"slots":{"?":[0,0,0,0]}}))
+
+
+@pytest.mark.parametrize("mode,space,expected", [
+    ("total", 100, 5), ("total", 65, 3), ("total", 64, 2), ("auto", 100, 38)
+])
+def test_total_distance(mode, space, expected):
+    # 1 mm outer edges, 1+1 mm inside. Width excludes the two paper margins.
+    options = {"mode":mode, "border":[1]*4}
+    if mode == "total":
+        options["caps"] = [5,5]
+    s = Settings(slot_unit="mm", slot_w=30, slot_h=40, count=2, cols=2, dpi=254,
+                 cv_w=space+20, margin=10, spacing=options)
+    g = checked_grid(s)
+    assert g.rect(1)[0]-g.rect(0)[2] == expected*10
+    assert g.rect(0)[0] >= 110 and g.rect(1)[2] <= (space+9)*10
+    assert g.rect(1)[2]-g.rect(1)[0] == 300
+
+
+def test_distinct_borders_and_colors(tmp_path):
+    from studio.layout.render import save_sheet
+    s = Settings(slot_unit="mm", slot_w=30, slot_h=40, count=3, cols=3, dpi=254,
+                 cv_w=130, cv_h=60, margin=5,
+                 spacing={"mode":"total","caps":[5,5],"border":[1]*4,"color":"#ff0000",
+                          "slots":{"B1":[2,1,3,1],"C1":[1]*4},
+                          "styles":{"B1":{"color":"#0000ff"},"C1":{"color":"transparent"}}})
+    g = checked_grid(s)
+    assert [g.rect(i+1)[0]-g.rect(i)[2] for i in range(2)] == [50,50]
+    with pytest.raises(ValueError, match="Trần"):
+        checked_grid(replace(s, spacing={**s.spacing, "caps":[3,5]}))
+    im = Image.new("RGB",(16,16),"black")
+    path = tmp_path/"tile.png"
+    im.save(path)
+    paths = [path]*3
+    w,h = canvas_px(s)
+    preview, _ = compose_preview(paths,g,w,h,1,s.fit,s.bg,{},lambda _:im)
+    out = render_sheet(paths,g,w,h,s.bg,s.fit)
+    a,b,c = [g.rect(i) for i in range(3)]
+    y = a[1] + 100
+    for img in (preview,out):
+        assert img.getpixel((a[2]+9,y))[:3] == (255,0,0)
+        assert img.getpixel((a[2]+10,y))[:3] == (255,255,255)
+        assert img.getpixel((b[0]-20,y))[:3] == (0,0,255)
+        assert img.getpixel((b[0]+15,y))[:3] == (0,0,0)
+    save_sheet(out, tmp_path/"sheet.png","PNG",254,95)
+    with Image.open(tmp_path/"sheet.png") as png:
+        assert png.getpixel((c[0]-1,y))[3] == 0
+        assert png.getpixel((c[0]-11,y))[3] == 255
+    rotated = render_sheet(paths,g,w,h,s.bg,s.fit,layout_rot_deg=90)
+    assert rotated.getpixel((h-1-y,a[2]+9))[:3] == (255,0,0)
+
+
+def test_percent_repeat_and_capacity():
+    s = Settings(slot_unit="mm", slot_w=40, slot_h=60, dpi=254, count=2, cols=2,
+                 spacing={"unit":"%","border":[2.5]*4,"mode":"total","caps":[5,5]})
+    g = checked_grid(s)
+    assert g.borders[0] == (10,10,10,10)
+    assert max_slots(1250,2000,g)[0] == 2
+    mixed = checked_grid(replace(s,formula="A1=(40*60);B1=(20*30)",repeat_design=True))
+    assert mixed.borders == ((10,)*4,(5,)*4)
+    assert mixed.rect(2)[0]-mixed.rect(1)[2] == 50
+    assert mixed.rect(1)[0]-mixed.rect(0)[2] == 15
+
+
+def test_edit_style_and_old_caps():
+    from studio.ui.spacing_dialog import SpacingDialog
+    app = QApplication.instance() or QApplication([])
+    settings = Settings(spacing={"caps":[6,6],"border":[1]*4})
+    d = SpacingDialog(None, settings, "A1")
+    assert d.mode.currentData() == "legacy"
+    d.accept()
+    assert make_grid(replace(settings, spacing=d.result_spacing)).rect(1) == make_grid(settings).rect(1)
+    d.mode.setCurrentIndex(1)
+    d.common_style[0].setCurrentIndex(1)
+    d.common[0].setValue(2.5)
+    d.common_style[1].setCurrentIndex(2)
+    d.accept()
+    assert d.result_spacing["mode"] == "auto" and "caps" not in d.result_spacing
+    assert d.result_spacing["color"] == "#000000"
+    assert d.result_spacing["border"] == [2.5]*4
+    d.close()
+    app.processEvents()
