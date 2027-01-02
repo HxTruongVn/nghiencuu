@@ -812,7 +812,7 @@ class SlotGridTabWidget(QWidget):
         self._addresses = grid.base_addresses
         self.btn_formula.setText("Sửa phôi / đổi cỡ ô…  Ctrl+G" if designed else "Thiết kế / đổi cỡ ô…  Ctrl+G")
         for widget in self.base_sizes:
-            widget.setVisible(not text and not (edits and edits[0][0] == "template"))
+            widget.setVisible(not text and not (edits and edits[0][0] in ("template", "rows")))
         for key in ("count", "cols"):
             self.inputs[key].setEnabled(not designed)
         for key, flag in self.layout_flags.items():

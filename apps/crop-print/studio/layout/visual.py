@@ -171,8 +171,6 @@ def merge(source, settings, selected):
 
 def template(number, settings, grid):
     """Lay out fixed photo sizes with the same four margins and gap policy."""
-    from studio.layout.settings import canvas_px
-
     choices = {
         1: ((60, 30, 30), (60, 30, 30)),
         2: ((30, 30), (40, 40)),
@@ -182,6 +180,25 @@ def template(number, settings, grid):
         raise ValueError("Mẫu phôi không hợp lệ.")
     widths = choices[number]
     heights = {1: (40, 40), 2: (40, 60), 3: (54, 54)}[number]
+    return row_layout([[(w, h) for w in row] for row, h in zip(widths, heights)], settings, grid)
+
+
+def row_layout(rows, settings, grid):
+    """Persist physical sizes in mm. Recompute origins for every gap or paper change."""
+    from studio.layout.settings import canvas_px
+
+    seq = (tuple, list)
+    if (not isinstance(rows, seq) or not rows or
+            any(not isinstance(row, seq) or not row for row in rows) or
+            sum(map(len, rows)) > 1000):
+        raise ValueError("Cần từ 1 đến 1.000 phôi, mỗi hàng có ít nhất một ô.")
+    for row in rows:
+        for pair in row:
+            if (not isinstance(pair, seq) or len(pair) != 2 or
+                    any(type(v) not in (int, float, F) or not 0 < v <= 999999 for v in pair)):
+                raise ValueError("Kích thước phôi không hợp lệ.")
+    rows = [[(F(str(x)), F(str(y))) for x, y in row] for row in rows]
+    heights = [max(h for w, h in row) for row in rows]
     mm = F(254, 10 * settings.dpi)
     factor = {"cm": 10, "mm": 1, "px": mm}[settings.slot_unit]
     w, h = canvas_px(settings)
@@ -197,14 +214,15 @@ def template(number, settings, grid):
 
     y, gy = axis(heights, h - t - b, settings.spread_y, settings.gap_y)
     children = []
-    for row, (sizes, height) in enumerate(zip(widths, heights)):
+    for row, (pairs, height) in enumerate(zip(rows, heights)):
+        sizes = [pair[0] for pair in pairs]
         x, gx = axis(sizes, w - l - r, settings.spread_x, settings.gap_x)
-        for col, width in enumerate(sizes):
+        for col, (width, cell_h) in enumerate(pairs):
             children.append(
                 Node(
                     name(row + 1, col + 1),
                     [],
-                    (width, height),
+                    (width, cell_h),
                     {"unit": "mm", "x": x, "y": y},
                 )
             )
@@ -213,7 +231,7 @@ def template(number, settings, grid):
     return encode(Node("", children, (), {})), (gx, gy)
 
 
-def resize(source, settings, selected, width, height):
+def resize(source, settings, selected, width, height, *, rotate=False):
     """Apply physical overrides in mm. None keeps each leaf's own dimension."""
     from studio.layout.settings import canvas_px
 
@@ -232,6 +250,9 @@ def resize(source, settings, selected, width, height):
         old = [bounds(child) for child in root.children]
     for i in selected:
         node, local = slots[i]
+        if rotate:
+            node.size = node.size[::-1]
+            continue
         node.size = tuple(
             F(str(value)) / factors[local] if value is not None else size
             for value, size in zip((width, height), node.size)
@@ -294,6 +315,9 @@ def resolve(settings):
         if not isinstance(op, (list, tuple)) or len(op) != 4:
             raise ValueError("Lệnh chia gộp không hợp lệ.")
         kind, indices, rows, cols = op
+        if not index and not settings.formula and kind == "rows":
+            text, gaps = row_layout(indices, settings, base)
+            continue
         if (
             not isinstance(indices, (list, tuple))
             or not indices
@@ -318,6 +342,8 @@ def resolve(settings):
             ):
                 raise ValueError("Kích thước ô không hợp lệ.")
             text = resize(text, settings, set(indices), rows, cols)
+        elif kind == "rotate":
+            text = resize(text, settings, set(indices), None, None, rotate=True)
         elif kind == "merge":
             text = merge(text, settings, set(indices))
         elif kind in ("split", "wide"):

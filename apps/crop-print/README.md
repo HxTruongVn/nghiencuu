@@ -67,6 +67,19 @@ Chọn **Cắt ảnh → Mở ảnh** để nhập PDF, TIFF nhiều trang, HEIC
 4. **Áp dụng** đưa bản nháp về tờ in. **Hủy** giữ bố cục trước khi sửa. Chọn **Lưu thành…** bên cạnh danh sách preset và nhập tên khác để giữ cả mẫu cũ. **Lưu preset** hỏi trước khi ghi đè. Để dùng lại lưới cơ bản, chọn **Lưới đang cấu hình** trong trình thiết kế. Kiểm tra lại thứ tự ảnh trước khi xuất bằng F2.
 5. Dùng **Q/E** chọn ô trước/sau. **Tuần tự mỗi ô 1 ảnh** dùng nguồn khác nhau, **1 ảnh cho tất cả ô** lặp ảnh trên nhiều kích thước. Mẫu hai mặt thẻ cần hai ảnh riêng theo thứ tự trước, sau.
 
+### Thư viện phôi và đặt nhanh
+
+Mở **Xếp phôi → Thiết kế phôi** bằng **Ctrl+G**. Dùng lưới hiện tại, chọn một mẫu hoặc chọn **Bắt đầu từ một ô**.
+
+- **Chọn cỡ.** Nhấp một ô, Ctrl + nhấp thêm ô hoặc kéo khoanh rồi nhấp kích thước ở cột trái. Kéo một cỡ trực tiếp vào ô để chỉ thay ô đó. Bên phải cho phép sửa rộng, cao, xoay kích thước phôi 90° và bỏ phôi. Xoay phôi đổi rộng và cao, còn lệnh xoay ảnh nằm ở màn hình Xếp phôi.
+- **Đặt thêm.** Chọn dấu **+** có địa chỉ rồi nhấp một cỡ hoặc thả lên dấu **+**. Dấu này chỉ vị trí nối ở cuối hàng hoặc đầu hàng mới. Khi thả vào khoảng trắng khác, ứng dụng thử nối cuối hàng cuối rồi xuống hàng mới nếu thiếu chiều rộng. Có thể nhập rộng và cao rồi dùng **Thêm phôi kế tiếp**. Nếu vượt giấy, ứng dụng giữ nguyên bố cục và báo lỗi.
+- **Lặp hàng.** Chọn một ô trong hàng mẫu rồi nhấn **Lặp thêm 1 hàng** hoặc **M** để nối nhiều bản tới khi hết chỗ. M trong cửa sổ thiết kế tuân theo trạng thái phím đơn F8. Ngoài cửa sổ này, M vẫn điều khiển cả cụm. Nút cụm bên trái nối một hàng gồm một phôi 6 × 4 và hai phôi 3 × 4 cm.
+- **Quản lý cỡ.** Dùng **Thêm cỡ…** để lưu kích thước. Nhấp phải một cỡ để sửa, đổi thứ tự hoặc bỏ khỏi thư viện. Cỡ được lưu riêng trên máy trong `%APPDATA%/SlotGrid/session.json` theo mm, hiển thị theo **Hiển thị → Đơn vị**. Hủy bản nháp hoặc hoàn tác bố cục vẫn giữ thay đổi của thư viện.
+- **Giữ liên kết.** Thêm, bỏ và lặp hàng áp dụng cho lưới và mẫu theo hàng. Phôi có nhóm chia/gộp, công thức riêng, ô ẩn hay viền riêng từng ô cần giữ địa chỉ. Khi đó các lệnh đổi cấu trúc hàng bị khóa. Vẫn có thể chọn ô để đặt kích thước. Bỏ ô sẽ dồn các ô sau trong hàng, cần giữ tối thiểu một ô. Nếu đang gán ảnh hoặc xoay thủ công, ứng dụng kiểm tra địa chỉ trước khi đổi.
+- **Lưu bố cục.** Bấm **Áp dụng** rồi **Lưu thành…** để tạo preset. Khi mở lại, rộng và cao từng ô được giữ theo kích thước in, khe và lề theo thiết lập của tờ.
+
+Ví dụ với giấy 13 × 30 cm, lề 0,3 cm mỗi cạnh, khe 0,2 cm, viền 0 và tắt giãn đều, chọn mẫu hai hàng 6×4 + 3×4 + 3×4. Nhấp B1 rồi nhấn M để được 7 hàng, mỗi hàng 3 ô.
+
 **Đọc tọa độ sau khi chia.** Tách B1 của lưới 2 cột × 7 hàng thành hai ô ngang thì hàng đầu hiện A1, B1, C1. Ô rộng ở hàng dưới vẫn mang nhãn B2 theo góc trên trái. Nhãn trong sơ đồ và xem trước dùng chung lưới của cụm. Khi lặp, P2/C1 là ô C1 của cụm thứ hai. Công thức giữ đường dẫn phân cấp để đọc lại preset. Nhãn không in lên ảnh.
 
 **Sửa mẫu đã lưu.** Chọn preset, nhấp ô trên tờ rồi nhấn **Ctrl+G**. Sửa **Rộng** hoặc **Cao** theo đơn vị phôi, nhấn **Đổi cỡ từng ô** để xem trước rồi **Áp dụng**. Có thể khoanh nhiều ô cùng lúc. Nếu chọn hai ô 6×4 và 3×4, giữ rộng ở **Giữ riêng** và nhập cao 5 sẽ được 6×5 và 3×5. Nhập 0 để giữ riêng chiều tương ứng. Với lưới đã chia, rộng và cao ở bảng tổng vẫn chỉnh được kích thước gốc. Với mẫu dựng sẵn hoặc công thức, dùng Ctrl+G để sửa trực tiếp từng ô.

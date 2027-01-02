@@ -152,7 +152,7 @@ def spaced_grid(s):
         tree = Layout(base.used_cols*base.slot_w, base.rows*base.slot_h,
                       tuple(base.address(i) for i in range(base.count)),
                       tuple(rects), tuple(base.active(i) for i in range(base.count)))
-    wrapped = not s.formula and s.edits and s.edits[0][0] != "template"
+    wrapped = not s.formula and s.edits and s.edits[0][0] not in ("template", "rows")
     styles = s.spacing.get("styles", {})
     borders, colors = [], []
     for address, (l,t,r,b) in zip(tree.addresses, tree.rects):

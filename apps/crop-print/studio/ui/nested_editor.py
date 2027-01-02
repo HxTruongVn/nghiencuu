@@ -19,8 +19,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from studio.ui.quick_sizes import RowActions, SizeLibrary, dropped
+from studio.ui.units import convert
 from studio.layout.settings import canvas_px, make_grid
-from studio.layout.visual import Parser, physical, resolve
+from studio.layout.visual import Parser, name, physical, resolve
 
 
 def checked_grid(settings):
@@ -40,10 +42,16 @@ def checked_grid(settings):
 
 class SheetView(QWidget):
     changed = Signal()
+    placed = Signal(object, int)
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(340, 235)
+        self.setMinimumSize(290, 260)
+        self.setAcceptDrops(True)
+        self.hover_slot = None
+        self.labels = []
+        self.blank = None
+        self.show_empty = False
         self.setCursor(Qt.CrossCursor)
         self.grid = None
         self.selected = set()
@@ -52,6 +60,7 @@ class SheetView(QWidget):
     def set_grid(self, grid, size):
         self.grid, self.size_px = grid, size
         self.selected.clear()
+        self.blank = None
         self.start = self.end = None
         self.update()
 
@@ -81,6 +90,36 @@ class SheetView(QWidget):
             )
         return result
 
+    def empty_slots(self, boxes):
+        if not boxes or not self.show_empty:
+            return []
+        scale = self.paper.width()/self.size_px[0]
+        ml, mt, mr, mb = self.grid.margins()
+        right = self.paper.right()-mr*scale
+        bottom = self.paper.bottom()-mb*scale
+        by_top = {}
+        for b in boxes:
+            by_top.setdefault(b.top(), []).append(b)
+        slots = []
+        for row, group in enumerate(by_top.values()):
+            last = max(b.right() for b in group)
+            high = max(b.height() for b in group)
+            if right-last >= 32 and high >= 24:
+                slots.append((-2-row, name(row+1, len(group)+1),
+                              QRectF(last+3, group[0].top(), right-last-3, high)))
+        top = max(b.bottom() for b in boxes)+4
+        if bottom-top >= 25:
+            slots.append((-2-len(by_top), name(len(by_top)+1, 1),
+                          QRectF(self.paper.left()+ml*scale, top, right-self.paper.left()-ml*scale,
+                                 min(bottom-top, 48))))
+        return slots
+
+    def target_at(self, boxes, pos):
+        for i, box in enumerate(boxes):
+            if box.contains(pos):
+                return i
+        return next((k for k, _, rect in self.empty_slots(boxes) if rect.contains(pos)), -1)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor("#202b37"))
@@ -91,7 +130,7 @@ class SheetView(QWidget):
         for i, box in enumerate(boxes):
             if box.isEmpty():
                 continue
-            chosen = i in self.selected
+            chosen = i in self.selected if self.hover_slot is None else i == self.hover_slot
             painter.fillRect(box, QColor("#99d9ff" if chosen else "#e6eff6"))
             painter.setPen(
                 QPen(QColor("#006bac" if chosen else "#7693aa"), 2 if chosen else 1)
@@ -106,12 +145,55 @@ class SheetView(QWidget):
                 painter.setFont(font)
                 metrics = painter.fontMetrics()
                 if metrics.horizontalAdvance(title) + 2 <= box.width() and metrics.height() <= box.height():
+                    if i < len(self.labels) and box.height() > 34 and box.width() > 35:
+                        font.setPixelSize(10)
+                        painter.setFont(font)
+                        if painter.fontMetrics().horizontalAdvance(self.labels[i]) + 3 < box.width():
+                            title += "\n" + self.labels[i]
                     painter.drawText(box, Qt.AlignCenter, title)
                     break
             painter.restore()
+        for key, label, rect in self.empty_slots(boxes):
+            chosen = key in (self.blank, self.hover_slot)
+            painter.fillRect(rect, QColor("#ceebff" if chosen else "#f5f8fb"))
+            painter.setPen(QPen(QColor("#3274a8" if chosen else "#8099ae"), 1, Qt.DashLine))
+            painter.drawRect(rect)
+            painter.setPen(QColor("#355d7a"))
+            text = "+ " + label
+            painter.drawText(rect, Qt.AlignCenter, text if painter.fontMetrics().horizontalAdvance(text) < rect.width() else "+")
         if self.start is not None:
             painter.setPen(QPen(QColor("#0091ff"), 1, Qt.DashLine))
             painter.drawRect(QRectF(self.start, self.end).normalized())
+
+    def dragEnterEvent(self, event):
+        if self.grid and dropped(event.mimeData()):
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event):
+        boxes = self.boxes()
+        pos = event.position()
+        if not boxes or not self.paper.contains(pos):
+            self.hover_slot = None
+            event.ignore()
+        else:
+            self.hover_slot = self.target_at(boxes, pos)
+            event.acceptProposedAction()
+        self.update()
+
+    def dragLeaveEvent(self, event):
+        self.hover_slot = None
+        self.update()
+
+    def dropEvent(self, event):
+        pair = dropped(event.mimeData())
+        self.hover_slot = None
+        self.update()
+        boxes = self.boxes()
+        pos = event.position()
+        if pair and boxes and self.paper.contains(pos):
+            index = self.target_at(boxes, pos)
+            self.placed.emit(pair, index)
+            event.acceptProposedAction()
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -139,7 +221,11 @@ class SheetView(QWidget):
                 else b.intersects(area.adjusted(-0.1, -0.1, 0.1, 0.1))
             )
         }
-        if event.modifiers() & (Qt.ControlModifier | Qt.ShiftModifier):
+        key = self.target_at(self.boxes(), pos) if click and not hits else -1
+        self.blank = key if key <= -2 else None
+        if self.blank is not None:
+            self.selected.clear()
+        elif event.modifiers() & (Qt.ControlModifier | Qt.ShiftModifier):
             self.selected ^= hits
         else:
             self.selected = hits
@@ -147,14 +233,14 @@ class SheetView(QWidget):
         self.update()
 
 
-class FormulaDialog(QDialog):
+class FormulaDialog(RowActions, QDialog):
     def __init__(self, parent, settings, check_links):
         super().__init__(parent)
         self.settings, self.check_links = replace(settings, repeat_design=False), check_links
         self.formula, self.edits = settings.formula, tuple(settings.edits)
         self.history, self.future = [], []
         self.setWindowTitle("Thiết kế phôi")
-        self.resize(800, 660)
+        self.resize(970, 650)
         form = QVBoxLayout(self)
         row = QHBoxLayout()
         form.addLayout(row)
@@ -167,6 +253,7 @@ class FormulaDialog(QDialog):
                 "Hai hàng 6×4 + 3×4 + 3×4",
                 "Hai 3×4 + hai 4×6",
                 "Hai mặt thẻ",
+                "Bắt đầu từ một ô",
             ]
         )
         self.samples.activated.connect(self.sample)
@@ -194,8 +281,7 @@ class FormulaDialog(QDialog):
         self.editor.hide()
         form.addWidget(self.editor)
         intro = QLabel(
-            "Nhấp ô hoặc kéo khoanh nhiều ô. Ctrl + nhấp để thêm hoặc bỏ chọn. "
-            "Các phần chia dùng khe và chế độ giãn đều của bảng tổng."
+            "Chọn ô rồi nhấp cỡ hoặc kéo cỡ vào ô. Thả lên khoảng trắng để nối tiếp. Ctrl + nhấp để chọn nhiều ô."
         )
         intro.setWordWrap(True)
         form.addWidget(intro)
@@ -207,7 +293,30 @@ class FormulaDialog(QDialog):
             )
         self.preview = SheetView()
         self.preview.changed.connect(self.selection)
-        form.addWidget(self.preview, 1)
+        self.preview.setFocusPolicy(Qt.ClickFocus)
+        self.preview.placed.connect(self.place_size)
+        workspace = QHBoxLayout()
+        form.addLayout(workspace, 1)
+        self.library = SizeLibrary(settings)
+        self.library.setMaximumWidth(210)
+        self.library.chosen.connect(self.place_size)
+        workspace.addWidget(self.library)
+        left = self.library.layout_box
+        button(left, "+ Thêm cỡ…", lambda: self.library.custom(self.entered_size() or (30, 40)))
+        left.addWidget(QLabel("<b>Cụm phôi</b>"))
+        def dimension(mm):
+            return f"{convert(mm, 'mm', settings.slot_unit, settings.dpi):.4g}"
+        cluster = f"{dimension(60)}×{dimension(40)} + 2 ô {dimension(30)}×{dimension(40)}"
+        self.mix = button(left, cluster, lambda: self.row_action("mix"))
+        workspace.addWidget(self.preview, 1)
+        right = QVBoxLayout()
+        workspace.addLayout(right)
+        self.position = QLabel()
+        right.addWidget(self.position)
+        self.paper_info = QLabel()
+        self.paper_info.setWordWrap(True)
+        self.paper_info.setMaximumWidth(215)
+        self.paper_info.setMinimumWidth(180)
         row = QHBoxLayout()
         form.addLayout(row)
         self.all = button(row, "Chọn hết", self.select_all)
@@ -223,19 +332,29 @@ class FormulaDialog(QDialog):
             "Chia mỗi ô thành ba cột. Cột đầu rộng gấp đôi mỗi cột sau."
         )
         self.join = button(row, "Gộp ô", lambda: self.edit("merge"))
-        row = QHBoxLayout()
-        form.addLayout(row)
         self.width_input, self.height_input = QDoubleSpinBox(), QDoubleSpinBox()
         for title, field in (("Rộng", self.width_input), ("Cao", self.height_input)):
-            row.addWidget(QLabel(title))
+            line = QHBoxLayout()
+            right.addLayout(line)
+            line.addWidget(QLabel(title))
             field.setDecimals(4)
             field.setRange(0, 999999)
             field.setSpecialValueText("Giữ riêng")
             field.setSuffix(" " + settings.slot_unit)
             field.setSingleStep(0.1 if settings.slot_unit == "cm" else 1)
             field.setToolTip("Đặt 0 để giữ kích thước hiện tại của từng ô trên trục này.")
-            row.addWidget(field)
-        self.size_button = button(row, "Đổi cỡ từng ô", self.resize_selection)
+            line.addWidget(field, 1)
+        self.size_button = button(right, "Đổi cỡ từng ô", self.resize_selection)
+        self.rotate = button(right, "Xoay phôi 90°", self.rotate_size)
+        self.remove = button(right, "Bỏ phôi", lambda: self.row_action("remove"))
+        self.append = button(right, "+ Thêm phôi kế tiếp", self.add_next)
+        right.addSpacing(6)
+        right.addWidget(QLabel("<b>Hàng đang chọn</b>"))
+        self.copy_row = button(right, "Lặp thêm 1 hàng", lambda: self.row_action("copy"))
+        self.fill_row = button(right, "Lặp vừa giấy    M", lambda: self.row_action("fill"))
+        right.addStretch()
+        right.addWidget(QLabel("<b>Thông số tờ</b>"))
+        right.addWidget(self.paper_info)
         self.repeat = QCheckBox("Lặp cụm vừa giấy · Chỉnh một cụm ở đây, áp dụng cho cả tờ")
         if settings.repeat_limit:
             self.repeat.setText(f"Lặp từng cụm · tối đa {settings.repeat_limit} cụm trên tờ")
@@ -249,6 +368,7 @@ class FormulaDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.apply = buttons.button(QDialogButtonBox.Ok)
         self.apply.setText("Áp dụng")
+        self.apply.setObjectName("run")
         buttons.button(QDialogButtonBox.Cancel).setText("Hủy")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -264,13 +384,45 @@ class FormulaDialog(QDialog):
             self.preview.selected = {initial}
             self.selection()
 
+    def keyPressEvent(self, event):
+        mode = getattr(self.parent().window(), "shortcut_mode", None) if self.parent() else None
+        if (event.key() == Qt.Key_M and not event.modifiers() and self.fill_row.isEnabled()
+                and getattr(mode, "enabled", True) and not self.editor.hasFocus()
+                and not any(w.hasFocus() for w in (self.width_input, self.height_input, self.rows, self.cols))):
+            if not event.isAutoRepeat():
+                self.fill_row.click()
+            return
+        super().keyPressEvent(event)
+
+    def entered_size(self):
+        if not self.width_input.value() or not self.height_input.value():
+            return None
+        return tuple(round(convert(field.value(), self.settings.slot_unit, "mm", self.settings.dpi), 6)
+                     for field in (self.width_input, self.height_input))
+
+    def add_next(self):
+        pair = self.entered_size()
+        if pair:
+            self.place_size(pair, self.preview.blank if self.preview.blank is not None else -1)
+        else:
+            self.summary.setText("Nhập đủ rộng và cao để thêm phôi.")
+
+    def rotate_size(self):
+        ids = sorted(self.preview.selected)
+        if self.change(self.formula, self.edits + (("rotate", ids, 1, 1),)):
+            self.preview.selected = set(ids)
+            self.selection()
+            self.preview.update()
+
     def toggle_editor(self, checked):
         self.editor.setVisible(checked)
         if checked:
             self.editor.setFocus()
 
     def sample(self, index):
-        if index:
+        if index == 5:
+            self.new_rows([[self.entered_size() or (30, 40)]], [0])
+        elif index:
             self.change("", () if index == 1 else (("template", [index - 1], 1, 1),))
 
     def selection(self):
@@ -279,12 +431,31 @@ class FormulaDialog(QDialog):
         self.divide.setEnabled(n > 0)
         self.wide.setEnabled(n > 0)
         self.all.setEnabled(bool(self.preview.grid))
+        grid = self.preview.grid
+        label = grid.display_address(next(iter(self.preview.selected))) if n == 1 else f"{n} ô"
+        if self.preview.blank is not None:
+            label = next((a for k, a, _ in self.preview.empty_slots(self.preview.boxes())
+                          if k == self.preview.blank), "")
+        self.size_button.setText(f"Đặt vào {label}" if n else "Đổi cỡ từng ô")
+        self.position.setText(f"<b>Đang chọn · {label}</b>" if n or self.preview.blank is not None else "<b>Chọn ô trên tờ</b>")
+        self.append.setText(f"Đặt vào {label}" if self.preview.blank is not None else "+ Thêm phôi kế tiếp")
+        self.library.setEnabled(bool(grid))
         self.size_button.setEnabled(bool(n))
+        self.rotate.setEnabled(bool(n))
+        allowed = bool(grid and self.preview.show_empty)
+        self.remove.setEnabled(allowed and 0 < n < grid.count)
+        self.copy_row.setEnabled(allowed and bool(n))
+        self.fill_row.setEnabled(allowed and bool(n))
+        self.mix.setEnabled(allowed)
+        self.append.setEnabled(allowed)
         self.start_size = []
         for axis, field in enumerate((self.width_input, self.height_input)):
-            field.setEnabled(bool(n))
+            field.setEnabled(bool(grid))
             values = {self.sizes[i][axis] for i in self.preview.selected}
-            field.setValue(values.pop() if len(values) == 1 else 0)
+            if n:
+                field.setValue(values.pop() if len(values) == 1 else 0)
+            elif grid:
+                field.setValue(self.sizes[-1][axis])
             self.start_size.append(field.value())
         info = self.note
         if n == 1:
@@ -296,6 +467,8 @@ class FormulaDialog(QDialog):
             if n <= 6:
                 info += " · " + ", ".join(self.preview.grid.display_address(i)
                                          for i in sorted(self.preview.selected))
+        if grid and not self.preview.show_empty:
+            info += " · Thêm, bỏ và lặp hàng cần bố cục theo hàng, không có viền riêng."
         self.summary.setText(info)
 
     def resize_selection(self):
@@ -305,6 +478,9 @@ class FormulaDialog(QDialog):
                 for field, old in zip((self.width_input, self.height_input), self.start_size)]
         if not selected or not any(dims):
             return True
+        return self.apply_size(selected, dims)
+
+    def apply_size(self, selected, dims):
         edits = self.edits
         if edits and edits[-1][0] == "resize" and list(edits[-1][1]) == selected:
             dims = [v if v is not None else old for v, old in zip(dims, edits[-1][2:])]
@@ -318,6 +494,7 @@ class FormulaDialog(QDialog):
 
     def select_all(self):
         grid = self.preview.grid
+        self.preview.blank = None
         self.preview.selected = {i for i in range(grid.count) if grid.active(i)}
         self.preview.update()
         self.selection()
@@ -333,11 +510,16 @@ class FormulaDialog(QDialog):
         op = (kind, sorted(self.preview.selected), *dims)
         self.change(self.formula, self.edits + (op,))
 
+    def validate_draft(self, draft):
+        grid = checked_grid(draft)
+        self.check_links(grid)
+        if self.repeat.isChecked() and (draft.formula or draft.edits):
+            checked_grid(replace(draft, repeat_design=True))
+
     def change(self, formula, edits):
         try:
             draft = replace(self.settings, formula=formula, edits=edits)
-            grid = checked_grid(draft)
-            self.check_links(grid)
+            self.validate_draft(draft)
         except ValueError as exc:
             self.summary.setText(str(exc))
             return False
@@ -376,7 +558,9 @@ class FormulaDialog(QDialog):
         index = 0 if self.formula else 1
         if self.edits:
             index = self.edits[0][1][0] + 1 if self.edits[0][0] == "template" else 1
-        self.samples.setCurrentIndex(index)
+        custom = bool(self.edits and self.edits[0][0] == "rows")
+        self.samples.setItemText(0, "Bản đồ tùy chỉnh" if custom or self.formula else "Chọn mẫu…")
+        self.samples.setCurrentIndex(0 if custom else index)
         self.repeat.setEnabled(bool(self.formula or self.edits))
         self.undo.setEnabled(bool(self.history))
         self.redo.setEnabled(bool(self.future))
@@ -397,7 +581,22 @@ class FormulaDialog(QDialog):
                               for _, _, _, w, h, _ in physical(Parser(source).parse(), draft)[2]]
             else:
                 self.sizes = [(draft.slot_w, draft.slot_h)] * grid.count
+            self.preview.show_empty = (not self.formula and grid.active_count == grid.count
+                                       and not (draft.spacing or {}).get("slots")
+                                       and all(op[0] in ("rows", "template", "resize", "rotate") for op in self.edits))
+            self.preview.labels = [f"{w:.4g} × {h:.4g}" for w, h in self.sizes]
             self.preview.set_grid(grid, (cw, ch))
+            unit = draft.slot_unit
+            def length(px):
+                return f"{convert(px, 'px', unit, draft.dpi):.4g}"
+            margin = " / ".join(f"{x:.4g}" for x in draft.margins())
+            free = ch - grid.extent()[1]
+            self.paper_info.setText(
+                f"{length(cw)} × {length(ch)} {unit} · {draft.dpi} DPI\n"
+                f"Lề T / Trên / P / Dưới\n{margin} {unit}\n"
+                f"Khe đặt {draft.gap_x:.4g} × {draft.gap_y:.4g} {unit}\n"
+                f"Còn dọc {length(free)} {unit}"
+            )
             self.note = f"{grid.active_count}/{grid.count} ô hiện · {draft.dpi} DPI"
             if grid.active_count < grid.count:
                 self.note += " · Ô ẩn vẫn giữ thứ tự ảnh"
