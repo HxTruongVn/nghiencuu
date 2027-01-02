@@ -176,7 +176,7 @@ def test_workspace_modes_theme_and_panels(window):
     from studio.ui.theme import THEMES
     for key in THEMES:
         window.change_theme(key, remember=True)
-        assert window.theme_picker.currentData() == load_session()["theme"] == key
+        assert window.theme_choices.checkedAction().data() == load_session()["theme"] == key
     window.modes.button(1).click()
     assert window.tabs.currentIndex() == 1
     QApplication.processEvents()
@@ -206,3 +206,35 @@ def test_manager_cancel(window):
     QTimer.singleShot(0, cancel)
     window.external_apps.manage()
     assert load_session()["photo_master"] == "original"
+
+
+def test_menu_paths_and_workspace_scope(window):
+    from studio.ui.command_palette import commands, title
+
+    def paths():
+        return {cmd.label: cmd for cmd in commands(window, include_buttons=False)}
+
+    assert "Đơn vị" not in [title(a.text()) for a in window.menuBar().actions()]
+    crop = paths()
+    assert "Hiển thị › Khôi phục bố cục" in crop
+    assert "Ứng dụng ngoài › Quản lý liên kết…" in crop
+    assert "Tệp › Thêm ảnh" not in crop
+    assert "Cắt ảnh › Vẽ khung mới" in crop
+    assert not window.grid_tab.btn_export_print.isVisible()
+    crop["Hiển thị › Phân tích khung"].invoke()
+    assert window.crop_tab.details.isChecked()
+    crop["Hiển thị › Đơn vị › mm"].invoke()
+    assert window.grid_tab.unit == window.crop_tab.unit == "mm"
+    window.tabs.setCurrentIndex(1)
+    grid = paths()
+    assert "Hiển thị › Phân tích khung" not in grid
+    assert "Hiển thị › Đơn vị › cm" in grid
+    assert "Điều hướng › Ô phôi sau" in grid
+    assert "Tệp › Thêm ảnh" in grid
+    assert "Xếp phôi › Ảnh nguồn › Hoàn tác thứ tự" in grid
+    assert "Xếp phôi › Xoay › Xoay cả tờ trái" in grid
+    assert window.grid_tab.btn_export_print.isVisible()
+    grid["Hiển thị › Giao diện › Tối"].invoke()
+    assert window.theme_choices.checkedAction().data() == "dark"
+    window.tabs.setCurrentIndex(0)
+    assert not any(k.startswith("Xếp phôi ›") for k in paths())

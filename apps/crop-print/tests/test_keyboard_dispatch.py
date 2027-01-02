@@ -166,7 +166,7 @@ def test_navigation_after_picker_and_edit(win, monkeypatch):
         QApplication.processEvents()
         assert QApplication.focusWidget() is preview
         calls.clear()
-        focus(win.theme_picker)
+        focus(crop.cb_filter if index == 0 else grid.cb_arrange)
         key(Qt.Key_A)
         key(Qt.Key_D)
         assert calls == [-1, 1]

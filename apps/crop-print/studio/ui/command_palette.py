@@ -10,7 +10,7 @@ from typing import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractButton, QComboBox, QDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QAbstractButton, QComboBox, QDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
     QVBoxLayout,
 )
 
@@ -39,20 +39,28 @@ class Command:
 def commands(window, *, include_buttons=True):
     result = []
     window.external_apps.refresh()
-    for menu_action in window.menuBar().actions():
-        menu = menu_action.menu()
-        if not menu or not menu_action.isVisible():
-            continue
+    # Resolve children by their menuAction. Calling QAction.menu() on temporary
+    # wrappers can dispose of nested menus in PySide6 after a search.
+    submenus = {m.menuAction(): m for m in window.menuBar().findChildren(QMenu)}
+
+    def collect(menu, path):
         for action in menu.actions():
             if action.isSeparator() or not action.isVisible():
+                continue
+            if action in submenus:
+                collect(submenus[action], path + " › " + title(action.property("commandTitle") or action.text()))
                 continue
             if include_buttons and action is window.palette_action:
                 continue
             seq = " / ".join(action.property("keyNames") or [])
             label = action.property("commandTitle") or action.text()
-            result.append(Command(title(menu.title()) + " › " + title(label), seq,
+            result.append(Command(path + " › " + title(label), seq,
                                   lambda a=action: a.isEnabled() and a.isVisible(),
                                   action.trigger))
+
+    for parent in window.menuBar().actions():
+        if parent.menu() and parent.isVisible():
+            collect(parent.menu(), title(parent.menu().title()))
     active = window.tabs.currentWidget()
     grouped = {}
     for shortcut in active.findChildren(QShortcut):
@@ -146,7 +154,7 @@ def show_commands(window, *, help_only=False):
                 if not keys:
                     continue
                 display = command.label + "   —   " + " / ".join(keys)
-            if query not in normalized(display):
+            if query not in normalized(display) and query not in normalized(display.replace(" › ", " ")):
                 continue
             item = QListWidgetItem(display)
             item.setData(Qt.ItemDataRole.UserRole, index)

@@ -2,6 +2,23 @@
 
 Thanh công cụ dùng bộ SVG [Lucide](https://lucide.dev/) (ISC/Feather MIT, kèm giấy phép gốc trong app), có sẵn trong gói, không tải qua mạng khi chạy. Rê chuột lên biểu tượng để xem tên công cụ, phím tắt hiện hành và mô tả ngắn. Phím chú thích lấy từ bộ điều phối đang đăng ký lệnh. Icon tự đổi màu theo theme, có trạng thái bật/tắt; các thao tác chính như Mở ảnh, Cắt & lưu, Xuất phôi vẫn giữ chữ để dễ nhận biết.
 
+## Tìm lệnh theo công việc
+
+| Menu | Khi nào dùng |
+|---|---|
+| Tệp | Mở danh sách mới, thêm ảnh vào danh sách hiện có trong Xếp phôi, chuyển ảnh đã cắt, chọn thư mục lưu, xuất và in |
+| Điều hướng | Chuyển ảnh, tờ, ô phôi, tab hoặc đưa tiêu điểm về vùng làm việc |
+| Cắt ảnh | Vẽ và sửa khung, tìm tài liệu, xoay ảnh, xử lý hàng loạt |
+| Xếp phôi | Thiết kế ô, chỉnh viền và khe, lưu mẫu, thêm hoặc bớt tờ, sắp xếp ảnh nguồn, gán ảnh và xoay theo đối tượng |
+| Hiển thị | Chọn đơn vị, giao diện, thu phóng ảnh, bật các bảng và khôi phục bố cục |
+| Cài đặt | Thiết lập nâng cao, quản lý mô hình và bật hoặc tắt phím đơn |
+| Ứng dụng ngoài | Quản lý liên kết và mở ảnh trong ứng dụng khác |
+| Trợ giúp | Tra phím tắt, tìm lệnh, chẩn đoán phím và xem thông tin ứng dụng |
+
+Menu **Cắt ảnh** và **Xếp phôi** thay nhau ở cùng vị trí theo tab đang dùng. Nhấn **Ctrl+K** để tìm lệnh trong tab hiện tại, kể cả menu con. Ví dụ, nhập `don vi mm` hoặc `giao dien toi`. Nhấn **Enter** để chạy lệnh đang chọn.
+
+Các nút sửa khung nằm ngay dưới ảnh. Nút thêm và bớt tờ nằm cạnh thanh chuyển tờ. **Xuất & in** nằm cạnh **Xuất phôi** trên thanh lưu.
+
 ## Thiết lập nâng cao
 
 Nhấn **Ctrl+,** (Ctrl và phím dấu phẩy) hoặc mở **Cài đặt → Thiết lập nâng cao**. Bảng bên phải mở đúng nhóm của tab hiện tại. Mọi thay đổi có hiệu lực ngay trong phiên. Thu gọn bảng vẫn giữ các giá trị đang dùng.
@@ -15,7 +32,7 @@ Nhấn **Ctrl+,** (Ctrl và phím dấu phẩy) hoặc mở **Cài đặt → Th
 | Xếp phôi | Viền và ô | Viền, khe, trần tổng, giãn đều, hàng cột chẵn lẻ, tự xoay, đặt lại xoay và xóa gán tay |
 | Xếp phôi | Xuất và in | Định dạng, chất lượng JPG, tên tệp, kiểu in, máy in, số bản, in lại và xuất lưới mẫu |
 
-Trên thanh menu tổng, mở **Đơn vị · cm** để chọn **cm**, **mm** hoặc **px** cho cả **Cắt ảnh** và **Xếp phôi**. Ứng dụng nhớ lựa chọn khi mở lại. Kích thước cắt tùy chỉnh, giấy, phôi, lề, khe, viền và trần khoảng cách tự quy đổi. Mỗi tab dùng DPI riêng khi đổi sang px. Ví dụ, 6 cm tương ứng 60 mm hay khoảng 709 px ở 300 DPI. Đổi đơn vị giữ nguyên bố cục và tỷ lệ viền theo phần trăm. Preset cũ được quy đổi khi mở.
+Mở **Hiển thị → Đơn vị** để chọn **cm**, **mm** hoặc **px** cho cả **Cắt ảnh** và **Xếp phôi**. Ứng dụng nhớ lựa chọn khi mở lại. Kích thước cắt tùy chỉnh, giấy, phôi, lề, khe, viền và trần khoảng cách tự quy đổi. Mỗi tab dùng DPI riêng khi đổi sang px. Ví dụ, 6 cm tương ứng 60 mm hay khoảng 709 px ở 300 DPI. Đổi đơn vị giữ nguyên bố cục và tỷ lệ viền theo phần trăm. Preset cũ được quy đổi khi mở.
 
 Chọn **Tùy chọn** trong Khổ giấy để hiện chiều rộng và chiều cao. Dòng dưới bảng nâng cao tóm tắt các thiết lập đang dùng. Khi bật ghi dữ liệu huấn luyện, trạng thái vẫn hiện cả khi thu gọn. Trong lúc xuất phôi, **Hủy** nằm cạnh thanh tiến trình. Nhấn **F9** để khôi phục bố cục và đóng bảng nâng cao, giữ nguyên thông số xử lý.
 
@@ -99,16 +116,16 @@ Công thức quyết định kích thước, khe, vị trí và ẩn ô. Lưới
 
 Chọn **Cắt ảnh** hoặc **Xếp phôi** ở đầu cửa sổ. Bên trái là danh sách nguồn, giữa là ảnh hoặc tờ in, bên phải là các nhóm thông số. Bấm tiêu đề để mở hoặc thu gọn từng nhóm. Thu gọn vẫn giữ hiệu lực các thông số đã nhập. Nếu có cảnh báo, mở **Phân tích khung** để đọc trước khi lưu.
 
-- **F3** ẩn hoặc hiện danh sách ảnh. **Cài đặt → Khôi phục bố cục** hiện lại hai cột bên, thanh trạng thái và các nhóm mặc định.
-- **Giao diện** có Sáng, Tối, Đại dương và Xanh lá. Màu và các nhóm mở được ghi nhớ trên máy.
-- **Cài đặt → Ứng dụng ngoài** cho phép xem, đổi hoặc bỏ đường dẫn rồi lưu. Menu **Ứng dụng ngoài** dùng để gửi ảnh.
+- **F3** ẩn hoặc hiện danh sách ảnh. **Hiển thị → Khôi phục bố cục** hiện lại hai cột bên, thanh trạng thái và các nhóm mặc định.
+- **Hiển thị → Giao diện** có Sáng, Tối, Đại dương và Xanh lá. Màu và các nhóm mở được ghi nhớ trên máy.
+- **Ứng dụng ngoài → Quản lý liên kết** cho phép xem, đổi hoặc bỏ đường dẫn rồi lưu. Menu **Ứng dụng ngoài** dùng để gửi ảnh.
 - Màu xanh xám đánh dấu ô trống trên bản xem trước. Tệp lưới mẫu vẫn dùng màu đỏ.
 
 ## Từ ảnh gốc đến tờ in
 
-1. **Mở ảnh** (Ctrl+O) hoặc **Mở thư mục** (Ctrl+Shift+O) thay danh sách của tab đang dùng. Nếu ảnh đã đúng kích thước, vào thẳng **Xếp phôi** bằng Alt+2. Dùng các nút **+** bên trái để thêm vào danh sách.
+1. **Mở ảnh** (Ctrl+O) hoặc **Mở thư mục** (Ctrl+Shift+O) thay danh sách của tab đang dùng. Nếu ảnh đã đúng kích thước, vào thẳng **Xếp phôi** bằng Alt+2. Dùng **Thêm ảnh** hoặc **Thêm thư mục** bên trái để nối vào danh sách hiện có.
 2. Trong **Cắt ảnh** (Alt+1), chọn khổ, kiểm tra bốn góc và xem kết quả. Dùng thanh dọc cạnh ảnh để thu phóng, xoay hoặc đưa ảnh về vừa khung. Nhấn **F2** hoặc **Ctrl+R** hoặc **Ctrl+S** để cắt và lưu ảnh hiện tại. Enter chỉ lưu khi tiêu điểm ở vùng ảnh.
-3. Chọn **Sang Xếp phôi** để lấy các ảnh đã lưu trong phiên và còn trên đĩa. Nếu đã có danh sách, **Thêm ảnh mới** bỏ qua đường dẫn trùng, giữ thứ tự, bộ lọc và các ô gán tay. Bấm **Tất cả** để hiện cả ảnh mới nếu đang lọc. **Thay danh sách** đặt lại bộ lọc, góc xoay và ô gán tay. **Hủy** giữ nguyên tab.
+3. Chọn **Chuyển ảnh đã cắt** để lấy các ảnh đã lưu trong phiên và còn trên đĩa. Nếu đã có danh sách, **Thêm ảnh mới** bỏ qua đường dẫn trùng, giữ thứ tự, bộ lọc và các ô gán tay. Bấm **Tất cả** để hiện cả ảnh mới nếu đang lọc. **Thay danh sách** đặt lại bộ lọc, góc xoay và ô gán tay. **Hủy** giữ nguyên tab.
 4. Trong **Xếp phôi**, chọn giấy và kiểm tra từng tờ. **F2**, **Ctrl+R** hoặc **Ctrl+S** chỉ xuất tệp. Dùng **Ctrl+Shift+P** để xuất và in, hoặc **Ctrl+P** để in các tờ vừa xuất.
 
 Nhấp đúp **Lưu vào** để chọn thư mục của tab đang dùng. Khi mở nguồn mới bằng nút hoặc kéo thả ở tab Cắt ảnh, mặc định là thư mục `cropped` cạnh ảnh nguồn. Kiểm tra lại đường dẫn trước khi xuất. Xếp phôi dùng thư mục riêng.
@@ -207,7 +224,7 @@ Báo cáo ghép từng khung với tối đa một nhãn theo độ chồng lấ
 
 **Ảnh có hai mặt thẻ**. Khi ứng dụng gợi ý hai vùng, bấm **Tách 2 tài liệu để duyệt**. Nếu chưa đúng, nhấn **V** để vẽ mặt trước, nhấn **V** lần nữa để vẽ mặt sau. Giữ hai khung riêng biệt. Khi nút hiện **Lưu 2 ảnh**, bấm **F2** một lần để xuất hai JPG theo thứ tự vẽ.
 
-Khi thấy **Tách N tài liệu để duyệt**, bấm nút trước khi lưu. Mỗi vùng thành một dòng trong hàng đợi. Kiểm tra góc, nhấn **F2** lưu từng ảnh hoặc **W** bỏ qua. Tệp mang số thứ tự như `anh_doc01_cropped.jpg`. Chọn **Sang Xếp phôi** để lấy kết quả. Với nhóm tự nhận diện, F2 trực tiếp trên ảnh nguồn chỉ lưu khung đang chọn.
+Khi thấy **Tách N tài liệu để duyệt**, bấm nút trước khi lưu. Mỗi vùng thành một dòng trong hàng đợi. Kiểm tra góc, nhấn **F2** lưu từng ảnh hoặc **W** bỏ qua. Tệp mang số thứ tự như `anh_doc01_cropped.jpg`. Chọn **Chuyển ảnh đã cắt** để lấy kết quả. Với nhóm tự nhận diện, F2 trực tiếp trên ảnh nguồn chỉ lưu khung đang chọn.
 
 Nhiều phương án bao quanh cùng một tờ không được xem là nhiều tài liệu. Ảnh nhiều vùng luôn cần duyệt khi xử lý loạt. Các vùng chồng lấn, dính nhau, bị cắt mép, nền nhiều hoa văn hoặc thẻ quá nhỏ có thể bị bỏ sót. Khi đó có thể chỉnh khung bằng tay.
 
